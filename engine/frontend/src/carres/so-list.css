@@ -61,9 +61,9 @@
   color: var(--hz-c-ink-secondary);
 }
 
-/* Status tabs (owner 2026-12-09): normal words, not spaced capitals, so the whole row fits;
-   a tab with 0 orders is shown lighter (still clickable). components/FilterPills.tsx gives each
-   tab data-count. */
+/* Status tabs (owner 2026-12-09): normal words, not spaced capitals, and a tab with 0 orders
+   is left out (the one you are on always stays), so the whole row fits on one line.
+   components/FilterPills.tsx gives each tab data-count. */
 .carres-so-list [data-count] {
   text-transform: none;
   letter-spacing: normal;
@@ -79,5 +79,5 @@
 }
 
 .carres-so-list [data-count="0"]:not(.bg-primary) {
-  opacity: 0.5;
+  display: none;
 }
