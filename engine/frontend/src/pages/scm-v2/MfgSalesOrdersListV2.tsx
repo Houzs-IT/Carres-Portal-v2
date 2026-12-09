@@ -34,9 +34,12 @@ import { salesOrderRowMenu, soOffersReopen, SO_REOPEN_FINAL_HINT } from "./row-m
 import { brandingToneForCategory, type BrandTone } from "../../lib/brandingTone";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CancelledMoneyActions } from "./CancelledMoneyActions";
+import { CarresDate } from "../../carres/carresDate";
 import {
   Plus,
   ChevronDown,
+  ChevronLeft,
+  PanelLeftOpen,
   ScanLine,
   Wrench,
   LayoutGrid,
@@ -64,7 +67,6 @@ import { overlaySoLineCoverage } from "../../vendor/scm/lib/so-coverage-overlay"
 import { StockRemarkPill, stockRemarkSortScore } from "../../components/StockRemarkPill";
 import { SoListDoCell } from "../../components/SoListDoCell";
 import { StockAdjChip } from "../../components/DocumentLinesExpansion";
-import { StatCard } from "../../components/StatCard";
 import { FilterPills } from "../../components/FilterPills";
 import {
   DataTable,
@@ -113,7 +115,7 @@ import { poCellChips } from "../../lib/soPoChips";
 import { useAuth } from "../../auth/AuthContext";
 import { canViewScmCosting, canOperateDeliveryOrders } from "../../auth/salesAccess";
 import { capability } from "../../auth/capabilities";
-import { buildVariantSummary, fmtSen, fmtDate, orderLineIdentity } from "@2990s/shared";
+import { buildVariantSummary, fmtSen, orderLineIdentity } from "@2990s/shared";
 import { soExemptionExpiryOf } from "../../lib/so-exemption-expiry";
 import { formatPhone } from "@2990s/shared/phone";
 import { customerRefOf } from '../../lib/customer-ref';
@@ -434,7 +436,7 @@ function CardsGrid({ rows, onOpen }: { rows: SoRow[]; onOpen: (r: SoRow) => void
               <Badge tone={brandTone(r)} variant="soft" size="xs">
                 {brand}
               </Badge>
-              <span className="text-[11.5px] text-ink-muted">{fmtDate(r.so_date)}</span>
+              <span className="text-[11.5px] text-ink-muted"><CarresDate value={r.so_date} /></span>
             </div>
             <div className="mt-3.5 flex items-end justify-between border-t border-border-subtle pt-3">
               <div className="min-w-0">
@@ -578,7 +580,7 @@ function DetailDrawer({
                   {brandOf(row)}
                 </Badge>
                 <span className="text-[12.5px] text-ink-muted">
-                  Ordered {fmtDate(row.so_date)}
+                  Ordered <CarresDate value={row.so_date} />
                 </span>
               </div>
 
@@ -589,13 +591,13 @@ function DetailDrawer({
                 <MetaItem k="Ref No." v={refOf(row)} mono />
                 <MetaItem k="Branding" v={brandOf(row)} />
                 <MetaItem k="Sale type" v={soSaleTypeLabel(row.sale_type)} />{/* Carres (owner 2026-11-12) */}
-                <MetaItem k="Order date" v={fmtDate(row.so_date)} />
+                <MetaItem k="Order date" v={<CarresDate value={row.so_date} />} />
                 {/* Owner 2026-07-24 — the quick view showed only the order
                     date; operators need Processing (processing_date, the one
                     true user date) and Delivery at a glance. Both already ride
                     the list payload (HEADER). */}
-                <MetaItem k="Processing" v={fmtDate(row.processing_date)} />
-                <MetaItem k="Delivery" v={fmtDate(row.customer_delivery_date)} />
+                <MetaItem k="Processing" v={<CarresDate value={row.processing_date} />} />
+                <MetaItem k="Delivery" v={<CarresDate value={row.customer_delivery_date} />} />
                 <MetaItem
                   k="Payment"
                   v={row.payment_methods_summary || row.payment_method || "—"}
@@ -1516,7 +1518,7 @@ export function MfgSalesOrdersListV2() {
       exportFormat: "date",
       getValue: (r) => r.so_date,
       render: (r) => (
-        <span className="text-[12.5px] text-ink-secondary">{fmtDate(r.so_date)}</span>
+        <span className="text-[12.5px] text-ink-secondary"><CarresDate value={r.so_date} /></span>
       ),
     },
     {
@@ -1558,7 +1560,7 @@ export function MfgSalesOrdersListV2() {
       /* HC-0122: the original delivery date (BUG-51), one rule with the detail
          listing; see lib/so-exemption-expiry.ts. */
       getValue: (r) => soExemptionExpiryOf(r) ?? "",
-      render: (r) => <span className="text-[12.5px] text-ink-secondary">{fmtDate(soExemptionExpiryOf(r))}</span>,
+      render: (r) => <span className="text-[12.5px] text-ink-secondary"><CarresDate value={soExemptionExpiryOf(r)} /></span>,
     },
     {
       key: "sales_location",
@@ -1860,7 +1862,7 @@ export function MfgSalesOrdersListV2() {
       getValue: (r) => r.processing_date ?? "",
       render: (r) => (
         <span className="text-[12.5px] text-ink-secondary">
-          {fmtDate(r.processing_date)}
+          <CarresDate value={r.processing_date} />
         </span>
       ),
     },
@@ -1878,7 +1880,7 @@ export function MfgSalesOrdersListV2() {
         const late = isPastDue(r.customer_delivery_date, soAwaitingDelivery(r));
         return (
           <span className={cn("text-[12.5px]", late ? OVERDUE_CLASS : "text-ink-secondary")} title={late ? "Delivery date passed, not delivered yet" : undefined}>
-            {fmtDate(r.customer_delivery_date)}
+            <CarresDate value={r.customer_delivery_date} />
           </span>
         );
       },
@@ -2113,53 +2115,8 @@ export function MfgSalesOrdersListV2() {
             {/* Carres (owner 2026-11-19): in the table view More Filters sits in the table's own toolbar. */}
             {view !== "table" && <SoListFilterBar q={debouncedSearch} />}
             <div className="flex-1" />
-            {/* Carres (owner 2026-12-09): no Summary bar on the page; this button opens the four cards. */}
-            <button
-              type="button"
-              onClick={() => setSummaryOpen((o) => !o)}
-              aria-expanded={summaryOpen}
-              className="carres-so-summary-btn inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-[12px] font-medium text-ink-secondary transition-colors hover:border-primary/40 hover:bg-primary-soft hover:text-primary"
-            >
-              Summary
-              <ChevronDown size={13} className={cn("transition-transform", summaryOpen && "rotate-180")} />
-            </button>
             <ViewToggle value={view} onChange={setView} />
           </div>
-          {summaryOpen && (
-          <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard
-              pending={statsPending} failed={statsFailed} onRetry={() => void refetch()}
-              label="Total Orders"
-              value={total.toLocaleString("en-MY")}
-              subtitle="All matching orders"
-              rail="bg-primary"
-              active
-            />
-            <StatCard
-              pending={statsPending} failed={statsFailed} onRetry={() => void refetch()}
-              label="Revenue"
-              value={fmtRm(stats.revenueSen)}
-              subtitle={stats.fullSet ? "All matching orders" : "Sum on this page"}
-              rail="bg-accent"
-            />
-            <StatCard
-              pending={statsPending} failed={statsFailed} onRetry={() => void refetch()}
-              label="Outstanding"
-              value={fmtRm(stats.outstandingSen)}
-              subtitle={stats.fullSet ? "Balance due" : "Balance on this page"}
-              tone="error"
-              rail="bg-err"
-            />
-            <StatCard
-              pending={statsPending} failed={statsFailed} onRetry={() => void refetch()}
-              label="Paid"
-              value={fmtRm(stats.paidSen)}
-              subtitle={stats.fullSet ? "Receipts to date" : "Receipts on this page"}
-              tone="success"
-              rail="bg-synced"
-            />
-          </div>
-          )}
         </div>
       </div>
 
@@ -2249,6 +2206,46 @@ export function MfgSalesOrdersListV2() {
             <CancelledMoneyActions onDone={clearSelection}
               ticked={rows.filter((r) => selectedIds.has(r.doc_no)).map((r) => ({ docNo: r.doc_no, status: r.status.toUpperCase(), customer: r.debtor_name || null }))} />
           )}
+          <div className="flex items-start gap-3">
+          {summaryOpen && (
+            <aside aria-label="Summary" className="carres-so-summary w-[248px] shrink-0 rounded-lg border border-border bg-surface p-3">
+              <div className="mb-2 flex h-8 items-center gap-2">
+                <span className="flex-1 text-[14px] font-semibold text-ink">Summary</span>
+                <button
+                  type="button"
+                  onClick={() => setSummaryOpen(false)}
+                  aria-label="Hide summary"
+                  title="Hide summary"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-secondary hover:bg-primary-soft hover:text-primary"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+              </div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Matching orders</div>
+              <dl className="mt-1">
+                {[
+                  ["Total Orders", statsPending ? "" : total.toLocaleString("en-MY"), ""],
+                  ["Revenue", statsPending ? "" : fmtRm(stats.revenueSen), ""],
+                  ["Outstanding", statsPending ? "" : fmtRm(stats.outstandingSen), "text-err"],
+                  ["Paid", statsPending ? "" : fmtRm(stats.paidSen), "text-synced"],
+                ].map(([k, v, tone]) => (
+                  <div key={k} className="flex h-8 items-center justify-between gap-3 border-b border-border last:border-b-0">
+                    <dt className="text-[13px] text-ink-secondary">{k}</dt>
+                    <dd className={cn("whitespace-nowrap text-[13px] font-semibold text-ink tabular-nums", tone)}>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {statsFailed && (
+                <button type="button" onClick={() => void refetch()} className="mt-2 text-[12px] font-medium text-primary hover:underline">
+                  Retry
+                </button>
+              )}
+              {!stats.fullSet && !statsPending && (
+                <p className="mt-2 text-[11px] text-ink-muted">Sum on this page</p>
+              )}
+            </aside>
+          )}
+          <div className="min-w-0 flex-1">
           <DataTable<SoRow, SoListLine>
             /* The ONE Export (owner 2026-09-15): every order the tab, search,
                filters and sort match, not the page; one row per line; the
@@ -2260,7 +2257,27 @@ export function MfgSalesOrdersListV2() {
               onError: (e) => void notify({ title: "Export failed", body: e.message || "The export could not be completed.", tone: "error" }),
             }}
             tableId="sales-orders-v2"
-            toolbarExtra={<SoListFilterBar q={debouncedSearch} />} // Carres
+            toolbarExtra={
+              <>
+                <SoListFilterBar q={debouncedSearch} />
+                {/* Carres (owner 2026-12-09, SO-Round1): Summary is a left panel beside the table, hidden until asked for. */}
+                <button
+                  type="button"
+                  onClick={() => setSummaryOpen((o) => !o)}
+                  aria-pressed={summaryOpen}
+                  aria-label="Summary"
+                  title={summaryOpen ? "Hide summary" : "Show summary"}
+                  className={cn(
+                    "inline-flex h-11 w-11 items-center justify-center rounded-md border transition-colors sm:h-8 sm:w-8",
+                    summaryOpen
+                      ? "border-primary/40 bg-primary-soft text-primary"
+                      : "border-border bg-surface text-ink-secondary hover:border-primary/40 hover:bg-primary-soft hover:text-primary",
+                  )}
+                >
+                  <PanelLeftOpen size={15} />
+                </button>
+              </>
+            } // Carres
             documentLabel="Sales Orders"
             layoutPresets={layoutPresets}
             rows={rows}
@@ -2308,6 +2325,8 @@ export function MfgSalesOrdersListV2() {
               label: "Reset layout",
             }}
           />
+          </div>
+          </div>
           {!searchTransition.resultsAreStale && <ListPager
             page={page}
             pageSize={pageSize}
