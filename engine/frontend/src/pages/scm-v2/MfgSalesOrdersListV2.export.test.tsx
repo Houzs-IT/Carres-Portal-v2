@@ -132,16 +132,22 @@ const exportNow = async (url: string) => {
 };
 
 describe("Sales Orders list: the ONE Export", () => {
-  it("writes AutoCount's SALES ORDER DETAILS-SALES columns, one row per line of every order the server holds", async () => {
+  it("writes the Carres default columns (the on-screen ones), one row per line of every order the server holds", async () => {
     const { header, body, cell } = await exportNow("/scm/sales-orders");
-    /* Doc. No. is pinned first on the grid; the rest in AutoCount's order. */
-    expect(header).toEqual(["Doc. No.", ...SO_DEFAULT_COLUMNS.filter((c) => c !== "Doc. No.")]);
+    /* Doc. No. is pinned first on the grid; the rest in the Carres Layout's
+       order (owner 2026-11-18). AutoCount's set stays a layout in Columns. */
+    expect(header).toEqual([
+      "Doc. No.", "Date", "Processing Date", "Sales Exemption Expiry Date", "Debtor Name", "Ref.",
+      "City", "State", "Agent", "VENUE", "Qty", "UOM", "Total", "BALANCE",
+    ]);
+    for (const off of ["Item Code", "Detail Description", "Detail Description 2", "Location", "BRANDING", "Item Group", "Unit Price", "Curr. Code"]) {
+      expect(header).not.toContain(off);
+    }
+    expect(SO_DEFAULT_COLUMNS).toContain("Item Code");
     expect(body).toHaveLength(6);
     expect(cell(body[0]!, "Doc. No.")).toBe("SO-013001");
     expect(cell(body[0]!, "Agent")).toBe("NICO TAN");
     expect(cell(body[0]!, "VENUE")).toBe("MID VALLEY");
-    expect(cell(body[1]!, "Item Code")).toBe("HOK-LONG PILLOW");
-    expect(cell(body[0]!, "Location")).toBe("KL");
     expect(cell(body[0]!, "Date")).toBe("2026-09-12");
     expect(h.written[0]).toMatch(/\.xlsx$/);
   });
