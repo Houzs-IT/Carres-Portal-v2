@@ -1,5 +1,5 @@
 /* Carres only (not part of Houzs's code): the Sales Orders list's table and status badges, as the owner chose from
-   the SO-Round1 design (owner, 23 Nov 2026): 40px header, 52px rows, 8px corners, a light blue row under the pointer
+   the SO-Round1 design (owner, 23 Nov 2026): 40px header, Houzs row height, 8px corners, a light blue row under the pointer
    and when ticked, and soft status badges. Only the look: Houzs's table (components/DataTable.tsx) is untouched, and
    every colour is a theme token, so dark mode follows (theme.css). Scoped to the Sales Orders page
    (pages/scm-v2/MfgSalesOrdersListV2.tsx gives its body the class carres-so-list). */
@@ -16,8 +16,9 @@
   background: var(--hz-c-surface-dim);
 }
 
+/* Rows keep Houzs's own height (one line of data; owner 2026-12-09: IT keeps one line per row,
+   so the 52px room for a second line is gone). */
 .carres-so-list tbody > tr[data-rowkey] > td {
-  height: 52px;
   vertical-align: middle;
 }
 
@@ -58,4 +59,25 @@
 .carres-so-list [data-badge-tone="neutral"] {
   background: rgb(var(--hz-ink-muted) / 0.12);
   color: var(--hz-c-ink-secondary);
+}
+
+/* Status tabs (owner 2026-12-09): normal words, not spaced capitals, so the whole row fits;
+   a tab with 0 orders is shown lighter (still clickable). components/FilterPills.tsx gives each
+   tab data-count. */
+.carres-so-list [data-count] {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.carres-so-list [data-count] > span {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.carres-so-list [data-count="0"]:not(.bg-primary) {
+  opacity: 0.5;
 }
