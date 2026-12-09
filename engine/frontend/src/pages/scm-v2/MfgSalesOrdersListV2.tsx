@@ -1121,6 +1121,7 @@ export function MfgSalesOrdersListV2() {
   // /scan-so/enqueue path the mobile Scan screen uses) and the draft lands in
   // this list on its own. We only toggle its visibility.
   const [showScan, setShowScan] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
   // Multi-select → batch "Print all". Keys are doc_no (the DataTable rowKey).
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [printingDocs, setPrintingDocs] = useState(false);
@@ -2103,9 +2104,28 @@ export function MfgSalesOrdersListV2() {
               match Service Cases — cards + status pills scroll away, and the
               freeze keeps only the DataTable's own toolbar + header + pager
               (the component-root default). */}
-          {/* Carres (owner 2026-11-19): the four cards fold into a closed Summary. */}
-          <details className="mb-4 rounded-lg border border-border bg-surface px-4 py-3">
-            <summary className="cursor-pointer select-none text-[13px] font-semibold text-ink-secondary">Summary</summary>
+          <div className="flex flex-wrap items-center gap-3">
+            <FilterPills
+              options={statusPillOptions}
+              value={status}
+              onChange={(v) => setStatusChip(v)}
+            />
+            {/* Carres (owner 2026-11-19): in the table view More Filters sits in the table's own toolbar. */}
+            {view !== "table" && <SoListFilterBar q={debouncedSearch} />}
+            <div className="flex-1" />
+            {/* Carres (owner 2026-12-09): no Summary bar on the page; this button opens the four cards. */}
+            <button
+              type="button"
+              onClick={() => setSummaryOpen((o) => !o)}
+              aria-expanded={summaryOpen}
+              className="carres-so-summary-btn inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-[12px] font-medium text-ink-secondary transition-colors hover:border-primary/40 hover:bg-primary-soft hover:text-primary"
+            >
+              Summary
+              <ChevronDown size={13} className={cn("transition-transform", summaryOpen && "rotate-180")} />
+            </button>
+            <ViewToggle value={view} onChange={setView} />
+          </div>
+          {summaryOpen && (
           <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard
               pending={statsPending} failed={statsFailed} onRetry={() => void refetch()}
@@ -2139,19 +2159,7 @@ export function MfgSalesOrdersListV2() {
               rail="bg-synced"
             />
           </div>
-          </details>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <FilterPills
-              options={statusPillOptions}
-              value={status}
-              onChange={(v) => setStatusChip(v)}
-            />
-            {/* Carres (owner 2026-11-19): in the table view More Filters sits in the table's own toolbar. */}
-            {view !== "table" && <SoListFilterBar q={debouncedSearch} />}
-            <div className="flex-1" />
-            <ViewToggle value={view} onChange={setView} />
-          </div>
+          )}
         </div>
       </div>
 
