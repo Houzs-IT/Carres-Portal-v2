@@ -251,6 +251,16 @@ const SO_AUTOCOUNT_KEYS = [
   "detail_description_2", "uom", "unit_price", "qty", "venue",
 ];
 
+/* Owner 2026-11-18 (SO-Round1 "Carres Look"): the Carres default shows the
+   order, the customer and where it goes, one line per row. Off by default but
+   still in the Columns panel: Branding, Item Group, Item Code, Detail
+   Description 1 and 2 (the items are read in the opened row), Location (one
+   warehouse), Unit Price, Curr. Code. Doc. No. stays first (alwaysVisible). */
+const SO_CARRES_KEYS = [
+  "so_date", "processing_date", "sales_exemption_expiry", "debtor_name", "reference",
+  "city", "customer_state", "salesperson", "venue", "qty", "uom", "amount", "balance",
+];
+
 // Customer's PO / Ref number — spec: "Every list must show the customer SO
 // Ref number". Resolution order is the ONE rule in lib/customer-ref.ts.
 const refOf = (r: SoRow): string => customerRefOf(r) || "—";
@@ -1992,10 +2002,10 @@ export function MfgSalesOrdersListV2() {
       {
         id: "so-houzs",
         label: "Carres Layout",
-        hint: "AutoCount: SALES ORDER DETAILS-SALES",
+        hint: "Order, customer and delivery place",
         companyCode: "HOUZS",
         isDefault: !is2990,
-        columns: SO_AUTOCOUNT_KEYS,
+        columns: SO_CARRES_KEYS,
       },
       { id: "so-autocount", label: "AutoCount: SALES ORDER DETAILS-SALES", hint: "One row per line in the Export", columns: SO_AUTOCOUNT_KEYS },
     ];
