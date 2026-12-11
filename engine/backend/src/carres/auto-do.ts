@@ -15,7 +15,9 @@
 //   · a Delivery Order it opened and a person then cancelled, for the same delivery date
 //     (a new delivery date may open one again);
 //   · a delivery date already past.
+import { Hono } from "hono";
 import type { Env } from "../types";
+import type { Env as ScmEnv, Variables } from "../scm/env";
 import { getSupabaseService } from "../db/supabase";
 import { dbFor, type Db } from "./supplier/db";
 import { todayMyt } from "../scm/lib/my-time";
@@ -155,13 +157,14 @@ export async function runAutoDo(env: Env, only?: string): Promise<AutoDoOutcome[
         await settle(db, so.doc_no, { result: "opened", doId: body.id, doNumber: body.doNumber ?? null });
         out.push({ docNo: so.doc_no, result: "opened", doNumber: body.doNumber });
       } else {
-        const reason = String(body.error ?? `http_${res.status}`).slice(0, 80);
+        // The door's own code, then its own sentence (which names the items): shown on Delivery Planning.
+        const reason = refusalText(body.error ?? `http_${res.status}`, body.message);
         await settle(db, so.doc_no, { result: "waiting", reason });
         out.push({ docNo: so.doc_no, result: "waiting", reason });
         if (res.status >= 500) console.warn(`[auto-do] ${so.doc_no}: ${res.status} ${reason} ${String(body.message ?? "").slice(0, 160)}`);
       }
     } catch (e) {
-      const reason = `error: ${String((e as Error).message).slice(0, 70)}`;
+      const reason = refusalText("error", String((e as Error).message));
       await settle(db, so.doc_no, { result: "waiting", reason }).catch(() => undefined);
       out.push({ docNo: so.doc_no, result: "waiting", reason });
       console.warn(`[auto-do] ${so.doc_no}: ${reason}`);
@@ -179,3 +182,37 @@ export async function openAutoDoNow(env: Env, docNo: string): Promise<void> {
     console.warn(`[auto-do] date-save trigger ${docNo}: ${String((e as Error).message).slice(0, 160)}`);
   }
 }
+
+/** `code: sentence`, as stored in scm.carres_auto_do.reason. */
+export function refusalText(code: unknown, message?: unknown): string {
+  const c = String(code ?? "error").slice(0, 60);
+  const m = typeof message === "string" ? message.trim() : "";
+  return (m ? `${c}: ${m}` : c).slice(0, 300);
+}
+
+export type AutoDoWaiting = { soDocNo: string; customer: string | null; deliveryDate: string; reason: string | null; triedAt: string };
+
+/** Orders the job tried for their current delivery date and could not open yet. Shown on Delivery Planning so a person
+ *  can see why (and fix it, or open the Delivery Order by hand). Gone once a Delivery Order exists or the date moves. */
+export async function listAutoDoWaiting(db: Db, today: string): Promise<AutoDoWaiting[]> {
+  const rows = await db.query<{ so_doc_no: string; debtor_name: string | null; delivery_date: string; reason: string | null; tried_at: string }>(
+    `SELECT a.so_doc_no, s.debtor_name, a.delivery_date::text AS delivery_date, a.reason,
+            to_char(a.tried_at AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD"T"HH24:MI') AS tried_at
+       FROM scm.carres_auto_do a
+       JOIN scm.mfg_sales_orders s ON s.doc_no = a.so_doc_no
+      WHERE a.result = 'waiting'
+        AND a.delivery_date = COALESCE(s.amended_delivery_date, s.customer_delivery_date)
+        AND a.delivery_date >= $1::date
+        AND upper(s.status::text) NOT IN ('DRAFT', 'CANCELLED', 'DELIVERED', 'CLOSED', 'ON_HOLD')
+        AND NOT EXISTS (SELECT 1 FROM scm.delivery_orders d
+                         WHERE d.so_doc_no = a.so_doc_no AND upper(coalesce(d.status::text, '')) <> 'CANCELLED')
+      ORDER BY a.delivery_date, a.so_doc_no
+      LIMIT 100`,
+    [today],
+  );
+  return rows.map((r) => ({ soDocNo: r.so_doc_no, customer: r.debtor_name, deliveryDate: r.delivery_date, reason: r.reason, triedAt: r.tried_at }));
+}
+
+/** GET /scm/delivery-planning/auto-do-waiting (behind the Delivery Planning guard, scm/index.ts). */
+export const carresAutoDo = new Hono<{ Bindings: ScmEnv; Variables: Variables }>();
+carresAutoDo.get("/auto-do-waiting", async (c) => c.json({ rows: await listAutoDoWaiting(dbFor(c.env), todayMyt()) }));
