@@ -35,6 +35,7 @@ import { brandingToneForCategory, type BrandTone } from "../../lib/brandingTone"
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CancelledMoneyActions } from "./CancelledMoneyActions";
 import { CarresDate } from "../../carres/carresDate";
+import { soPageCountText } from "../../carres/soPageCount";
 import {
   Plus,
   ChevronDown,
@@ -251,16 +252,6 @@ const SO_AUTOCOUNT_KEYS = [
   "so_date", "reference", "salesperson", "debtor_name", "branding", "currency", "amount", "line_location",
   "balance", "processing_date", "sales_exemption_expiry", "item_group", "item_code", "detail_description",
   "detail_description_2", "uom", "unit_price", "qty", "venue",
-];
-
-/* Owner 2026-11-18 (SO-Round1 "Carres Look"): the Carres default shows the
-   order, the customer and where it goes, one line per row. Off by default but
-   still in the Columns panel: Branding, Item Group, Item Code, Detail
-   Description 1 and 2 (the items are read in the opened row), Location (one
-   warehouse), Unit Price, Curr. Code. Doc. No. stays first (alwaysVisible). */
-const SO_CARRES_KEYS = [
-  "so_date", "processing_date", "sales_exemption_expiry", "debtor_name", "reference",
-  "city", "customer_state", "salesperson", "venue", "qty", "uom", "amount", "balance",
 ];
 
 // Customer's PO / Ref number — spec: "Every list must show the customer SO
@@ -2005,10 +1996,10 @@ export function MfgSalesOrdersListV2() {
       {
         id: "so-houzs",
         label: "Carres Layout",
-        hint: "Order, customer and delivery place",
+        hint: "AutoCount: SALES ORDER DETAILS-SALES",
         companyCode: "HOUZS",
         isDefault: !is2990,
-        columns: SO_CARRES_KEYS,
+        columns: SO_AUTOCOUNT_KEYS,
       },
       { id: "so-autocount", label: "AutoCount: SALES ORDER DETAILS-SALES", hint: "One row per line in the Export", columns: SO_AUTOCOUNT_KEYS },
     ];
@@ -2327,6 +2318,10 @@ export function MfgSalesOrdersListV2() {
           />
           </div>
           </div>
+          {/* Carres (owner 2026-12-11, SO-Round1): orders and pieces on this page, under the table. */}
+          {!searchTransition.resultsAreStale && rows.length > 0 && (
+            <p className="mt-2 text-[12.5px] text-ink-secondary">{soPageCountText(rows, total)}</p>
+          )}
           {!searchTransition.resultsAreStale && <ListPager
             page={page}
             pageSize={pageSize}
