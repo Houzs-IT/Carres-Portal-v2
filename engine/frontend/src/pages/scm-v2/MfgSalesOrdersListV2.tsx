@@ -2248,6 +2248,25 @@ export function MfgSalesOrdersListV2() {
               onError: (e) => void notify({ title: "Export failed", body: e.message || "The export could not be completed.", tone: "error" }),
             }}
             tableId="sales-orders-v2"
+            /* Carres (owner 2026-12-11): no row/column counter and no search-scope line; the count line and the
+               pager sit in a bar inside the table box, under the rows. */
+            hideRowCount
+            hideSearchScopeHint
+            bottomBar={!searchTransition.resultsAreStale ? (
+              <div className="flex w-full items-center gap-3">
+                <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink-secondary">{rows.length > 0 ? soPageCountText(rows, total) : ""}</span>
+                <div className="shrink-0 [&>div]:mt-0">
+                  <ListPager
+                    page={page}
+                    pageSize={pageSize}
+                    total={total}
+                    noun="orders"
+                    onPageChange={setPageParam}
+                    onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
+                  />
+                </div>
+              </div>
+            ) : undefined}
             toolbarExtra={
               <>
                 <SoListFilterBar q={debouncedSearch} />
@@ -2318,18 +2337,6 @@ export function MfgSalesOrdersListV2() {
           />
           </div>
           </div>
-          {/* Carres (owner 2026-12-11, SO-Round1): orders and pieces on this page, under the table. */}
-          {!searchTransition.resultsAreStale && rows.length > 0 && (
-            <p className="mt-2 text-[12.5px] text-ink-secondary">{soPageCountText(rows, total)}</p>
-          )}
-          {!searchTransition.resultsAreStale && <ListPager
-            page={page}
-            pageSize={pageSize}
-            total={total}
-            noun="orders"
-            onPageChange={setPageParam}
-            onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
-          />}
         </>
       ) : (
         <>
