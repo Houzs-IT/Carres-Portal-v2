@@ -1,44 +1,11 @@
-/* Carres only (not part of Houzs's code): the Sales Orders list's table and status badges, as the owner chose from
-   the SO-Round1 design (owner, 23 Nov 2026): 40px header, Houzs row height, 8px corners, a light blue row under the pointer
-   and when ticked, and soft status badges. Only the look: Houzs's table (components/DataTable.tsx) is untouched, and
-   every colour is a theme token, so dark mode follows (theme.css). Scoped to the Sales Orders page
-   (pages/scm-v2/MfgSalesOrdersListV2.tsx gives its body the class carres-so-list). */
+/* Carres only (not part of Houzs's code): the Sales Orders list's status badges and status tabs. The table itself is
+   Houzs's own (components/DataTable.tsx), with Houzs's header and row height, one line per row (owner 2026-12-11:
+   follow the Houzs table). Every colour is a theme token, so dark mode follows (theme.css). Scoped to the Sales
+   Orders page (pages/scm-v2/MfgSalesOrdersListV2.tsx gives its body the class carres-so-list). */
 
-.carres-so-list table {
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.carres-so-list thead th {
-  height: 40px;
-  padding-top: 4px;
-  padding-bottom: 4px;
-  background: var(--hz-c-surface-dim);
-}
-
-/* Rows keep Houzs's own height (one line of data; owner 2026-12-09: IT keeps one line per row,
-   so the 52px room for a second line is gone). */
-.carres-so-list tbody > tr[data-rowkey] > td {
-  vertical-align: middle;
-}
-
-.carres-so-list tbody > tr[data-rowkey]:hover > td {
-  background: var(--hz-c-primary-soft);
-}
-
-/* A ticked row (DataTable marks it bg-primary/10). */
-.carres-so-list tbody > tr[data-rowkey].bg-primary\/10 > td {
-  background: rgb(var(--hz-primary) / 0.16);
-}
-
-/* Status badges: soft colours, readable words (not tiny capitals). */
+/* Status badges: soft colours (the letters stay Houzs's own font, owner 2026-12-11). */
 .carres-so-list [data-badge-tone] {
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: normal;
-  text-transform: none;
-  padding: 4px 8px;
 }
 
 .carres-so-list [data-badge-tone="success"] {
@@ -61,23 +28,9 @@
   color: var(--hz-c-ink-secondary);
 }
 
-/* Status tabs (owner 2026-12-09): normal words, not spaced capitals, and a tab with 0 orders
-   is left out (the one you are on always stays), so the whole row fits on one line.
-   components/FilterPills.tsx gives each tab data-count. */
-.carres-so-list [data-count] {
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: 12.5px;
-  font-weight: 500;
-  padding-left: 10px;
-  padding-right: 10px;
-}
-
-.carres-so-list [data-count] > span {
-  font-size: 11px;
-  font-weight: 500;
-}
-
+/* Status tabs (owner 2026-12-09): a tab with 0 orders is left out (the one you are on always stays), so the
+   whole row fits on one line. Letters stay Houzs's own font (owner 2026-12-11). components/FilterPills.tsx
+   gives each tab data-count. */
 .carres-so-list [data-count="0"]:not(.bg-primary) {
   display: none;
 }

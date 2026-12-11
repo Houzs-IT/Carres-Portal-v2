@@ -37,7 +37,7 @@ export function CarresDate({ value }: { value: string | null | undefined }) {
   if (!p) return null;
   return (
     <span className="whitespace-nowrap">
-      {p.day}<span className="font-normal text-ink-muted">, {p.weekday}</span>
+      {p.day}<span className="text-ink-muted">, {p.weekday}</span>
     </span>
   );
 }
