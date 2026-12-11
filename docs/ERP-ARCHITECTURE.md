@@ -1544,6 +1544,21 @@ it sets the delivery date, sees Last Mile and keeps Last Mile's information up t
   code and PIN) exactly as before: one door for proof of delivery, stock and the Sales Order. The 3PL's page shows
   what was recorded. NOT BUILT: the 3PL's office changing a job's lorry, driver or helper, or recording a delivery
   itself; each needs its own door reused from Delivery Planning, not a second one.
+- **Tabs, Incoming PO, Delivery Order and region lorry (owner, 11 Dec 2026) · BUILT, deploys with its pull request:**
+  the tabs follow Delivery Planning: `To deliver` = Pending Schedule, `Pending delivery`, `Overdue` (owner chose its
+  own tab), `Delivered`, `All`. Each job carries the board's own state (`derivePlanningState` over the stored stock
+  status, catalog category and the stored override), so the two pages agree. An `Incoming PO` column names each
+  not-in-stock line's own POs with their ETA, the Sales Order list's rule (`soLineBoundPoNumbers`: POs bought for the
+  line, cancelled left out, ETA = latest revised PO-line date else the header's, none once received). A job with a
+  Delivery Order has `Download Delivery Order`: a PDF drawn in the browser from what the page already shows (no price,
+  no salesperson), because the staff DO kit reads the letterhead through the staff sign-in.
+  Delivery Regions has a `Default lorry` per region code (engine migration 2027). Saving it writes the lorry, with the
+  lorry's usual driver and helper, onto every live order of that region (its primary region, as on the board) that has
+  no delivery order and no crew yet; the 15-minute schedule does the same for new orders. Each order is filled once
+  (`scm.carres_so_lorry_defaulted`), so a lorry staff change or clear is never put back; changing the default moves
+  only orders still carrying the old default untouched. NOT BUILT, next: a Delivery Order opened automatically two
+  days before the delivery date (owner, 11 Dec 2026), dated on the delivery date, and at once for a date confirmed
+  inside those two days.
 - **Giving a 3PL a login (owner, 19 Nov 2026: "create the 3PL, then open his account here"):** on 3PL Companies,
   open the company (double-click), choose its Supplier and save, then `Invite person` in `Login for this 3PL`: name
   and email (the company's contact person and email are offered). One press switches that supplier's access on (a 3PL

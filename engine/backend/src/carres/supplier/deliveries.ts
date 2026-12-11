@@ -17,6 +17,9 @@ import { getSupabaseService } from "../../db/supabase";
 import { advanceSoGeneration } from "../../scm/lib/so-generation";
 import { recordSoAudit } from "../../scm/lib/so-audit";
 import { buildVariantSummary } from "../../scm/shared/variant-summary";
+import { normCategory, summariseReadiness, type ReadinessLine } from "../../scm/lib/so-readiness";
+import { derivePlanningState, type DeliveryState } from "../../scm/routes/delivery-planning";
+import { todayMyt } from "../../scm/lib/my-time";
 import { bool, str, strOrNull, type Db } from "./db";
 import { recordEvent } from "./session";
 
@@ -31,10 +34,14 @@ export interface DeliveryItem {
   variant: string | null;
   /** The line's stock status as the Sales Order list shows it: READY, PARTIAL or PENDING. */
   stock: "READY" | "PARTIAL" | "PENDING";
-  /** When goods not yet in stock are due: the earliest delivery date of the Purchase Orders bought for this line
-   *  (cancelled ones left out), the same as the Sales Order list's PO date. */
+  /** When goods not yet in stock are due: the earliest ETA among the line's still-open Purchase Orders. */
   poEta: string | null;
   poNos: string | null;
+  /** The line's own incoming Purchase Orders and each one's ETA (owner, 11 Dec 2026: "no stock → which PO, ETA
+   *  when"). The same rule as the Sales Order list's Incoming PO chip (scm/lib/so-converted-po.ts
+   *  soLineBoundPoNumbers): POs bought for this line, cancelled ones left out; the ETA is the PO line's latest revised
+   *  date, else the PO header's, and only while goods on it are still to come (a received PO has none). */
+  incoming: Array<{ po: string; eta: string | null }>;
 }
 
 export interface DeliveryJob {
@@ -56,6 +63,11 @@ export interface DeliveryJob {
    *  live figure as the Sales Order list's Balance; no price, cost or payment detail beside it. */
   balanceSen: number | null;
   status: string;
+  /** Where the order stands on Delivery Planning (owner, 11 Dec 2026: the 3PL's tabs follow DP's). The same
+   *  derivation the board uses (derivePlanningState over the stored stock status and the stored override). */
+  dpState: DeliveryState;
+  /** The Delivery Order's own date, once there is one. */
+  doDate: string | null;
   lorry: string | null;
   driver: string | null;
   helpers: string[];
@@ -102,6 +114,8 @@ const DO_JOBS = `${FLEET}
          d.address1, d.address2, d.city, d.state, d.postcode, d.phone,
          d.customer_delivery_date::text AS customer_date, s.amended_delivery_date::text AS planned_date,
          COALESCE(s.sales_exemption_expiry, s.customer_delivery_date)::text AS exemption_date, COALESCE(pt.balance_sen_live, s.balance_sen) AS balance_sen, d.status,
+         s.delivery_state AS stored_state, s.status::text AS so_status, d.do_date::text AS do_date,
+         COALESCE(s.amended_delivery_date, s.customer_delivery_date)::text AS effective_date,
          c.lorry_plate AS lorry, c.driver_1_name AS driver, c.helper_1_name AS helper_1, c.helper_2_name AS helper_2,
          to_char(d.departure_at AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD HH24:MI') AS departed_at,
          to_char(d.arrival_at AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD HH24:MI') AS arrived_at,
@@ -120,6 +134,8 @@ const SO_JOBS = `${FLEET}
          s.city, s.customer_state AS state, s.postcode, s.phone,
          s.customer_delivery_date::text AS customer_date, s.amended_delivery_date::text AS planned_date,
          COALESCE(s.sales_exemption_expiry, s.customer_delivery_date)::text AS exemption_date, COALESCE(pt.balance_sen_live, s.balance_sen) AS balance_sen, s.status,
+         s.delivery_state AS stored_state, s.status::text AS so_status, NULL::text AS do_date,
+         COALESCE(s.amended_delivery_date, s.customer_delivery_date)::text AS effective_date,
          l.plate AS lorry, dv.name AS driver, h1.name AS helper_1, h2.name AS helper_2,
          NULL::text AS departed_at, NULL::text AS arrived_at, NULL::text AS delivered_at, false AS proof
     FROM scm.carres_so_crew_plan p
@@ -131,6 +147,29 @@ const SO_JOBS = `${FLEET}
     LEFT JOIN scm.helpers h2 ON h2.id = p.helper_2_id
    WHERE ${ON_FLEET_PLAN} AND upper(s.status::text) NOT IN ('CANCELLED', 'DRAFT')
      AND NOT EXISTS (SELECT 1 FROM scm.delivery_orders d WHERE d.so_doc_no = s.doc_no AND d.status <> 'CANCELLED')`;
+
+/** A line's own incoming Purchase Orders as JSON [{po, eta}], the Sales Order list's rule (see DeliveryItem.incoming).
+ *  `soItem` is a fixed column name written in this file, never input. */
+const incomingOf = (soItem: string) => `(SELECT json_agg(json_build_object('po', t.po_number, 'eta', t.eta) ORDER BY t.po_number)::text FROM (
+    SELECT po.po_number,
+           min(CASE WHEN coalesce(pi.qty, 0) - coalesce(pi.received_qty, 0) > 0 AND upper(coalesce(po.status::text, '')) <> 'RECEIVED'
+                    THEN COALESCE(GREATEST(pi.delivery_date::date, pi.supplier_delivery_date_2, pi.supplier_delivery_date_3, pi.supplier_delivery_date_4),
+                                  GREATEST(po.expected_at::date, po.supplier_delivery_date_2, po.supplier_delivery_date_3, po.supplier_delivery_date_4))
+               END)::text AS eta
+      FROM scm.purchase_order_items pi JOIN scm.purchase_orders po ON po.id = pi.purchase_order_id
+     WHERE pi.so_item_id = ${soItem} AND po.po_number IS NOT NULL AND upper(coalesce(po.status::text, '')) <> 'CANCELLED'
+     GROUP BY po.po_number) t)`;
+
+/** Parse the incoming JSON; anything malformed reads as none. */
+function parseIncoming(v: unknown): DeliveryItem["incoming"] {
+  try {
+    const arr: unknown = v ? JSON.parse(str(v)) : [];
+    if (!Array.isArray(arr)) return [];
+    return (arr as unknown[])
+      .filter((x): x is { po: unknown; eta?: unknown } => typeof x === "object" && x !== null && !!(x as { po?: unknown }).po)
+      .map((x) => ({ po: str(x.po), eta: strOrNull(x.eta) }));
+  } catch { return []; }
+}
 
 const stockOf = (v: unknown): DeliveryItem["stock"] => {
   const t = str(v).toUpperCase();
@@ -156,6 +195,8 @@ function toJob(r: Record<string, unknown>): DeliveryJob {
     exemptionDate: strOrNull(r.exemption_date),
     balanceSen: r.balance_sen == null ? null : Number(r.balance_sen),
     status,
+    dpState: "PENDING_DELIVERY", // set in listDeliveries, from the order's lines
+    doDate: strOrNull(r.do_date),
     lorry: strOrNull(r.lorry),
     driver: strOrNull(r.driver),
     helpers: [r.helper_1, r.helper_2].map((h) => str(h)).filter((h) => h),
@@ -168,10 +209,52 @@ function toJob(r: Record<string, unknown>): DeliveryJob {
   };
 }
 
+/** Set each job's Delivery Planning state the way the board derives it (scm/lib/delivery-board-so-rows.ts
+ *  assembleSoOrders → derivePlanningState): the order's own lines with their stored stock status and catalog
+ *  category, the stored override (which the board stamps once an order reaches Pending Schedule), the amended date
+ *  and the Sales Exemption Expiry. A job whose goods reached the customer is DELIVERED, as on the board. */
+async function attachDpStates(db: Db, jobs: DeliveryJob[], raw: Array<Record<string, unknown>>): Promise<void> {
+  const docNos = [...new Set(jobs.map((j) => j.soDocNo).filter((d): d is string => !!d))];
+  const lines = docNos.length
+    ? await db.query(`SELECT i.doc_no, i.item_group, i.item_code, i.stock_status, i.cancelled,
+              (SELECT p.category FROM scm.mfg_products p WHERE p.code = i.item_code ORDER BY p.category NULLS LAST LIMIT 1) AS category
+         FROM scm.mfg_sales_order_items i
+        WHERE i.doc_no IN (SELECT jsonb_array_elements_text($1::text::jsonb))
+        ORDER BY i.doc_no, i.line_no NULLS LAST, i.created_at`, [JSON.stringify(docNos)])
+    : [];
+  const byDoc = new Map<string, ReadinessLine[]>();
+  for (const l of lines) {
+    const arr = byDoc.get(str(l.doc_no)) ?? [];
+    arr.push({
+      item_group: strOrNull(l.item_group), item_code: strOrNull(l.item_code),
+      category: l.category ? normCategory(str(l.category)) : null,
+      stock_status: str(l.stock_status) || "PENDING", cancelled: bool(l.cancelled),
+    });
+    byDoc.set(str(l.doc_no), arr);
+  }
+  const today = todayMyt();
+  jobs.forEach((j, n) => {
+    const r = raw[n]!;
+    j.dpState = derivePlanningState({
+      storedOverride: strOrNull(r.stored_state),
+      status: j.done ? "DELIVERED" : strOrNull(r.so_status),
+      readiness: { isShipReady: summariseReadiness(byDoc.get(j.soDocNo ?? "") ?? []).isShipReady },
+      delivered: 0,
+      remaining: 1,
+      effectiveDD: strOrNull(r.effective_date),
+      amendedDD: j.plannedDate,
+      salesExemptionExpiry: j.exemptionDate,
+      today,
+    });
+  });
+}
+
 /** Every job on the 3PL's own fleet, open ones first by date. */
 export async function listDeliveries(db: Db, supplierId: string, view: unknown): Promise<{ rows: DeliveryJob[] }> {
   const [doRows, soRows] = await Promise.all([db.query(DO_JOBS, [supplierId]), db.query(SO_JOBS, [supplierId])]);
-  let jobs = [...doRows, ...soRows].map(toJob);
+  const raw = [...doRows, ...soRows];
+  let jobs = raw.map(toJob);
+  await attachDpStates(db, jobs, raw);
   jobs = view === "done" ? jobs.filter((j) => j.done) : view === "all" ? jobs : jobs.filter((j) => !j.done);
 
   const doIds = jobs.filter((j) => j.kind === "do").map((j) => j.key);
@@ -180,10 +263,7 @@ export async function listDeliveries(db: Db, supplierId: string, view: unknown):
     doIds.length
       ? db.query(`SELECT di.delivery_order_id::text AS owner, di.item_code, di.description, di.description2, di.qty, di.uom, di.item_group,
               di.variants::text AS variants, si.stock_status,
-              (SELECT min(pi.delivery_date)::text FROM scm.purchase_order_items pi JOIN scm.purchase_orders po ON po.id = pi.purchase_order_id
-                WHERE pi.so_item_id = di.so_item_id AND upper(coalesce(po.status::text, '')) <> 'CANCELLED') AS po_eta,
-              (SELECT string_agg(DISTINCT po.po_number, ', ') FROM scm.purchase_order_items pi JOIN scm.purchase_orders po ON po.id = pi.purchase_order_id
-                WHERE pi.so_item_id = di.so_item_id AND upper(coalesce(po.status::text, '')) <> 'CANCELLED') AS po_nos
+              ${incomingOf("di.so_item_id")} AS incoming
                     FROM scm.delivery_order_items di LEFT JOIN scm.mfg_sales_order_items si ON si.id = di.so_item_id
                    WHERE di.delivery_order_id IN (SELECT jsonb_array_elements_text($1::text::jsonb)::uuid)
                    ORDER BY di.line_no NULLS LAST, di.created_at`, [JSON.stringify(doIds)])
@@ -191,10 +271,7 @@ export async function listDeliveries(db: Db, supplierId: string, view: unknown):
     soNos.length
       ? db.query(`SELECT i.doc_no AS owner, i.item_code, i.description, i.description2, i.qty, i.uom, i.item_group,
               i.variants::text AS variants, i.stock_status,
-              (SELECT min(pi.delivery_date)::text FROM scm.purchase_order_items pi JOIN scm.purchase_orders po ON po.id = pi.purchase_order_id
-                WHERE pi.so_item_id = i.id AND upper(coalesce(po.status::text, '')) <> 'CANCELLED') AS po_eta,
-              (SELECT string_agg(DISTINCT po.po_number, ', ') FROM scm.purchase_order_items pi JOIN scm.purchase_orders po ON po.id = pi.purchase_order_id
-                WHERE pi.so_item_id = i.id AND upper(coalesce(po.status::text, '')) <> 'CANCELLED') AS po_nos
+              ${incomingOf("i.id")} AS incoming
                     FROM scm.mfg_sales_order_items i
                    WHERE i.doc_no IN (SELECT jsonb_array_elements_text($1::text::jsonb)) AND NOT COALESCE(i.cancelled, false)
                    ORDER BY i.line_no NULLS LAST, i.created_at`, [JSON.stringify(soNos)])
@@ -206,10 +283,12 @@ export async function listDeliveries(db: Db, supplierId: string, view: unknown):
     let variants: Record<string, unknown> | null = null;
     try { variants = r.variants ? (JSON.parse(str(r.variants)) as Record<string, unknown>) : null; } catch { variants = null; }
     const variant = variants && typeof variants === "object" ? buildVariantSummary(strOrNull(r.item_group), variants) : "";
+    const incoming = parseIncoming(r.incoming);
+    const etas = incoming.map((x) => x.eta).filter((d): d is string => !!d).sort();
     list.push({
       code: str(r.item_code), description: str(r.description), description2: strOrNull(r.description2), qty: Number(r.qty ?? 0),
       uom: strOrNull(r.uom), category: strOrNull(r.item_group), variant: variant || null,
-      stock: stockOf(r.stock_status), poEta: strOrNull(r.po_eta), poNos: strOrNull(r.po_nos),
+      stock: stockOf(r.stock_status), poEta: etas[0] ?? null, poNos: incoming.length ? incoming.map((x) => x.po).join(", ") : null, incoming,
     });
     byOwner.set(str(r.owner), list);
   }

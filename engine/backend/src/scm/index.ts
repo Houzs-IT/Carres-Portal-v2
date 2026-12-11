@@ -129,6 +129,7 @@ import { scanFilesSo, scanFilesPayment, scanFilesPv, scanFilesWorkshop } from ".
 import { slips } from "./routes/slips";
 import { deliveryPlanning } from "./routes/delivery-planning";
 import { carresSoCrewPlan } from "../carres/so-crew-plan"; // Carres: crew chosen before the DO exists
+import { carresRegionDefaultLorry } from "../carres/region-default-lorry"; // Carres: a region's default lorry
 import { crewStopPhotos } from "./routes/crew-stop-photos";
 import { deliveryJobProgress } from "./routes/delivery-job-progress";
 import { doDeliveryIssues, soDeliveryIssues, jobDeliveryIssues, lastMileDeliveryIssues } from "./routes/delivery-issues";
@@ -919,6 +920,7 @@ scm.route("/delivery-planning", deliveryPlanning);
 // scm.transportation.drivers — the region buckets are still Transportation's to
 // own, they are just not secret.
 scm.use("/delivery-planning-regions/*", scmAreaGuard("scm.transportation.drivers", { openRead: true }));
+scm.route("/delivery-planning-regions", carresRegionDefaultLorry); // Carres: GET/PUT /default-lorries (before /:id)
 scm.route("/delivery-planning-regions", deliveryPlanningRegions);
 scm.use("/delivery-planning-row-marks/*", scmAreaGuard("scm.transportation.drivers", { openRead: true }));
 scm.route("/delivery-planning-row-marks", deliveryPlanningRowMarks);

@@ -27,6 +27,7 @@ export const JOB_CADENCE_MIN: Record<string, number> = {
   "so-allocation": 5,
   "mrp-snapshot": 15,
   "procurement-overview": 15,
+  "region-default-lorry": 15, // Carres
   "vp-reconcile": 30,
   "connect-sync": 30,
   "hr-auto-clockout": 30,

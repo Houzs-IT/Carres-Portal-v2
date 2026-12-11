@@ -8,6 +8,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { supplierApi, type DeliveryJob, type DeliveryView } from "./api";
 import { useShared } from "./data";
 import { Calendar } from "./Calendar";
+import { deliveryOrderPdf } from "./docs";
 import { ListCount, ListTable, Toolbar, exportList, useListPrefs, type Column } from "./ListTable";
 import { PageBar, PageBody, useSupplierSession } from "./Shell";
 import { Badge, Facts, LoadError, Loading, Pills, count, fmtDay, money, todayMyt, useToast, type BadgeSpec } from "./ui";
@@ -49,6 +50,30 @@ export function stockBadge(j: DeliveryJob): BadgeSpec {
   return { label: "Not in stock yet", tone: "error" };
 }
 
+/** The incoming Purchase Orders of the lines not yet in stock, each with its ETA, the way the Sales Order list's
+ *  Incoming PO column reads (owner, 11 Dec 2026): "CR-PO-2611-004 ETA 2026/11/24". A PO with no open goods shows
+ *  without an ETA. Empty when every line is in stock. */
+export function incomingOf(j: DeliveryJob): string {
+  const seen = new Map<string, string | null>();
+  for (const i of j.items) {
+    if (i.stock === "READY") continue;
+    for (const x of i.incoming) if (!seen.has(x.po) || (x.eta && !seen.get(x.po))) seen.set(x.po, x.eta);
+  }
+  return [...seen].map(([po, eta]) => (eta ? `${po} ETA ${fmtDay(eta)}` : po)).join(", ");
+}
+
+/** Whether a job belongs under a tab. The tabs follow Delivery Planning's (owner, 11 Dec 2026): To deliver is DP's
+ *  Pending Schedule, Pending delivery and Overdue are DP's own, and a job whose goods reached the customer is
+ *  Delivered whatever its stock says. */
+export function inTab(j: DeliveryJob, view: DeliveryView): boolean {
+  if (view === "all") return true;
+  if (view === "done") return j.done;
+  if (j.done) return false;
+  if (view === "open") return j.dpState === "PENDING_SCHEDULE";
+  if (view === "pending") return j.dpState === "PENDING_DELIVERY";
+  return j.dpState === "OVERDUE";
+}
+
 const STOCK_ITEM: Record<DeliveryJob["items"][number]["stock"], BadgeSpec> = {
   READY: { label: "In stock", tone: "success" },
   PARTIAL: { label: "Part in stock", tone: "warning" },
@@ -88,6 +113,7 @@ const columnsFor = (dateCell: (j: DeliveryJob) => ReactNode): Column<DeliveryJob
   { key: "date", label: "Delivery date", width: 150, render: (j) => ({ kind: "text", v: dateCell(j) }), exportValue: (j) => dayOf(j) ?? "" },
   { key: "exemption", label: "Sales Exemption Expiry", width: 170, render: (j) => ({ kind: "text", v: fmtDay(j.exemptionDate), bold: true }), exportValue: (j) => j.exemptionDate ?? "" },
   { key: "stock", label: "Stock", width: 170, render: (j) => ({ kind: "badge", b: stockBadge(j) }), exportValue: (j) => stockBadge(j).label },
+  { key: "incoming", label: "Incoming PO", width: 230, shrink: true, render: (j) => ({ kind: "text", v: incomingOf(j), title: incomingOf(j), fg: "rgb(var(--hz-ink-secondary))" }), exportValue: (j) => incomingOf(j) },
   { key: "doc", label: "Document", width: 150, render: (j) => ({ kind: "doc", v: j.doNo ?? j.soDocNo ?? "" }), exportValue: (j) => j.doNo ?? j.soDocNo ?? "" },
   { key: "customer", label: "Customer", width: 180, render: (j) => ({ kind: "text", v: j.customer }), exportValue: (j) => j.customer },
   { key: "goods", label: "Goods", width: 300, shrink: true, render: (j) => ({ kind: "text", v: goodsOf(j), title: goodsOf(j) }), exportValue: (j) => goodsOf(j) },
@@ -105,7 +131,7 @@ const matches = (j: DeliveryJob, q: string) =>
 
 export function DeliveriesPage() {
   const toast = useToast();
-  const { can } = useSupplierSession();
+  const { me, can } = useSupplierSession();
   const [view, setView] = useState<DeliveryView>("open");
   // Every job is read once; the pills only filter it, so each pill can show its count.
   const jobs = useShared<DeliveryJob[]>("deliveries", async () => (await supplierApi.deliveries("all")).rows);
@@ -114,9 +140,8 @@ export function DeliveriesPage() {
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const all = jobs.data ?? [];
-  const inView = (j: DeliveryJob) => (view === "all" ? true : view === "done" ? j.done : !j.done);
-  const shown = useMemo(() => all.filter((j) => inView(j) && matches(j, q.trim())), [all, q, view]); // eslint-disable-line react-hooks/exhaustive-deps
-  const open = all.filter((j) => !j.done).length;
+  const shown = useMemo(() => all.filter((j) => inTab(j, view) && matches(j, q.trim())), [all, q, view]);
+  const n = (v: DeliveryView) => all.filter((j) => inTab(j, v)).length;
   const canSetDate = can("operation", "a_deldate");
   const savedDate = (j: DeliveryJob, date: string) => jobs.put(all.map((x) => (x.kind === j.kind && x.key === j.key ? { ...x, plannedDate: date } : x)));
   const COLUMNS = columnsFor((j) => <DateCell job={j} canSet={canSetDate} onSaved={(d) => savedDate(j, d)} />);
@@ -126,7 +151,7 @@ export function DeliveriesPage() {
     catch (e) { toast(`The file was not made. ${e instanceof Error ? e.message : ""}`.trim(), "red"); }
   };
 
-  const empty = q.trim() ? `No delivery matches "${q.trim()}".` : view === "done" ? "No delivered jobs yet." : "No deliveries on your lorries right now.";
+  const empty = q.trim() ? `No delivery matches "${q.trim()}".` : view === "done" ? "No delivered jobs yet." : view === "overdue" ? "Nothing overdue." : "No deliveries on your lorries right now.";
 
   return (
     <>
@@ -137,8 +162,10 @@ export function DeliveriesPage() {
             value={view}
             onChange={(v) => { setView(v); setOpenKey(null); }}
             options={[
-              { key: "open", label: "To deliver", count: open },
-              { key: "done", label: "Delivered", count: all.length - open },
+              { key: "open", label: "To deliver", count: n("open") },
+              { key: "pending", label: "Pending delivery", count: n("pending") },
+              { key: "overdue", label: "Overdue", count: n("overdue") },
+              { key: "done", label: "Delivered", count: n("done") },
               { key: "all", label: "All", count: all.length },
             ]}
           />
@@ -154,7 +181,7 @@ export function DeliveriesPage() {
             columns={COLUMNS} rows={shown} rowKey={(j) => `${j.kind}:${j.key}`} api={api}
             openKey={openKey} onToggle={(k) => setOpenKey((cur) => (cur === k ? null : k))}
             expanded={(j) => (
-              <DeliveryExpansion job={j} canSetDate={canSetDate} onSaved={(date) => savedDate(j, date)} />
+              <DeliveryExpansion job={j} company={me.supplier.name} canSetDate={canSetDate} onSaved={(date) => savedDate(j, date)} />
             )}
             empty={empty}
             footer={<ListCount>{count(shown.length, "delivery", "deliveries")}</ListCount>}
@@ -167,12 +194,20 @@ export function DeliveriesPage() {
 
 const BTN = "inline-flex h-[38px] items-center justify-center rounded-lg px-4 text-[13px] font-semibold transition-all duration-[160ms]";
 
-function DeliveryExpansion({ job, canSetDate, onSaved }: { job: DeliveryJob; canSetDate: boolean; onSaved: (date: string) => void }) {
+function DeliveryExpansion({ job, company, canSetDate, onSaved }: { job: DeliveryJob; company: string; canSetDate: boolean; onSaved: (date: string) => void }) {
   const toast = useToast();
   const today = todayMyt();
   const [picking, setPicking] = useState(false);
   const [day, setDay] = useState(() => (dayOf(job) && dayOf(job)! >= today ? dayOf(job)! : today));
   const [busy, setBusy] = useState(false);
+  const [making, setMaking] = useState(false);
+
+  const downloadDo = async () => {
+    setMaking(true);
+    try { await deliveryOrderPdf(job, company); }
+    catch (e) { toast(`The file was not made. ${e instanceof Error ? e.message : ""}`.trim(), "red"); }
+    finally { setMaking(false); }
+  };
 
   const save = async () => {
     setBusy(true);
@@ -201,11 +236,17 @@ function DeliveryExpansion({ job, canSetDate, onSaved }: { job: DeliveryJob; can
           { label: "Sales Exemption Expiry", value: fmtDay(job.exemptionDate) || "Not given", muted: !job.exemptionDate },
           { label: "Balance", value: balanceOf(job) || "Not given", muted: job.balanceSen == null },
           { label: "Sales Order", value: job.soDocNo ?? "" },
-          { label: "Delivery Order", value: job.doNo ?? "Not made yet", muted: !job.doNo },
+          { label: "Delivery Order", value: job.doNo ? `${job.doNo}${job.doDate ? ` · ${fmtDay(job.doDate)}` : ""}` : "Not made yet", muted: !job.doNo },
           { label: "Lorry", value: job.lorry ?? "Not given", muted: !job.lorry },
           { label: "Driver", value: job.driver ?? "Not given", muted: !job.driver },
           { label: "Helpers", value: job.helpers.join(", ") || "None", muted: !job.helpers.length },
         ]} />
+        {job.doNo && (
+          <button type="button" disabled={making} onClick={() => void downloadDo()}
+            className={`${BTN} mr-2 mt-4 border border-border bg-surface text-ink disabled:opacity-60`}>
+            {making ? "Making the file" : "Download Delivery Order"}
+          </button>
+        )}
         {canSetDate && !job.done && (
           picking ? (
             <div className="mt-4 max-w-[340px]">
@@ -247,7 +288,9 @@ function DeliveryExpansion({ job, canSetDate, onSaved }: { job: DeliveryJob; can
                           {i.description2 && i.description2 !== i.variant && <div className="text-[12px] text-ink-secondary">{i.description2}</div>}
                           {i.stock !== "READY" && (
                             <div className="mt-0.5 text-[12px] text-ink-muted">
-                              {i.poEta ? `Goods due ${fmtDay(i.poEta)}` : "No Purchase Order date yet"}{i.poNos ? ` · ${i.poNos}` : ""}
+                              {i.incoming.length
+                                ? i.incoming.map((x) => (x.eta ? `${x.po} ETA ${fmtDay(x.eta)}` : `${x.po} (no ETA yet)`)).join(" · ")
+                                : "No Purchase Order yet"}
                             </div>
                           )}
                         </td>

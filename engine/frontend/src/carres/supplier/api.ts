@@ -121,7 +121,10 @@ export const PERMS: Record<Department, readonly string[]> = {
 };
 
 /** A 3PL company's own delivery job (engine/backend/src/carres/supplier/deliveries.ts). No money is ever in it. */
-export type DeliveryView = "open" | "done" | "all";
+/** The tabs follow Delivery Planning (owner, 11 Dec 2026): To deliver = Pending Schedule, then Pending Delivery and
+ *  Overdue, Delivered and All. */
+export type DeliveryView = "open" | "pending" | "overdue" | "done" | "all";
+export type DpState = "PENDING_SCHEDULE" | "PENDING_DELIVERY" | "OVERDUE" | "DELIVERED";
 export interface DeliveryJob {
   kind: "do" | "so";
   key: string;
@@ -136,6 +139,10 @@ export interface DeliveryJob {
   /** What the customer still owes, in sen (owner, 20 Nov 2026). */
   balanceSen: number | null;
   status: string;
+  /** Where the order stands on Delivery Planning. */
+  dpState: DpState;
+  /** The Delivery Order's own date, once there is one. */
+  doDate: string | null;
   lorry: string | null;
   driver: string | null;
   helpers: string[];
@@ -148,6 +155,8 @@ export interface DeliveryJob {
     code: string; description: string; description2: string | null; qty: number; uom: string | null;
     category: string | null; variant: string | null;
     stock: "READY" | "PARTIAL" | "PENDING"; poEta: string | null; poNos: string | null;
+    /** The line's own incoming Purchase Orders, each with its ETA (none once received). */
+    incoming: Array<{ po: string; eta: string | null }>;
   }>;
 }
 
