@@ -359,6 +359,10 @@ date inside those 2 days has its Delivery Order straight away.
   run tries again. No payment check is added: the door a person uses has none, and cash on delivery exists.
 - **Left to people:** an order that already has a Delivery Order (a part sent, or one opened by hand); a Delivery
   Order it opened and a person cancelled, for the same delivery date (a new date may open one again).
+- **Seen on Delivery Planning:** a card `Delivery Orders not opened yet` under the page header lists each order still
+  waiting for its current date: SO, customer, delivery date, the reason in a plain word (`Goods not ready` · `Short in
+  the warehouse` · `Sofa has no batch yet` · `Sofa set not complete` · `Order not confirmed` · `Could not open`) and the
+  door's own sentence naming the items. No card when nothing waits. Read only (`GET /delivery-planning/auto-do-waiting`).
 - **Memory:** `scm.carres_auto_do` is not a record of the DO — only what the job tried, the refusal it got, and
   the claim that keeps two runs from opening two DOs (`carres/auto-do.ts`, engine migration 2028).
 

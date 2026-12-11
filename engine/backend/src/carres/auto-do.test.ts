@@ -107,3 +107,12 @@ describe('the opener runs the real Delivery Order door as the system staff row',
     expect(out.items[0]?.line_delivery_date).toBe('2026-12-20');
   });
 });
+
+describe('the stored refusal', () => {
+  it('keeps the door code first, then its sentence', async () => {
+    const { refusalText } = await import('./auto-do');
+    expect(refusalText('short_stock', 'Stock not enough for 1 line.')).toBe('short_stock: Stock not enough for 1 line.');
+    expect(refusalText('items_not_ready', undefined)).toBe('items_not_ready');
+    expect(refusalText('x', 'y'.repeat(400))).toHaveLength(300);
+  });
+});
