@@ -1556,9 +1556,13 @@ it sets the delivery date, sees Last Mile and keeps Last Mile's information up t
   lorry's usual driver and helper, onto every live order of that region (its primary region, as on the board) that has
   no delivery order and no crew yet; the 15-minute schedule does the same for new orders. Each order is filled once
   (`scm.carres_so_lorry_defaulted`), so a lorry staff change or clear is never put back; changing the default moves
-  only orders still carrying the old default untouched. NOT BUILT, next: a Delivery Order opened automatically two
-  days before the delivery date (owner, 11 Dec 2026), dated on the delivery date, and at once for a date confirmed
-  inside those two days.
+  only orders still carrying the old default untouched.
+- **The Delivery Order opens by itself (owner, 11 Dec 2026) — BUILT, PR pending:** two days before the delivery date
+  the board shows (amended, else the customer's), dated on that delivery date; a date saved or confirmed inside those two
+  days (Delivery Planning board, or the 3PL's own page) opens it at once, otherwise the 15-minute schedule does.
+  Delivery `§3.2` holds the rules: it goes through the same door a person uses, as the SYSTEM staff row, never
+  waives "not ready" or "short stock", and leaves orders with a Delivery Order already, a past date, and a Delivery
+  Order a person cancelled for the same date to people (`carres/auto-do.ts`, engine migration 2028).
 - **Giving a 3PL a login (owner, 19 Nov 2026: "create the 3PL, then open his account here"):** on 3PL Companies,
   open the company (double-click), choose its Supplier and save, then `Invite person` in `Login for this 3PL`: name
   and email (the company's contact person and email are offered). One press switches that supplier's access on (a 3PL

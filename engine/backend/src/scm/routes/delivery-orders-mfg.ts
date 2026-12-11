@@ -3329,7 +3329,7 @@ export const createDoFromSoLinesHandler = async (c: Context<{ Bindings: Env; Var
      handler just inserted; the insert stamps the SOURCE company, so the id is
      not caller-supplied. */
   const sb = c.get('supabase'); const user = c.get('user');
-  let body: { picks?: Array<{ soItemId?: string; qty?: number }>; confirmShortStock?: boolean; confirmNotReady?: boolean; warehouseId?: string; asDraft?: boolean; dropShip?: boolean };
+  let body: { picks?: Array<{ soItemId?: string; qty?: number }>; confirmShortStock?: boolean; confirmNotReady?: boolean; warehouseId?: string; asDraft?: boolean; dropShip?: boolean; doDate?: string };
   try { body = (await c.req.json()) as typeof body; } catch { return c.json({ error: 'invalid_json' }, 400); }
 
   // Collapse duplicate soItemIds (sum their qty) so a line can't appear twice.
@@ -3606,6 +3606,9 @@ export const createDoFromSoLinesHandler = async (c: Context<{ Bindings: Env; Var
   const phoneRaw = head.phone as string | null;
   const emPhoneRaw = head.emergency_contact_phone as string | null;
   const today = todayMyt();
+  /* Carres (auto-do, owner 2026-12-11): the automatic opener passes the delivery date the board shows (amended, else
+     the customer's) as the DO date. Absent — every person-made DO — the dates are exactly as before. */
+  const shipDate = dateOrNull(body.doDate) ?? (head.customer_delivery_date as string | null) ?? null;
 
   // Mint under the company this DO WILL BE: a 2990 order cut from the shared
   // queue becomes `2990-DO-2608-001` whoever is at the switcher. From
@@ -3636,8 +3639,8 @@ export const createDoFromSoLinesHandler = async (c: Context<{ Bindings: Env; Var
     debtor_code: (head.debtor_code as string | null) ?? null,
     debtor_name: (head.debtor_name as string | null) ?? null,
     // Owner 2026-09-11 (0807 supersedes 0804): DO dates default to SO's.
-    do_date: (head.customer_delivery_date as string | null) ?? today,
-    expected_delivery_at: (head.customer_delivery_date as string | null) ?? today,
+    do_date: shipDate ?? today,
+    expected_delivery_at: shipDate ?? today,
     customer_delivery_date: (head.customer_delivery_date as string | null) ?? today,
     address1: (head.address1 as string | null) ?? null,
     address2: doAddress2,
@@ -3713,7 +3716,7 @@ export const createDoFromSoLinesHandler = async (c: Context<{ Bindings: Env; Var
       line_cost_sen: lineCost,
       line_margin_sen: lineTotal - lineCost,
       variants,
-      line_delivery_date: (head.customer_delivery_date as string | null) ?? null, // 0807
+      line_delivery_date: shipDate, // 0807 (shipDate = the SO's date unless the auto opener named one)
       // Mig 0058 — variant breakdown columns carried onto the DO line.
       gap_inches: line.gapInches ?? null,
       divan_height_inches: line.divanHeightInches ?? null,

@@ -29,6 +29,7 @@ import { sendResetLink } from "./reset";
 import { MAX_DO_BYTES, MAX_UPLOAD_BYTES, attachmentHeader, deliveryOrderKey, deliveryOrderName, fileStore, isPdf } from "./files";
 import { noticeSupplierAsk, takeDownAskNotice } from "./ask-notice";
 import { listDeliveries, logisticsName, setDeliveryDate } from "./deliveries";
+import { openAutoDoNow } from "../auto-do";
 
 type Vars = { supplier: SupplierUser; sdb: Db; stoken: string };
 type Ctx = Context<{ Bindings: Env; Variables: Vars }>;
@@ -408,6 +409,8 @@ app.post("/deliveries/date", operation, need("operation", "v_deliveries"), need(
     { supplierId: u.supplierId, userId: u.id, userName: u.name, supplierName: u.supplierName, ip: caller(c) },
     { kind: b?.kind, key: b?.key, date: b?.date });
   if (!out.ok) return c.json({ error: out.error }, out.status);
+  // A date inside the next 2 days opens the Delivery Order now (carres/auto-do.ts); it never fails the save.
+  await openAutoDoNow(c.env, out.soDocNo);
   return c.json(out);
 });
 

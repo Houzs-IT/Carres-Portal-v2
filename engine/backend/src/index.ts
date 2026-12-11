@@ -147,6 +147,7 @@ import { refreshAllMrpSnapshots } from "./scm/lib/mrp-snapshot";
 import { deliverDueShippedOrders } from "./scm/lib/deliver-due-shipped";
 import { refreshProcurementOverviewSnapshots } from "./scm/routes/procurement-overview";
 import { runRegionDefaultLorryFill } from "./carres/region-default-lorry"; // Carres
+import { runAutoDo } from "./carres/auto-do"; // Carres
 import { amendmentMirror } from "./scm/routes/amendment-mirror";
 import { customerMirror } from "./scm/routes/customer-mirror";
 import { staffMirror } from "./scm/routes/staff-mirror";
@@ -1006,6 +1007,12 @@ export default {
         track("region-default-lorry", () => runRegionDefaultLorryFill(env))
           .then((r) => { if (r.filled) console.log(`[cron region-default-lorry] filled=${r.filled}`); })
           .catch((e) => console.error("[cron region-default-lorry]", e))
+      );
+      // Carres: the Delivery Order opens by itself 2 days before the delivery date (carres/auto-do.ts).
+      ctx.waitUntil(
+        track("auto-do", () => runAutoDo(env))
+          .then((r) => { const opened = r.filter((x) => x.result === "opened").length; if (opened) console.log(`[cron auto-do] opened=${opened} waiting=${r.length - opened}`); })
+          .catch((e) => console.error("[cron auto-do]", e))
       );
       // HC-0145: the Procurement Overview's default views, served from KV between runs.
       ctx.waitUntil(
