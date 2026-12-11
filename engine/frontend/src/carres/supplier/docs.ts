@@ -5,7 +5,7 @@
 // order's statement (its money only as the person's access allows). They are drawn here, not with the staff
 // documents' kit (vendor/scm/lib/pdf-common.ts), because that kit reads the company letterhead through the staff
 // sign-in, which a supplier page never touches.
-import type { FinanceOrder, FinanceVisible, Order, Pickup, ScheduleItem } from "./api";
+import type { DeliveryJob, FinanceOrder, FinanceVisible, Order, Pickup, ScheduleItem } from "./api";
 import { clock12, fmtDay, fmtStamp, instalmentBadge, money, orderPickupBadge, pickupBadge, stageBadge } from "./ui";
 import { PDF_COMPRESS } from "../../vendor/scm/lib/pdf-options";
 
@@ -115,6 +115,48 @@ export async function orderPdf(o: Order, supplier: string, company = "Carres"): 
   });
   foot(doc, madeOn());
   doc.save(`${o.docNo}.pdf`);
+}
+
+/** A Delivery Order for a 3PL's driver (owner, 11 Dec 2026: "download DO if there is one"). Drawn from the job the
+ *  Deliveries page already holds, so it carries what the 3PL may read and no more: the customer, the address and
+ *  phone, the date, the crew, the goods and quantities, and the balance to collect. Never a price or salesperson. */
+export async function deliveryOrderPdf(j: DeliveryJob, logistics: string, company = "Carres"): Promise<void> {
+  if (!j.doNo) throw new Error("This delivery has no Delivery Order yet.");
+  const { doc, table } = await start();
+  let y = head(doc, company, "DELIVERY ORDER", j.doNo, `Delivered by ${logistics}`);
+  y = facts(doc, y, [
+    ["Customer", j.customer],
+    ["Sales Order", j.soDocNo ?? ""],
+    ["Delivery Date", fmtDay(j.plannedDate ?? j.customerDate) || "Not set yet"],
+    ["DO Date", fmtDay(j.doDate) || ""],
+    ["Delivery Address", j.address],
+    ["Phone", j.phone ?? ""],
+    ["Lorry", j.lorry ?? ""],
+    ["Driver", [j.driver, ...j.helpers].filter(Boolean).join(" / ")],
+    ["Balance to collect", j.balanceSen == null ? "" : money(j.balanceSen / 100)],
+  ]);
+  table(doc, {
+    ...tableStyle,
+    startY: y,
+    head: [["#", "Item", "Item Code", "Specification", "Qty"]],
+    body: j.items.map((i, n) => [String(n + 1), i.description || i.code, i.code, i.variant || i.description2 || "Standard", `${i.qty} ${i.uom ?? ""}`.trim()]),
+    foot: [["", "", "", "Total", `${j.items.reduce((a, i) => a + i.qty, 0)}`]],
+    footStyles: { fontStyle: "bold", fillColor: [248, 249, 250] },
+    columnStyles: { 0: { cellWidth: 8 }, 2: { font: "courier", cellWidth: 32 }, 4: { halign: "right", cellWidth: 18 } },
+  });
+  const after = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y + 20;
+  const sy = Math.min(after + 28, doc.internal.pageSize.getHeight() - 30);
+  const w = doc.internal.pageSize.getWidth();
+  doc.setDrawColor(...LINE);
+  doc.line(14, sy, 84, sy);
+  doc.line(w - 84, sy, w - 14, sy);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...MUTED);
+  doc.text("Received in good order by (name, IC, signature)", 14, sy + 4.5);
+  doc.text("Delivered by (driver)", w - 84, sy + 4.5);
+  foot(doc, madeOn());
+  doc.save(`${j.doNo}.pdf`);
 }
 
 /** A pickup request: when Carres collects, and every line it collects, by Sales Order. */

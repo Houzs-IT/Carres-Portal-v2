@@ -29,6 +29,9 @@ import {
   type RegionMasterRow,
 } from '../../vendor/scm/lib/delivery-planning-regions-queries';
 import { useConfirm } from '../../vendor/scm/components/ConfirmDialog';
+import { useToast } from '../../vendor/scm/components/Toast';
+import { useLorries } from '../../vendor/scm/lib/lorries-queries';
+import { defaultLorrySavedText, useRegionDefaultLorries, useSetRegionDefaultLorry } from '../../carres/regionDefaultLorry'; // Carres
 import { writeFailedAs } from '../../vendor/scm/lib/mutation-error';
 import { PageHeader } from '../../components/Layout';
 import { ResizableDrawer } from '../../components/ResizableDrawer';
@@ -46,6 +49,9 @@ export const DeliveryPlanningRegions = ({ embedded = false }: { embedded?: boole
   const update = useUpdateDeliveryPlanningRegion();
   const stateRegions = useStateDeliveryRegions();
   const areas = useMemo(() => areasByRegionCode(stateRegions.data ?? []), [stateRegions.data]);
+  // Carres: each region's default lorry (owner, 11 Dec 2026).
+  const defaults = useRegionDefaultLorries();
+  const plateOf = (code: string) => defaults.data?.find((d) => d.regionCode === code.toUpperCase())?.plate ?? null;
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Open>(null);
   const all = useMemo(() => [...(regions.data ?? [])].sort((a, b) => sortOrderOf(a) - sortOrderOf(b)), [regions.data]);
@@ -57,6 +63,7 @@ export const DeliveryPlanningRegions = ({ embedded = false }: { embedded?: boole
     { key: 'code', label: 'Code', getValue: (r) => r.code },
     { key: 'name', label: 'Name', getValue: (r) => r.name },
     { key: 'areas', label: 'Areas', getValue: (r) => (areas[r.code] ?? []).join(', ') },
+    { key: 'lorry', label: 'Default lorry', getValue: (r) => plateOf(r.code) ?? '' },
     { key: 'sort', label: 'Sort', getValue: (r) => sortOrderOf(r) },
     { key: 'active', label: 'Active', getValue: (r) => (r.active ? 'Active' : 'Inactive') },
   ]);
@@ -91,6 +98,8 @@ export const DeliveryPlanningRegions = ({ embedded = false }: { embedded?: boole
             </div>
             <div><span className="block text-[12px] text-ink-muted">Areas</span>
               <span className="text-[13.5px] text-ink">{(areas[r.code] ?? []).join(', ') || 'No state is mapped to it yet'}</span></div>
+            <div><span className="block text-[12px] text-ink-muted">Default lorry</span>
+              <span className={cn('text-[13.5px]', plateOf(r.code) ? 'font-semibold text-ink' : 'text-ink-muted')}>{plateOf(r.code) ?? 'None'}</span></div>
             <div className="mt-auto flex items-center justify-between text-[12.5px] text-ink-muted">
               <span>Sort {sortOrderOf(r)}</span>
               <button type="button" onClick={() => setOpen({ mode: 'read', id: r.id })} className="text-[13px] font-semibold text-primary hover:underline">See details</button>
@@ -100,6 +109,8 @@ export const DeliveryPlanningRegions = ({ embedded = false }: { embedded?: boole
       </div>
       {open && (open.mode === 'new' || current) && (
         <RegionDrawer key={open.mode === 'new' ? 'new' : current!.id} region={current} areas={current ? areas[current.code] ?? [] : []}
+          defaultLorryId={current ? defaults.data?.find((d) => d.regionCode === current.code.toUpperCase())?.lorryId ?? null : null}
+          defaultPlate={current ? plateOf(current.code) : null}
           editing={open.mode !== 'read'} nextSort={nextSort}
           onEdit={() => current && setOpen({ mode: 'edit', id: current.id })} onClose={() => setOpen(null)} />
       )}
@@ -107,8 +118,9 @@ export const DeliveryPlanningRegions = ({ embedded = false }: { embedded?: boole
   );
 };
 
-function RegionDrawer({ region, areas, editing, nextSort, onEdit, onClose }: {
-  region: RegionMasterRow | null; areas: string[]; editing: boolean; nextSort: number; onEdit: () => void; onClose: () => void;
+function RegionDrawer({ region, areas, defaultLorryId, defaultPlate, editing, nextSort, onEdit, onClose }: {
+  region: RegionMasterRow | null; areas: string[]; defaultLorryId: string | null; defaultPlate: string | null;
+  editing: boolean; nextSort: number; onEdit: () => void; onClose: () => void;
 }) {
   const del = useDeleteDeliveryPlanningRegion();
   const confirm = useConfirm();
@@ -123,11 +135,11 @@ function RegionDrawer({ region, areas, editing, nextSort, onEdit, onClose }: {
     <ResizableDrawer onClose={onClose} storageKey="fleet-region-drawer" defaultWidth={460} ariaLabel={region ? `Region ${region.name}` : 'New region'}
       title={region ? `${editing ? 'Edit ' : ''}${region.name} (${region.code})` : 'New Region'} subtitle="Region"
       headerActions={region && !editing ? <button type="button" onClick={onEdit} className="rounded-md bg-primary px-3 py-1.5 text-[12.5px] font-semibold text-white">Edit</button> : null}>
-      {editing ? <RegionForm region={region} nextSort={nextSort} onDone={onClose} /> : region && (
+      {editing ? <RegionForm region={region} defaultLorryId={defaultLorryId} nextSort={nextSort} onDone={onClose} /> : region && (
         <div className="space-y-3 p-4">
           <Card>
             <ReadRows rows={[
-              ['Code', region.code], ['Name', region.name], ['Areas', areas.join(', ') || '—'],
+              ['Code', region.code], ['Name', region.name], ['Areas', areas.join(', ') || '—'], ['Default lorry', defaultPlate ?? 'None'],
               ['Sort', String(sortOrderOf(region))], ['Active', region.active ? 'Yes' : 'No'],
             ]} />
           </Card>
@@ -139,17 +151,30 @@ function RegionDrawer({ region, areas, editing, nextSort, onEdit, onClose }: {
   );
 }
 
-function RegionForm({ region, nextSort, onDone }: { region: RegionMasterRow | null; nextSort: number; onDone: () => void }) {
+function RegionForm({ region, defaultLorryId, nextSort, onDone }: { region: RegionMasterRow | null; defaultLorryId: string | null; nextSort: number; onDone: () => void }) {
   const create = useCreateDeliveryPlanningRegion();
   const update = useUpdateDeliveryPlanningRegion();
-  const [f, setF] = useState({ code: region?.code ?? '', name: region?.name ?? '', sort: String(region ? sortOrderOf(region) : nextSort) });
+  const setDefault = useSetRegionDefaultLorry();
+  const lorries = useLorries();
+  const toast = useToast();
+  const [f, setF] = useState({ code: region?.code ?? '', name: region?.name ?? '', sort: String(region ? sortOrderOf(region) : nextSort), lorryId: defaultLorryId ?? '' });
   const sort = Number(f.sort);
   const problem = !f.code.trim() ? 'Enter the code.' : !f.name.trim() ? 'Enter the name.' : !(Number.isInteger(sort) && sort >= 0) ? 'Sort must be a whole number of 0 or more.' : null;
-  const pending = create.isPending || update.isPending;
+  const pending = create.isPending || update.isPending || setDefault.isPending;
+  /* Carres: the default lorry is saved after the region, under the region's code as saved. */
+  const saveLorry = () => {
+    const lorryId = f.lorryId || null;
+    if (lorryId === (defaultLorryId ?? null)) { onDone(); return; }
+    const plate = lorryId ? lorries.data?.find((l) => l.id === lorryId)?.plate ?? null : null;
+    setDefault.mutate({ code: f.code.trim().toUpperCase(), lorryId }, {
+      onSuccess: (r) => { toast.success(defaultLorrySavedText(plate, r)); onDone(); },
+      onError: writeFailedAs('The default lorry was not saved'),
+    });
+  };
   const save = () => {
     const body = { code: f.code.trim(), name: f.name.trim(), sortOrder: sort };
-    if (region) update.mutate({ id: region.id, ...body }, { onSuccess: onDone, onError: writeFailedAs('The region was not saved') });
-    else create.mutate({ ...body, active: true }, { onSuccess: onDone, onError: writeFailedAs('The region was not added') });
+    if (region) update.mutate({ id: region.id, ...body }, { onSuccess: saveLorry, onError: writeFailedAs('The region was not saved') });
+    else create.mutate({ ...body, active: true }, { onSuccess: saveLorry, onError: writeFailedAs('The region was not added') });
   };
   return (
     <div className="space-y-4 p-4">
@@ -157,7 +182,14 @@ function RegionForm({ region, nextSort, onDone }: { region: RegionMasterRow | nu
         <Field label="Code"><input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="e.g. JB" className={inputCls} /></Field>
         <Field label="Sort order"><input inputMode="numeric" value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value })} className={inputCls} /></Field>
         <Field label="Name" wide><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Johor Bahru" className={inputCls} /></Field>
+        <Field label="Default lorry" wide>
+          <select value={f.lorryId} onChange={(e) => setF({ ...f, lorryId: e.target.value })} className={inputCls} disabled={lorries.isLoading}>
+            <option value="">None</option>
+            {(lorries.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.plate}</option>)}
+          </select>
+        </Field>
       </div>
+      <p className="text-[12px] text-ink-muted">Every order in this region with no lorry yet gets this lorry, with its usual driver and helper, and new orders get it too. You can still change any order on Delivery Planning; a lorry you changed is never put back.</p>
       <p className="text-[12px] text-ink-muted">Code is changed to upper case and must be unique. A region with code SG gets the dashed style on the board.</p>
       {problem && (f.code !== '' || f.name !== '') && <p className="text-[12.5px] text-[color:var(--hz-dk-err,#8a2c2c)]">{problem}</p>}
       <div className="flex gap-2">

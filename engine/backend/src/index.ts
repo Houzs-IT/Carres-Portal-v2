@@ -146,6 +146,7 @@ import { deliveryDateSweep } from "./scm/lib/autocount-delivery-date-sweep";
 import { refreshAllMrpSnapshots } from "./scm/lib/mrp-snapshot";
 import { deliverDueShippedOrders } from "./scm/lib/deliver-due-shipped";
 import { refreshProcurementOverviewSnapshots } from "./scm/routes/procurement-overview";
+import { runRegionDefaultLorryFill } from "./carres/region-default-lorry"; // Carres
 import { amendmentMirror } from "./scm/routes/amendment-mirror";
 import { customerMirror } from "./scm/routes/customer-mirror";
 import { staffMirror } from "./scm/routes/staff-mirror";
@@ -999,6 +1000,12 @@ export default {
       ctx.waitUntil(
         track("mrp-snapshot", () => refreshAllMrpSnapshots(env, new Date().toISOString()))
           .catch((e) => console.error("[cron mrp-snapshot]", e))
+      );
+      // Carres: new orders take their delivery region's default lorry (carres/region-default-lorry.ts).
+      ctx.waitUntil(
+        track("region-default-lorry", () => runRegionDefaultLorryFill(env))
+          .then((r) => { if (r.filled) console.log(`[cron region-default-lorry] filled=${r.filled}`); })
+          .catch((e) => console.error("[cron region-default-lorry]", e))
       );
       // HC-0145: the Procurement Overview's default views, served from KV between runs.
       ctx.waitUntil(
