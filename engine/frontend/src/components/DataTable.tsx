@@ -167,6 +167,7 @@ function DataTableInner<T, L>({
   onExportPdf, onShownColumnsChange,
   toolbarExtra,
   hideRowCount,
+  toolbarNote,
   hideSearchScopeHint,
   bottomBar,
   onColFiltersChange,
@@ -2215,7 +2216,10 @@ function DataTableInner<T, L>({
             {rowActionsDisabled ? (
               <span className="text-ink-muted">{error ? "Unavailable" : "Loading…"}</span>
             ) : rows && hideRowCount ? (
-              copiedNote ? <span role="status" className="text-primary">{copiedNote}</span> : null
+              <>
+                {toolbarNote}
+                {copiedNote && <span role="status" className="text-primary">{copiedNote}</span>}
+              </>
             ) : rows ? (
               <span>
                 <span className="font-mono text-ink">{rowCount.toLocaleString()}</span>
