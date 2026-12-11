@@ -2097,16 +2097,19 @@ export function MfgSalesOrdersListV2() {
               match Service Cases — cards + status pills scroll away, and the
               freeze keeps only the DataTable's own toolbar + header + pager
               (the component-root default). */}
-          <div className="flex flex-wrap items-center gap-3">
-            <FilterPills
-              options={statusPillOptions}
-              value={status}
-              onChange={(v) => setStatusChip(v)}
-            />
+          <div className="flex items-center gap-3">
+            {/* Carres (owner 2026-12-11): every tab shows; when they do not fit they go on to a second line
+                inside this box, and Table / Cards stays on the first line. */}
+            <div className="min-w-0 flex-1">
+              <FilterPills
+                options={statusPillOptions}
+                value={status}
+                onChange={(v) => setStatusChip(v)}
+              />
+            </div>
             {/* Carres (owner 2026-11-19): in the table view More Filters sits in the table's own toolbar. */}
             {view !== "table" && <SoListFilterBar q={debouncedSearch} />}
-            <div className="flex-1" />
-            <ViewToggle value={view} onChange={setView} />
+            <div className="shrink-0"><ViewToggle value={view} onChange={setView} /></div>
           </div>
         </div>
       </div>
