@@ -357,9 +357,12 @@ function SplitDropdown({
 function ViewToggle({
   value,
   onChange,
+  compact = false,
 }: {
   value: "table" | "cards";
   onChange: (v: "table" | "cards") => void;
+  /** Carres (owner 2026-12-11): icons only (the name shows on hover), for the table's own toolbar. */
+  compact?: boolean;
 }) {
   const btn = (which: "table" | "cards", label: string, Icon: typeof TableIcon) => {
     const active = value === which;
@@ -368,20 +371,24 @@ function ViewToggle({
         type="button"
         onClick={() => onChange(which)}
         aria-pressed={active}
+        aria-label={label}
+        title={compact ? label : undefined}
         className={cn(
-          "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
+          compact
+            ? "inline-flex h-6 w-7 items-center justify-center rounded transition-colors"
+            : "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
           active
             ? "bg-primary text-white shadow-sm"
             : "text-ink-secondary hover:bg-primary-soft hover:text-primary"
         )}
       >
         <Icon size={13} />
-        {label}
+        {!compact && label}
       </button>
     );
   };
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-stone">
+    <div className={cn("inline-flex items-center gap-0.5 rounded-md border border-border bg-surface", compact ? "h-11 p-0.5 sm:h-8" : "p-1 shadow-stone")}>
       {btn("table", "Table", TableIcon)}
       {btn("cards", "Cards", LayoutGrid)}
     </div>
@@ -2091,7 +2098,8 @@ export function MfgSalesOrdersListV2() {
             ]}
           />
 
-          <MrpAsOf status={mrpStatus} className="mb-2" />
+          {/* Carres (owner 2026-12-11): in the table view the MRP time sits beside the search box. */}
+          {view !== "table" && <MrpAsOf status={mrpStatus} className="mb-2" />}
 
           {/* No data-freeze-anchor here: the owner revised the SO ruling to
               match Service Cases — cards + status pills scroll away, and the
@@ -2109,7 +2117,8 @@ export function MfgSalesOrdersListV2() {
             </div>
             {/* Carres (owner 2026-11-19): in the table view More Filters sits in the table's own toolbar. */}
             {view !== "table" && <SoListFilterBar q={debouncedSearch} />}
-            <div className="shrink-0"><ViewToggle value={view} onChange={setView} /></div>
+            {/* Carres (owner 2026-12-11): in the table view Table / Cards sits in the table's own toolbar. */}
+            {view !== "table" && <div className="shrink-0"><ViewToggle value={view} onChange={setView} /></div>}
           </div>
         </div>
       </div>
@@ -2254,6 +2263,7 @@ export function MfgSalesOrdersListV2() {
             /* Carres (owner 2026-12-11): no row/column counter and no search-scope line; the count line and the
                pager sit in a bar inside the table box, under the rows. */
             hideRowCount
+            toolbarNote={<MrpAsOf status={mrpStatus} />}
             hideSearchScopeHint
             bottomBar={!searchTransition.resultsAreStale ? (
               <div className="flex w-full items-center gap-3">
@@ -2289,6 +2299,7 @@ export function MfgSalesOrdersListV2() {
                 >
                   <PanelLeftOpen size={15} />
                 </button>
+                <ViewToggle value={view} onChange={setView} compact />
               </>
             } // Carres
             documentLabel="Sales Orders"
