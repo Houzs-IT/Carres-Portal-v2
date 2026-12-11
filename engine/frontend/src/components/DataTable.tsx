@@ -166,6 +166,9 @@ function DataTableInner<T, L>({
   exportXlsx, exportSheet,
   onExportPdf, onShownColumnsChange,
   toolbarExtra,
+  hideRowCount,
+  hideSearchScopeHint,
+  bottomBar,
   onColFiltersChange,
   onImport,
   caption,
@@ -2183,7 +2186,7 @@ function DataTableInner<T, L>({
                   </span>
                 )}
               </div>
-              <SearchScopeHint
+              {!hideSearchScopeHint && <SearchScopeHint
                 scope={search.scope ?? "loaded"}
                 searching={searchBusy}
                 countPending={search.countPending}
@@ -2191,7 +2194,7 @@ function DataTableInner<T, L>({
                 loadedLimit={search.loadedLimit}
                 term={search.value}
                 className="mt-1 px-1"
-              />
+              />}
             </div>
           )}
           <ResetFiltersButton
@@ -2211,6 +2214,8 @@ function DataTableInner<T, L>({
             )}
             {rowActionsDisabled ? (
               <span className="text-ink-muted">{error ? "Unavailable" : "Loading…"}</span>
+            ) : rows && hideRowCount ? (
+              copiedNote ? <span role="status" className="text-primary">{copiedNote}</span> : null
             ) : rows ? (
               <span>
                 <span className="font-mono text-ink">{rowCount.toLocaleString()}</span>
@@ -2364,7 +2369,8 @@ function DataTableInner<T, L>({
             onKeyDown={handleCopyKey}
             {...cellRange.wrapProps}
             className="thin-scroll overflow-x-auto overflow-y-auto"
-            style={freezeScrollStyle}
+            /* Carres: a bottomBar sits inside the frozen box, so the rows give it its room (one 40px bar). */
+            style={bottomBar && freezeScrollStyle ? { maxHeight: freezeScrollStyle.maxHeight - 41 } : freezeScrollStyle}
           >
           <table
             className="w-full border-separate border-spacing-0 text-sm"
@@ -2982,6 +2988,7 @@ function DataTableInner<T, L>({
             )}
           </table>
           </div>
+          {bottomBar && <div className="flex h-10 items-center border-t border-border bg-surface px-3">{bottomBar}</div>}
         </div>
       )}
 
