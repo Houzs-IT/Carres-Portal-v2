@@ -64,6 +64,7 @@
 // Mounted at '/delivery-planning' in scm/index.ts.
 // ----------------------------------------------------------------------------
 
+import { openAutoDoNow } from '../../carres/auto-do'; // Carres
 import { yymmFor } from '../../services/documentRefs';
 import { dpBoardState } from '../lib/dp-board-state';
 import { Hono, type Context } from 'hono';
@@ -1738,6 +1739,12 @@ deliveryPlanning.patch('/:type/:id/schedule', async (c) => {
     data = res.data as unknown as Record<string, unknown> | null;
   }
   if (!data) return c.json({ error: 'not_found' }, 404);
+
+  /* Carres: a delivery date saved (or confirmed) inside the next 2 days opens the Delivery Order now, not at the
+     next 15-minute run (carres/auto-do.ts). After the response; it can never fail this save. */
+  if (type === 'so' && (p.scheduleDate !== undefined || p.deliveryState !== undefined)) {
+    try { c.executionCtx.waitUntil(openAutoDoNow(c.env, id)); } catch { /* no execution context (tests): the cron opens it */ }
+  }
 
   // ── Trip wiring — find-or-create a trip, append a stop.
   const carry = type === 'so' && !wantsTrip && p.scheduleDate ? await staleRunOfSo(sb, coId, id, p.scheduleDate) : null;

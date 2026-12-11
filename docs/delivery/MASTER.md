@@ -343,6 +343,25 @@ trip arrangement and end-to-end scope convergence remain incomplete (§15.1).
   documents in the cancellation's own transaction. Every gate-completing door attempts issuance
   through the ONE issuing path.
 
+### 3.2 · The Delivery Order opens by itself — owner 11 Dec 2026 · BUILT, PR pending · production walk owed
+
+Owner (11 Dec 2026): the Delivery Order opens **2 days before the delivery date**, its **DO date is the delivery
+date**, and a delivery date confirmed at the last minute opens it **at once** — so any order that gets a delivery
+date inside those 2 days has its Delivery Order straight away.
+
+- **Delivery date** = the one Delivery Planning shows: the amended date, else the customer's date. The customer's
+  own date on the DO stays the customer's; the DO date, expected date and line dates take the delivery date.
+- **When:** every 15 minutes, and at once after a date or state is saved on the Delivery Planning board or a 3PL saves
+  a date on its own page. Today up to today + 2 days; a past date is left to people.
+- **How:** through the same door a person uses (`POST /delivery-orders/from-sos`), signed as the engine's SYSTEM staff
+  row, for every line still to deliver. Every rule of that door decides: confirmed order, goods ready, stock there, a
+  sofa set whole and from one batch. It never presses "ship anyway"; a refusal leaves the order waiting and the next
+  run tries again. No payment check is added: the door a person uses has none, and cash on delivery exists.
+- **Left to people:** an order that already has a Delivery Order (a part sent, or one opened by hand); a Delivery
+  Order it opened and a person cancelled, for the same delivery date (a new date may open one again).
+- **Memory:** `scm.carres_auto_do` is not a record of the DO — only what the job tried, the refusal it got, and
+  the claim that keeps two runs from opening two DOs (`carres/auto-do.ts`, engine migration 2028).
+
 ## 4 · Warehouse and Logistics are separate
 
 NETS Warehouse and NETS Logistics remain separate duties and business identities even when one
