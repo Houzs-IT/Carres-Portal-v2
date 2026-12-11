@@ -66,7 +66,7 @@ export async function fillRegionDefaultLorries(db: Db, only: string | null = nul
           WHERE upper(s.status::text) NOT IN ('DRAFT', 'CANCELLED', 'DELIVERED', 'CLOSED')
             AND NOT EXISTS (SELECT 1 FROM scm.carres_so_crew_plan p WHERE p.so_doc_no = s.doc_no)
             AND NOT EXISTS (SELECT 1 FROM scm.carres_so_lorry_defaulted f WHERE f.so_doc_no = s.doc_no)
-            AND NOT EXISTS (SELECT 1 FROM scm.delivery_orders d WHERE d.so_doc_no = s.doc_no AND upper(coalesce(d.status, '')) <> 'CANCELLED')`),
+            AND NOT EXISTS (SELECT 1 FROM scm.delivery_orders d WHERE d.so_doc_no = s.doc_no AND upper(coalesce(d.status::text, '')) <> 'CANCELLED')`),
     ]);
     const picks = ordersToFill(orders, regions, mapping, new Map(defaults.map((d) => [d.region_code, d.lorry_id])), only);
     if (!picks.length) return 0;
@@ -78,7 +78,7 @@ export async function fillRegionDefaultLorries(db: Db, only: string | null = nul
          FROM jsonb_to_recordset($1::text::jsonb) AS x(doc_no text, company_id bigint, region_code text, lorry_id uuid)
          LEFT JOIN scm.lorries l ON l.id = x.lorry_id
         WHERE NOT EXISTS (SELECT 1 FROM scm.carres_so_lorry_defaulted f WHERE f.so_doc_no = x.doc_no)
-          AND NOT EXISTS (SELECT 1 FROM scm.delivery_orders d WHERE d.so_doc_no = x.doc_no AND upper(coalesce(d.status, '')) <> 'CANCELLED')
+          AND NOT EXISTS (SELECT 1 FROM scm.delivery_orders d WHERE d.so_doc_no = x.doc_no AND upper(coalesce(d.status::text, '')) <> 'CANCELLED')
        ON CONFLICT (so_doc_no) DO NOTHING
        RETURNING so_doc_no`, [json]);
     if (!filled.length) return 0;
@@ -108,7 +108,7 @@ export async function moveUntouchedDefaults(db: Db, code: string, lorryId: strin
          LEFT JOIN scm.lorries ol ON ol.id = f.lorry_id
          LEFT JOIN scm.lorries nl ON nl.id = $2::uuid
         WHERE f.so_doc_no = p.so_doc_no AND f.region_code = $1 AND p.lorry_id = f.lorry_id AND f.lorry_id <> $2::uuid
-          AND NOT EXISTS (SELECT 1 FROM scm.delivery_orders d WHERE d.so_doc_no = p.so_doc_no AND upper(coalesce(d.status, '')) <> 'CANCELLED')
+          AND NOT EXISTS (SELECT 1 FROM scm.delivery_orders d WHERE d.so_doc_no = p.so_doc_no AND upper(coalesce(d.status::text, '')) <> 'CANCELLED')
        RETURNING p.so_doc_no`, [code, lorryId]);
     if (moved.length) {
       await t.query(`UPDATE scm.carres_so_lorry_defaulted SET lorry_id = $1::uuid WHERE so_doc_no IN (SELECT jsonb_array_elements_text($2::text::jsonb))`,
