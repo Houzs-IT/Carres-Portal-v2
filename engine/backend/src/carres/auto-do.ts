@@ -48,11 +48,11 @@ export async function dueOrders(db: Db, today: string, only?: string): Promise<C
             COALESCE(s.amended_delivery_date, s.customer_delivery_date)::text AS delivery_date
        FROM scm.mfg_sales_orders s
       WHERE upper(s.status::text) NOT IN ('DRAFT', 'CANCELLED', 'DELIVERED', 'CLOSED', 'ON_HOLD')
-        AND upper(coalesce(s.delivery_state, '')) <> 'DELIVERED'
+        AND upper(coalesce(s.delivery_state::text, '')) <> 'DELIVERED'
         AND COALESCE(s.amended_delivery_date, s.customer_delivery_date) BETWEEN $1::date AND $2::date
         AND ($3::text IS NULL OR s.doc_no = $3::text)
         AND NOT EXISTS (SELECT 1 FROM scm.delivery_orders d
-                         WHERE d.so_doc_no = s.doc_no AND upper(coalesce(d.status, '')) <> 'CANCELLED')
+                         WHERE d.so_doc_no = s.doc_no AND upper(coalesce(d.status::text, '')) <> 'CANCELLED')
         AND NOT EXISTS (SELECT 1 FROM scm.carres_auto_do a
                          WHERE a.so_doc_no = s.doc_no AND a.result = 'opened'
                            AND a.delivery_date = COALESCE(s.amended_delivery_date, s.customer_delivery_date))
