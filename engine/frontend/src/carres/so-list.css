@@ -28,9 +28,14 @@
   color: var(--hz-c-ink-secondary);
 }
 
-/* Status tabs (owner 2026-12-09): a tab with 0 orders is left out (the one you are on always stays), so the
-   whole row fits on one line. Letters stay Houzs's own font (owner 2026-12-11). components/FilterPills.tsx
-   gives each tab data-count. */
+/* Status tabs (owner 2026-12-11): every tab shows; a tab with 0 orders is lighter (still clickable), and when the
+   tabs do not fit on one line they go on to a second line instead of being cut off. Letters stay Houzs's own font.
+   components/FilterPills.tsx gives each tab data-count. */
 .carres-so-list [data-count="0"]:not(.bg-primary) {
-  display: none;
+  opacity: 0.5;
+}
+
+.carres-so-list div:has(> [data-count]) {
+  flex-wrap: wrap;
+  overflow-x: visible;
 }
