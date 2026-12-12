@@ -37,9 +37,9 @@ describe("MeetingBook", () => {
       throw new Error(url);
     });
     render(<MeetingBook />);
-    expect(await screen.findByText("Book a meeting room")).toBeTruthy();
-    // Taken times show as "Booked" with no title and no name.
-    expect((await screen.findAllByText("Booked")).length).toBe(1);
+    await screen.findByRole("button", { name: /^Boardroom/ });
+    // Taken times show as a grey "Booked" block with no title and no name.
+    expect(document.querySelectorAll('[title="Booked"]').length).toBe(1);
     fireEvent.change(screen.getByLabelText("Company"), { target: { value: "__other" } });
     fireEvent.change(screen.getByLabelText("Your company name"), { target: { value: "ABC Trading" } });
     fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Mr Lee" } });
@@ -73,7 +73,7 @@ describe("MeetingBook", () => {
     expect(screen.getAllByText(/Still needed: your company, your name/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /^Boardroom/ }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: String(10 * 60) } });
-    expect(await screen.findByText(/Boardroom is booked 10:00-11:00/)).toBeTruthy();
+    expect(await screen.findByText(/Boardroom is booked 10:00 AM - 11:00 AM/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Use Room 1" }));
     expect(screen.queryByText(/Boardroom is booked/)).toBeNull();
   });

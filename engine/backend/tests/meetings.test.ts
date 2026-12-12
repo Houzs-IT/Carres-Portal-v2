@@ -119,6 +119,16 @@ describe("/api/meetings", () => {
     }
   });
 
+  test("guest links: the page cursor goes to the hub and its nextCursor comes back; anything else is dropped", async () => {
+    const calls = fakeHub(() => json({ links: [], nextCursor: 17 }));
+    const res = await appAs(AINA).request("/api/meetings/links?cursor=42");
+    expect(calls[0].url).toBe("https://hub.example/api/v1/sys/meetings/links?cursor=42");
+    expect(await res.json()).toEqual({ links: [], nextCursor: 17 });
+    await appAs(AINA).request("/api/meetings/links?cursor=1%26x%3D2");
+    expect(calls[1].url).toBe("https://hub.example/api/v1/sys/meetings/links");
+    await appAs(AINA).request("/api/meetings/links");
+    expect(calls[2].url).toBe("https://hub.example/api/v1/sys/meetings/links");
+  });
   test("unread count is { count }", async () => {
     fakeHub(() => json({ unread: 4 }));
     expect(await (await appAs(AINA).request("/api/meetings/unread-count")).json()).toEqual({ count: 4 });
