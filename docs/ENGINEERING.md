@@ -482,6 +482,38 @@ the full-access Owner role · Operation → Ops Exec · Warehouse → Storekeepe
 existing account keeps its role unless it is still on "New member". A person reaches the engine only when their
 portal role is in `ENGINE_ROLES` (operation, principal, hr, finance).
 
+**AI Connector** (owner, 12 Dec 2026, option B: the full MCP connector, like Houzs ERP's). A member of staff adds
+`https://carres-scm.pages.dev/api/mcp` to Claude or ChatGPT as a custom connector and signs in with their own Carres
+login. Code: `engine/backend/src/carres/mcp/` (the read-only part of Houzs's `routes/mcp.ts` and `services/mcp-*.ts`,
+renamed `crmcp_` / `crmcpr_` tokens), tables in engine migration `2029_carres_ai_connector.sql`.
+- *Sign-in.* OAuth 2.1 with dynamic client registration and PKCE S256. `GET /api/mcp/oauth/authorize` sends the
+  person to the portal's `/connect-ai` (`CARRES_PORTAL_SITE`, default `https://erp.carresofficial.com`); that page
+  asks `POST /api/operation/scm-engine/mcp-consent`, which signs the same HMAC statement as sign-on
+  (`SCM_ENGINE_SSO_SECRET` / `CARRES_SSO_SECRET`) with `purpose: "mcp-consent"` and the request id, and the engine
+  (`POST /api/mcp/oauth/consent`) issues the code. A statement with a purpose never signs anyone in (`carres/sso.ts`).
+  Who may connect: a portal role in `ENGINE_ROLES` with an active engine account (found by email, as sign-on does).
+  Discovery `/.well-known/oauth-*` is on the Worker and forwarded by the site (`functions/.well-known/[[path]].ts`).
+- *As the person, read only.* Every tool call re-enters the engine in-process as a GET with the person's token
+  and a per-isolate header (`carres/mcp/inner.ts`); `middleware/auth.ts` accepts a `crmcp_` token only that way and
+  only for GET/HEAD, then every route runs with the person's own role, page access and company scope. The token
+  is re-checked on every call (account turned off = refused at once). Credentials are always stripped; cost and
+  margin are stripped unless the person is a finance / product-cost viewer (`services/pmsAccess.ts`). Sign-in,
+  mail, sync, the sign-on door and the supplier API are never readable (`carres/mcp/access.ts`).
+- *Tools.* whoami · search · fetch · list_modules · list_endpoints · erp_get (`page`/`limit` or `offset`/`limit`;
+  `all_pages` up to 2,000 rows / 40 pages, says where to continue; the engine has no cursor-paged list) ·
+  get_document {number} (exact match only; key data, page link, the LIST of files with fileIds, never bytes) ·
+  get_file {id} (re-opens the owning record as the person, serves only a file on its list; image as image, other
+  types as an embedded resource, a 15-minute link always, link only over 15 MB). Trading-document PDFs are drawn in
+  the browser in this engine, so get_document answers with the page link; service cases and (finance) project
+  debriefs come back as a 15-minute printout link. Downloads live under `mcp-exports/` in `POD_BUCKET`.
+- *Record and limits.* One `mcp_calls` row per call (who, app, tool, target, status); 60 calls a minute and 3,000
+  a day per person, counted from that log. Not built yet: a screen listing connections and the call log, and a
+  disconnect button (today: remove the connector in the AI app; an account turned off in the engine stops at once).
+- *Houzs files touched* (re-apply on a resync): backend `src/index.ts` (mounts `/api/mcp`, `/.well-known`,
+  `setMcpApp`), `src/middleware/auth.ts` (the `crmcp_` branch). Tests: `tests/carresMcpConnector.test.ts` (real
+  engine: connect flow, a role without the page refused through the connector and logged, token refused directly
+  and for writes), `tests/carresMcpUnits.test.ts`; portal `apps/api/src/routes/operation/scm-engine.mcp-consent.test.ts`.
+
 ---
 
 ## 3 · RLS performance — three rules that are not optional
