@@ -276,6 +276,16 @@ export interface DataTableProps<T, L = never> {
    *  needs a second export variant (e.g. MRP's per-tab export) without a whole
    *  second toolbar. */
   toolbarExtra?: React.ReactNode;
+  /** Carres (owner 2026-12-11): leave out the toolbar's "50 rows · 17 of 68 cols" counter. Default shown. */
+  hideRowCount?: boolean;
+  /** Carres (owner 2026-12-11): a short note beside the search box, where the row counter sits (e.g. "MRP as of 19:15"). */
+  toolbarNote?: React.ReactNode;
+  /** Carres (owner 2026-12-11): leave out the line under the search box ("Searches across all pages you can
+   *  access · 132 records"). Default shown. */
+  hideSearchScopeHint?: boolean;
+  /** Carres (owner 2026-12-11): a bar inside the table's own box, under the rows (it stays in view while the
+   *  rows scroll), e.g. the page's count line and pager. */
+  bottomBar?: React.ReactNode;
   /** Reports the per-column funnel state (the same `{ colKey: [values] }` the
    *  grid persists and applies) whenever it changes, so a server-paged list can
    *  push the SERVER-FILTERABLE columns into its list query and paginate over the
