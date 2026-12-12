@@ -1,4 +1,3 @@
-// @vitest-project light
 import { describe, expect, it } from "vitest";
 import { classifyPath, redactMoney, redactSecrets } from "../src/carres/mcp/access";
 import { ALL_PAGES_MAX_PAGES, ALL_PAGES_MAX_ROWS, joinedReply, pagingOf, readAllPages, type PageRead } from "../src/carres/mcp/all-pages";
