@@ -29,6 +29,7 @@ import clientErrors from "./routes/clientErrors";
 import udf from "./routes/udf";
 import authRoutes from "./routes/auth";
 import carresSso from "./carres/sso";
+import carresMcp, { mcpWellKnown as carresMcpWellKnown, setMcpApp as setCarresMcpApp } from "./carres/mcp/routes"; // Carres
 // Carres: the Supplier Platform (src/carres/supplier/). `carresSupplier` is the suppliers' own API, with its own
 // sign-in; the other two are the Carres side, for signed-in staff.
 import carresSupplier from "./carres/supplier/routes";
@@ -347,6 +348,10 @@ app.route("/api/carres-sso", carresSso);
 // and never gets a staff session. Its router answers every path under it and checks its own session
 // (carres_supplier_sessions), so nothing here falls through to the staff routes below.
 app.route("/api/carres-supplier", carresSupplier);
+// Carres: the AI Connector (src/carres/mcp/routes.ts). Above the staff sign-in gate: it checks its own token, and
+// every tool call re-enters this app as a GET that the gate checks as the person.
+app.route("/api/mcp", carresMcp);
+app.route("/.well-known", carresMcpWellKnown);
 
 // Public customer survey — unauthenticated, token-based. Lives under
 // /api/survey (not /survey) so it doesn't collide with the SPA route
@@ -757,6 +762,8 @@ app.onError((err, c) => {
 // by a router mounted above the auth gate. The invariant is about mount
 // ORDER, so it can only be checked against the assembled app.
 export { app };
+// Carres: the AI Connector re-enters the assembled app in-process.
+setCarresMcpApp(app);
 
 export default {
   fetch: app.fetch,

@@ -116,7 +116,8 @@ app.post("/", async (c) => {
   if (!secret || secret.length < 32) return c.json({ error: "Single sign-on is not set up." }, 503);
   const body = await c.req.json<{ assertion?: string }>().catch(() => null);
   const a = body?.assertion ? await verifyAssertion(secret, body.assertion) : null;
-  if (!a) return c.json({ error: "Sign-in could not be verified." }, 401);
+  // A statement made for another purpose (the AI Connector's Allow screen, carres/mcp/routes.ts) never signs anyone in.
+  if (!a || (a as { purpose?: unknown }).purpose !== undefined) return c.json({ error: "Sign-in could not be verified." }, 401);
   if (!ENGINE_ROLES.has(a.role)) return c.json({ error: "This account does not have access to supply chain." }, 403);
 
   const email = a.email.toLowerCase().trim();

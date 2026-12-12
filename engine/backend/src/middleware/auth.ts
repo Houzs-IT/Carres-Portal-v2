@@ -2,6 +2,10 @@ import type { MiddlewareHandler } from "hono";
 import type { Env } from "../types";
 import { getUserBySession, timingSafeEqualStr, type AuthUser, mintSessionPassFor } from "../services/auth";
 import { tryPassAuth } from "../services/session-pass";
+// Carres: the AI Connector's read-only door.
+import { MCP_TOKEN_PREFIX } from "../carres/mcp/store";
+import { MCP_INNER_HEADER, isMcpInner, recallVerified } from "../carres/mcp/inner";
+import { mcpIdentity, type McpIdentity } from "../carres/mcp/identity";
 import { hasPermission } from "../services/permissions";
 import { hasScmUmbrella } from "../services/scmUmbrella";
 import { canViewItPages } from "../services/itAccess";
@@ -181,6 +185,24 @@ export const auth: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token) {
     return c.json({ error: "Your session has expired. Please sign in again." }, 401);
+  }
+
+  // Carres: an AI Connector token (src/carres/mcp) works only on the connector's own in-process GET.
+  if (token.startsWith(MCP_TOKEN_PREFIX)) {
+    const method = c.req.method.toUpperCase();
+    if (!isMcpInner(c.req.header(MCP_INNER_HEADER)) || (method !== "GET" && method !== "HEAD")) {
+      return c.json({ error: "AI Connector tokens only work through the connector, and only to read." }, 403);
+    }
+    const id = recallVerified<McpIdentity>(token, Date.now()) ?? (await mcpIdentity(c.env, token));
+    if (!id) return c.json({ error: "Your session has expired. Please sign in again." }, 401);
+    const refused = fieldSessionRefusal(id.user, path) ?? passwordChangeSessionRefusal(id.user);
+    if (refused) return c.json(refused.body, refused.status);
+    c.set("authPath", "session-db");
+    c.set("user", id.user);
+    c.set("userId", id.user.id);
+    c.set("sessionOrigin", undefined);
+    await next();
+    return;
   }
 
   // Service-tier access. DASHBOARD_API_KEY = legacy shared key (tooling/cron);

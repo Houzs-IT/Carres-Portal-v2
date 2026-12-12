@@ -13,6 +13,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import Login from "@/pages/Login";
 import UpdatePassword from "@/pages/UpdatePassword";
 import Me from "@/pages/Me";
+import ConnectAi from "@/pages/ConnectAi";
 import DealerApp from "@/pages/dealer/DealerApp";
 import OperationApp from "@/pages/operation/OperationApp";
 import BDApp from "@/pages/bd/BDApp";
@@ -110,6 +111,8 @@ export default function App() {
             checks the session itself and says which case it is. */}
         <Route path="/update-password" element={<UpdatePassword />} />
         <Route path="/me" element={<RequireAuth><Me /></RequireAuth>} />
+        {/* The AI Connector's Allow screen (engine/backend/src/carres/mcp). Any signed-in role reaches it; the engine refuses who may not connect. */}
+        <Route path="/connect-ai" element={<RequireAuth><ConnectAi /></RequireAuth>} />
         <Route
           path="/dealer/*"
           element={

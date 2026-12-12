@@ -7,6 +7,8 @@ import { withDepartment } from "@/pages/finance/department";
 import { uploadCompartmentPhoto, uploadModelPhoto } from "./photo-upload";
 
 export const qk = {
+  /** The AI Connector's Allow screen: what one connect request asks (pages/ConnectAi.tsx). */
+  connectAiRequest: (id: string) => ["connect-ai", id] as const,
   purchaseRequestRelease: () => ["operation","purchasing","requests","context-release"] as const,
   poCancellations:(id:string)=>["operation","pos",id,"cancellations"] as const,
   purchaseRequestPlan: (skus: string[], proceedDate: string | null, purpose: string | null, origin: string | null = null, requestId: string | null = null) => ["operation", "purchasing", "requests", "plan", skus.join("|"), proceedDate, purpose, origin, requestId] as const,
