@@ -301,7 +301,10 @@ app.get("/log", (c) => {
 app.get("/links", (c) => {
   const hub = hubFor(c);
   if (hub instanceof Response) return hub;
-  return relay(c, hubFetch(hub, "/links"));
+  // The hub sends links a page at a time; ?cursor= (the last id of the page before) asks for the next one, and the
+  // hub's nextCursor comes back in the body as it is.
+  const cursor = c.req.query("cursor") ?? "";
+  return relay(c, hubFetch(hub, ID.test(cursor) ? `/links?cursor=${cursor}` : "/links"));
 });
 
 app.post("/links", async (c) => {

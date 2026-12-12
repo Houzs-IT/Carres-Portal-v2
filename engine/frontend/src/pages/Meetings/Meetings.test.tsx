@@ -31,7 +31,7 @@ function serve(canManage: boolean) {
     if (path.startsWith("/api/meetings/bootstrap")) return { me: "lim@x", canManage, rooms: [ROOM], people: PEOPLE, unread: 2 };
     if (path.startsWith("/api/meetings/calendar")) return { meetings: [MEETING] };
     if (path.startsWith("/api/meetings/mine")) return { meetings: [MEETING], notifications: [{ id: 1, meetingId: 7, text: "Ivy invited you to Supplier call.", at: day(9), read: false }] };
-    if (path.startsWith("/api/meetings/links")) return { links: [{ id: 3, code: "hc-abc123", name: "Showroom visits", rooms: [1], length: 60, days: [1, 2, 3], from: 10, to: 17, until: null, hosts: ["lim@x"], createdIn: "HC", active: true, createdBy: "lim@x", booked: 2 }] };
+    if (path.startsWith("/api/meetings/links")) return { links: [{ id: 3, code: "hc-abc123", name: "Showroom visits", rooms: [1], length: 60, days: [1, 2, 3], from: 10, to: 17, until: null, hosts: ["lim@x"], createdIn: "HC", active: true, createdBy: "lim@x", booked: 2 }], nextCursor: null };
     if (path.startsWith("/api/meetings/log")) return { log: [{ at: day(8), who: "lim@x", text: "Added room Boardroom" }] };
     if (path.startsWith("/api/meetings/meetings/7")) return { meeting: MEETING, history: [{ at: day(8), who: "lim@x", text: "booked it" }], files: [] };
     throw new Error(`unexpected ${path}`);
@@ -39,13 +39,24 @@ function serve(canManage: boolean) {
   api.post.mockResolvedValue({});
 }
 
+const LINK = { id: 3, code: "hc-abc123", name: "Showroom visits", rooms: [1], length: 60, days: [1, 2, 3], from: 10, to: 17, until: null, hosts: ["lim@x"], createdIn: "HC", active: true, createdBy: "lim@x", booked: 2 };
+
 const withQuery = (ui: ReactNode) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>;
 const open = (url: string) => render(withQuery(<MemoryRouter initialEntries={[url]}><Meetings /></MemoryRouter>));
 
+// jsdom has no matchMedia; the page asks it for the phone and desktop breakpoints (a 1024px-wide desktop here).
+const matchMediaAt = (widthPx: number) => (query: string) => {
+  const min = /min-width:\s*(\d+)px/.exec(query);
+  const max = /max-width:\s*(\d+)px/.exec(query);
+  const matches = (!min || widthPx >= Number(min[1])) && (!max || widthPx <= Number(max[1]));
+  return { matches, media: query, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false };
+};
+
 beforeEach(() => {
   for (const f of [api.get, api.post, api.patch, api.postForm, api.fetchBlobUrl]) f.mockReset();
+  vi.stubGlobal("matchMedia", matchMediaAt(1280));
 });
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Meetings", () => {
   it("draws the hub's meetings and opens one with its people and history", async () => {
@@ -65,15 +76,15 @@ describe("Meetings", () => {
     const conflict = { error: "conflict", conflict: { room: null, people: [{ key: "adrian@x", meeting: { id: 9, title: "Supplier visit", start: Date.parse(day(13, 30)), end: Date.parse(day(15)) } }], rules: [] }, suggestTime: day(15), suggestRooms: [] };
     api.post.mockRejectedValueOnce(Object.assign(new Error("conflict"), { status: 409, rawBody: JSON.stringify(conflict) }));
     open("/meetings?view=week");
-    fireEvent.click((await screen.findAllByRole("button", { name: /Book a room/ }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: /Book a meeting room/ }))[0]);
     const editor = await screen.findByRole("dialog", { name: "Meeting" });
     fireEvent.change(within(editor).getByLabelText("Title"), { target: { value: "Q4 planning" } });
-    fireEvent.click(within(editor).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(editor).getByRole("button", { name: "Create meeting" }));
     const dlg = await screen.findByRole("dialog", { name: "Can't book" });
     expect(within(dlg).getByText("Adrian is already booked")).toBeTruthy();
-    expect(within(dlg).getByText(/Adrian is in Supplier visit from 1:30pm to 3pm/)).toBeTruthy();
+    expect(within(dlg).getByText(/Adrian is in Supplier visit from 1:30 PM to 3:00 PM/)).toBeTruthy();
     expect(within(dlg).queryByRole("button", { name: /Leave .* out/ })).toBeNull();
-    expect(within(dlg).getByRole("button", { name: /Move to 3pm/ })).toBeTruthy();
+    expect(within(dlg).getByRole("button", { name: /Move to 3:00 PM/ })).toBeTruthy();
     expect(api.post.mock.calls[0][0]).toBe("/api/meetings/meetings");
     expect(api.post.mock.calls[0][1]).toMatchObject({ title: "Q4 planning", organizer: "lim@x" });
   });
@@ -101,7 +112,7 @@ describe("Meetings", () => {
     serve(true);
     open("/meetings?tab=mine");
     expect(await screen.findByText("Ivy invited you to Supplier call.")).toBeTruthy();
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/meetings/notifications/read"));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/meetings/notifications/read", {}));
     cleanup();
     serve(true);
     open("/meetings?tab=log");
@@ -109,7 +120,7 @@ describe("Meetings", () => {
     cleanup();
     serve(true);
     open("/meetings?tab=email");
-    expect(await screen.findByText(/Email is on/)).toBeTruthy();
+    expect(await screen.findByText(/Mail Center/)).toBeTruthy();
     expect(screen.getByText(/Email and WhatsApp for Carres ERP/)).toBeTruthy();
   });
 
@@ -123,5 +134,56 @@ describe("Meetings", () => {
     serve(false);
     render(withQuery(<MemoryRouter initialEntries={["/meetings"]}><MobileMeetings onBack={() => undefined} /></MemoryRouter>));
     expect(await screen.findByText("Meetings")).toBeTruthy();
+  });
+
+  it("guest links: Load more asks for the next page with the hub's cursor, and stops at the last page", async () => {
+    serve(true);
+    const fallback = api.get.getMockImplementation()!;
+    api.get.mockImplementation(async (path: string) => {
+      if (path === "/api/meetings/links") return { links: [LINK], nextCursor: 3 };
+      if (path === "/api/meetings/links?cursor=3") return { links: [{ ...LINK, id: 2, code: "hc-older1", name: "Older link" }], nextCursor: null };
+      return fallback(path);
+    });
+    open("/meetings?tab=links");
+    expect(await screen.findByText(`${CARRES_BOOKING_ORIGIN}/book/hc-abc123`)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    expect(await screen.findByText(`${CARRES_BOOKING_ORIGIN}/book/hc-older1`)).toBeTruthy(); // Carres: carres/meetings.ts
+    expect(api.get).toHaveBeenCalledWith("/api/meetings/links?cursor=3", expect.anything());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Load more" })).toBeNull());
+  });
+
+  it("a meeting file opens as its own type only for png, jpeg and pdf; anything else stays plain bytes", async () => {
+    serve(false);
+    const fallback = api.get.getMockImplementation()!;
+    api.get.mockImplementation(async (path: string) => {
+      if (path === "/api/meetings/meetings/7") return { meeting: MEETING, history: [], files: [{ id: 1, file_name: "plan.pdf", size_bytes: 10, mime_type: "application/pdf" }, { id: 2, file_name: "page.html", size_bytes: 10, mime_type: "text/html" }] };
+      return fallback(path);
+    });
+    api.fetchBlobUrl.mockResolvedValue("blob:file");
+    vi.stubGlobal("open", () => ({ close: () => undefined, location: { href: "" }, opener: null }));
+    open("/meetings?view=day");
+    fireEvent.keyDown(await screen.findByRole("button", { name: /Weekly sales review/ }), { key: "Enter" });
+    const dlg = await screen.findByRole("dialog", { name: "Meeting details" });
+    fireEvent.click(await within(dlg).findByRole("button", { name: "plan.pdf" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "page.html" }));
+    await waitFor(() => expect(api.fetchBlobUrl).toHaveBeenCalledTimes(2));
+    expect(api.fetchBlobUrl).toHaveBeenNthCalledWith(1, "/api/meetings/meetings/7/files/1", "application/pdf");
+    expect(api.fetchBlobUrl).toHaveBeenNthCalledWith(2, "/api/meetings/meetings/7/files/2", null);
+  });
+
+  it("Day on a desktop has a column per room, Week picks a room, Work week shows Monday to Friday", async () => {
+    serve(false);
+    open("/meetings?view=day");
+    expect(await screen.findByRole("button", { name: /Weekly sales review/ })).toBeTruthy();
+    expect(screen.getAllByText("Boardroom").length).toBeGreaterThan(0);
+    cleanup();
+    serve(false);
+    open("/meetings?view=week");
+    expect(await screen.findByRole("tab", { name: /Boardroom/ })).toBeTruthy();
+    cleanup();
+    serve(false);
+    open("/meetings?view=workweek");
+    expect((await screen.findAllByText(/Mon/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Sat/)).toBeNull();
   });
 });

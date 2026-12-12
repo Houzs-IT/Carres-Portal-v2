@@ -148,7 +148,11 @@ unset. Booking needs no permission; adding and changing rooms and the change log
 (Team › Roles & Permissions). Carres differences, each marked `// Carres`: every Carres person is sent to the hub as
 company `Carres` (`carres/meetings.ts`, backend), and a guest booking link carries `https://erp.carresofficial.com/book/…`
 (`carres/meetings.ts`, frontend), which the portal sends on to the engine site's no-login booking page
-(`apps/web/public/_redirects`). The staff list goes to the hub once an hour from the engine's 5-minute cron. Meeting
+(`apps/web/public/_redirects`). Since 12 Dec 2026 the page files in `pages/Meetings/` (calendar, dialogs, admin tabs and
+the guest booking page; `pages/MeetingBook.tsx` only re-exports it) and `lib/meetings.ts` are copies of the Houzs IT Hub's
+(`frontend/src/pages/meetings`, 11 Dec 2026); `pages/Meetings/kit.tsx` is the one adapter to this app and its header lists
+every other difference. A meeting file opens in the browser only as png, jpeg or pdf (`OPENS_INLINE`, and
+`SAFE_FILE_TYPES` in `routes/meetings.ts`). The staff list goes to the hub once an hour from the engine's 5-minute cron. Meeting
 emails are written by the hub and sent from here: `services/meetingMail.ts` collects Carres's with its hub key, sends
 them through `sendEmail` (this engine's Resend and carresofficial.com) and reports each result; it runs after a booking,
 change or cancel and from the 5-minute cron (reminders). WhatsApp reminders wait for the Meta setup.
