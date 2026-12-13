@@ -3,6 +3,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { APP_ROLES } from "@carres/shared";
 import type { Role } from "@carres/shared/domain";
 import { queryClient } from "./query-client";
+import { isRefusedPassword, reportSignInRefused, reportSignOut } from "./sign-in-audit";
 import { supabase } from "./supabase";
 
 type AuthState = {
@@ -101,10 +102,12 @@ export const useAuth = create<AuthState & AuthActions>((set, get) => ({
     set({ loading: true });
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     set({ loading: false });
+    if (isRefusedPassword(error)) reportSignInRefused(email);
     return { error: error?.message ?? null };
   },
 
   async signOut() {
+    reportSignOut(get().session?.access_token);
     await supabase.auth.signOut();
     // PII guardrail: wipe wizard draft (customer name/phone/address) so a
     // subsequent login on the same tab (shared-kiosk scenario) doesn't restore
