@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { classifyPath, redactMoney, redactSecrets } from "../src/carres/mcp/access";
 import { ALL_PAGES_MAX_PAGES, ALL_PAGES_MAX_ROWS, joinedReply, pagingOf, readAllPages, type PageRead } from "../src/carres/mcp/all-pages";
-import { FILE_EMBED_MAX_BYTES, fileIdOf, parseFileId, pickDocumentHit, runGetDocument, runGetFile, type DocRead, type GetDocumentDeps } from "../src/carres/mcp/documents";
+import { fileIdOf, parseFileId, pickDocumentHit, runGetDocument, runGetFile, type DocRead, type FetchedFile, type GetDocumentDeps, type GetDocumentReply } from "../src/carres/mcp/documents";
+import { FILE_MAX_BYTES, PART_MAX_BYTES } from "../src/carres/mcp/file-parts";
 import { rateDecision, RATE_PER_DAY, RATE_PER_MINUTE } from "../src/carres/mcp/ratelimit";
 import { parseFetchId, portalLink, searchResults } from "../src/carres/mcp/shape";
 import { validRedirectUri, validVerifier } from "../src/carres/mcp/store";
@@ -109,22 +110,31 @@ describe("get_document: exact match only", () => {
   });
 });
 
-type Store = { read: Record<string, DocRead>; raw: Record<string, unknown>; files: Record<string, { status: number; contentType: string; body: Uint8Array }> };
+type Store = { read: Record<string, DocRead>; raw: Record<string, unknown>; files: Record<string, FetchedFile>; printouts?: Record<string, FetchedFile>; finance?: boolean };
 
 function deps(s: Store, fetched: string[] = []): GetDocumentDeps {
   return {
     link: (p) => `https://portal.test${p}`,
-    financeViewer: false,
+    financeViewer: s.finance ?? false,
     read: async (path, query) => s.read[query ? `${path}?${JSON.stringify(query)}` : path] ?? { ok: false, status: 404, message: "Carres ERP answered: Not found", note: "" },
     readRaw: async (path) => ({ status: path in s.raw ? 200 : 404, value: s.raw[path] ?? null }),
-    printout: async () => ({ status: 200, download: "https://engine.test/api/mcp/export/k" }),
+    printout: async (path) => {
+      fetched.push(path);
+      return s.printouts?.[path] ?? { status: 404, contentType: "", body: new Uint8Array() };
+    },
     fetchFile: async (path) => {
       fetched.push(path);
       return s.files[path] ?? { status: 404, contentType: "", body: new Uint8Array() };
     },
-    store: async () => "https://engine.test/api/mcp/export/file",
   };
 }
+
+/** The reply as the AI app receives it, checked for any address that hands out the file (a download, an export, a signed URL). */
+const noFileLink = (r: GetDocumentReply): void => {
+  const all = JSON.stringify(r);
+  expect(all).not.toMatch(/\/api\/mcp\/export|download|signed|X-Amz|[?&](sig|token|expires)=/i);
+  for (const u of all.match(/https?:\/\/[^"\s]+/g) ?? []) expect(u.startsWith("https://portal.test/")).toBe(true);
+};
 
 const GRN = "/api/scm/grns/GRN-1";
 const grnStore = (fileBytes: number, mime = "image/jpeg"): Store => ({
@@ -140,7 +150,7 @@ const grnStore = (fileBytes: number, mime = "image/jpeg"): Store => ({
 describe("get_document lists files; get_file serves only a listed one", () => {
   it("returns the key data and the LIST of files, never their bytes", async () => {
     const fetched: string[] = [];
-    const r = await runGetDocument(deps(grnStore(2048), fetched), "GRN-1", true);
+    const r = await runGetDocument(deps(grnStore(2048), fetched), "GRN-1", true, undefined);
     expect(r.isError).toBe(false);
     expect(r.attached).toHaveLength(0);
     expect(fetched).toHaveLength(0);
@@ -150,28 +160,40 @@ describe("get_document lists files; get_file serves only a listed one", () => {
     expect(out.pdf.serverPdf).toBe(false);
   });
 
-  it("serves a listed image as an image, with a link", async () => {
-    const r = await runGetFile(deps(grnStore(2048)), "grn:GRN-1:file/7");
+  it("serves a listed image as the image itself, no link", async () => {
+    const r = await runGetFile(deps(grnStore(2048)), "grn:GRN-1:file/7", undefined);
     expect(r.isError).toBe(false);
-    expect(r.attached[0]).toMatchObject({ type: "image", mimeType: "image/jpeg" });
-    expect(JSON.parse(r.text)).toMatchObject({ download: "https://engine.test/api/mcp/export/file", embedded: true });
+    expect(r.attached).toEqual([{ type: "image", mimeType: "image/jpeg", data: expect.any(String) as string }]);
+    expect(JSON.parse(r.text)).toMatchObject({ fileName: "delivery-note.jpg", mimeType: "image/jpeg", size: 2048, parts: 1, part: 1, record: "https://portal.test/scm/grns/GRN-1" });
+    noFileLink(r);
   });
 
-  it("serves a PDF as an embedded resource", async () => {
-    const r = await runGetFile(deps(grnStore(4096, "application/pdf")), "grn:GRN-1:file/7");
-    expect(r.attached[0]).toMatchObject({ type: "resource", resource: { mimeType: "application/pdf" } });
+  it("serves a PDF as a resource carrying its bytes under a carres-file uri", async () => {
+    const r = await runGetFile(deps(grnStore(4096, "application/pdf")), "grn:GRN-1:file/7", undefined);
+    expect(r.attached[0]).toMatchObject({ type: "resource", resource: { uri: "carres-file://grn/GRN-1/delivery-note.jpg", mimeType: "application/pdf" } });
+    noFileLink(r);
   });
 
-  it("over 15 MB: the link only", async () => {
-    const r = await runGetFile(deps(grnStore(FILE_EMBED_MAX_BYTES + 1)), "grn:GRN-1:file/7");
+  it("over 10 MB: part 1 of N, and the call for the next part", async () => {
+    const r = await runGetFile(deps(grnStore(PART_MAX_BYTES + 5, "video/mp4")), "grn:GRN-1:file/7", undefined);
     expect(r.isError).toBe(false);
-    expect(r.attached).toHaveLength(0);
-    expect(JSON.parse(r.text)).toMatchObject({ embedded: false });
+    expect(JSON.parse(r.text)).toMatchObject({ parts: 2, part: 1, partName: "delivery-note.jpg.part1of2", next: 'Part 1 of 2. Next: get_file {id: "grn:GRN-1:file/7", part: 2}.' });
+    expect(r.attached[0]).toMatchObject({ type: "resource", resource: { mimeType: "application/octet-stream" } });
+    const last = await runGetFile(deps(grnStore(PART_MAX_BYTES + 5, "video/mp4")), "grn:GRN-1:file/7", 2);
+    expect(JSON.parse(last.text)).toMatchObject({ part: 2, partSize: 5 });
+    noFileLink(r);
+    expect((await runGetFile(deps(grnStore(2048)), "grn:GRN-1:file/7", 0)).status).toBe(400);
+  });
+
+  it("over 100 MB: names the file and its size, sends nothing", async () => {
+    const r = await runGetFile(deps(grnStore(FILE_MAX_BYTES + 1)), "grn:GRN-1:file/7", undefined);
+    expect(r).toMatchObject({ isError: true, status: 413, attached: [] });
+    expect(r.text).toContain("delivery-note.jpg is 100.0 MB");
   });
 
   it("refuses an id that is not on the record's list, without reading it", async () => {
     const fetched: string[] = [];
-    const r = await runGetFile(deps(grnStore(2048), fetched), "grn:GRN-1:file/8");
+    const r = await runGetFile(deps(grnStore(2048), fetched), "grn:GRN-1:file/8", undefined);
     expect(r).toMatchObject({ isError: true, status: 404, note: "not listed" });
     expect(fetched).toHaveLength(0);
   });
@@ -180,17 +202,55 @@ describe("get_document lists files; get_file serves only a listed one", () => {
     const s = grnStore(2048);
     s.read[GRN] = { ok: false, status: 403, message: "Not available to your role", note: "no permission" };
     const fetched: string[] = [];
-    const r = await runGetFile(deps(s, fetched), "grn:GRN-1:file/7");
+    const r = await runGetFile(deps(s, fetched), "grn:GRN-1:file/7", undefined);
     expect(r).toMatchObject({ isError: true, status: 403 });
     expect(fetched).toHaveLength(0);
   });
 
   it("refuses a malformed id", async () => {
-    expect((await runGetFile(deps(grnStore(1)), "file/7")).status).toBe(400);
+    expect((await runGetFile(deps(grnStore(1)), "file/7", undefined)).status).toBe(400);
   });
 
   it("a fileId carries its owning record", () => {
     expect(parseFileId(fileIdOf("sales_order", "CR-SO-1", "line/5/a.jpg"))).toEqual({ type: "sales_order", id: "CR-SO-1", key: "line/5/a.jpg" });
+  });
+});
+
+const CASE = "/api/assr/C-1";
+const PRINT = "/api/assr-print/C-1?variant=customer";
+const caseStore = (print: FetchedFile): Store => ({
+  read: {
+    [`/api/search?${JSON.stringify({ q: "C-1" })}`]: { ok: true, status: 200, value: { hits: [{ type: "assr_case", id: "C-1", title: "C-1" }] } },
+    [CASE]: { ok: true, status: 200, value: { case: { case_no: "C-1", status: "open" } } },
+  },
+  raw: { [CASE]: { attachments: [] } },
+  files: {},
+  printouts: { [PRINT]: print },
+});
+const html = (n: number): FetchedFile => ({ status: 200, contentType: "text/html; charset=utf-8", body: new TextEncoder().encode("<!doctype html><p>case</p>".padEnd(n, " ")) });
+
+describe("get_document: a server printout is the HTML file itself", () => {
+  it("a service case's printout comes back as a text/html resource, nothing stored, no link", async () => {
+    const r = await runGetDocument(deps(caseStore(html(500))), "C-1", true, undefined);
+    expect(r.isError).toBe(false);
+    expect(r.attached).toEqual([{ type: "resource", resource: { uri: "carres-file://assr_case/C-1/assr_case-C-1-printout.html", mimeType: "text/html", blob: expect.any(String) as string } }]);
+    const blob = r.attached[0].type === "resource" ? r.attached[0].resource.blob : "";
+    expect(atob(blob).startsWith("<!doctype html>")).toBe(true);
+    expect(JSON.parse(r.text).pdf).toMatchObject({ fileName: "assr_case-C-1-printout.html", parts: 1, part: 1 });
+    noFileLink(r);
+  });
+
+  it("a printout over 10 MB comes in parts, the next one asked through get_document", async () => {
+    const r = await runGetDocument(deps(caseStore(html(PART_MAX_BYTES + 10))), "C-1", false, 2);
+    expect(JSON.parse(r.text).pdf).toMatchObject({ parts: 2, part: 2, partSize: 10 });
+    const first = await runGetDocument(deps(caseStore(html(PART_MAX_BYTES + 10))), "C-1", false, undefined);
+    expect(JSON.parse(first.text).pdf.next).toBe('Part 1 of 2. Next: get_document {number: "C-1", part: 2}.');
+  });
+
+  it("a refused printout attaches nothing and says to open the page", async () => {
+    const r = await runGetDocument(deps(caseStore({ status: 403, contentType: "application/json", body: new Uint8Array() })), "C-1", false, undefined);
+    expect(r.attached).toEqual([]);
+    expect(JSON.parse(r.text).pdf).toMatchObject({ serverPdf: false });
   });
 });
 

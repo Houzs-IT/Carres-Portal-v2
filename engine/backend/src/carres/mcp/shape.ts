@@ -142,21 +142,3 @@ export function pickDateAmount(detail: unknown): { date: string | null; amountRM
   }
   return { date, amountRM };
 }
-
-/** A download name for the Content-Disposition header: an ASCII fallback plus the UTF-8 original. */
-export function attachmentDisposition(filename: string): string {
-  const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
-  const utf8 = encodeURIComponent(filename).replace(/['()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`);
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
-}
-
-/** Downloads the connector hands out live 15 minutes, in the engine's private file store under this prefix. */
-export const EXPORT_TTL_MS = 15 * 60 * 1000;
-export const EXPORT_PREFIX = "mcp-exports/";
-export const EXPORT_KEY_RE = /^[A-Za-z0-9_-]{40,64}$/;
-
-/** Is an export link still alive? Missing or unreadable expiry = expired. */
-export function exportAlive(expiresAt: string | undefined, now: number): boolean {
-  const t = Date.parse(expiresAt ?? "");
-  return Number.isFinite(t) && t > now;
-}

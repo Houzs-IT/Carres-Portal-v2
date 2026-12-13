@@ -506,17 +506,28 @@ renamed `crmcp_` / `crmcpr_` tokens), tables in engine migration `2029_carres_ai
 - *Tools.* whoami · search · fetch · list_modules · list_endpoints · erp_get (`page`/`limit` or `offset`/`limit`;
   `all_pages` up to 2,000 rows / 40 pages, says where to continue; the engine has no cursor-paged list) ·
   get_document {number} (exact match only; key data, page link, the LIST of files with fileIds, never bytes) ·
-  get_file {id} (re-opens the owning record as the person, serves only a file on its list; image as image, other
-  types as an embedded resource, a 15-minute link always, link only over 15 MB). Trading-document PDFs are drawn in
-  the browser in this engine, so get_document answers with the page link; service cases and (finance) project
-  debriefs come back as a 15-minute printout link. Downloads live under `mcp-exports/` in `POD_BUCKET`.
+  get_file {id, part} (re-opens the owning record as the person, serves only a file on its list). Trading-document
+  PDFs are drawn in the browser in this engine, so get_document answers with the page link; service cases and
+  (finance) project debriefs come back as the server's HTML printout itself (`text/html` resource; over 10 MB,
+  get_document {number, part}).
+- *Files* (owner 13 Dec 2026, all Houzs-group systems; `carres/mcp/file-parts.ts`, ported from Houzs PRs #6513 and
+  #6514): every file is in the reply itself, never a link; nothing is stored for it and there is no download route.
+  PNG / JPEG / GIF / WebP -> `image`; anything else -> `resource {uri: carres-file://<kind>/<id>/<name>, mimeType,
+  blob}` (a name, not an address). At most 10 MiB raw per reply; bigger takes `part` (1..N) and the reply says
+  `{fileName, mimeType, size, parts, part, next}`. A PDF is cut by pages (pdf-lib) into whole PDFs
+  `<stem>-pages-<a>-<b>-of-<N>.pdf`; an unreadable PDF and anything else go as byte ranges `<name>.part<k>of<N>`
+  (`application/octet-stream`, join in order with `copy /b`). Over 100 MiB the reply names the file and its size
+  and sends nothing. Names and uri segments use only letters, digits, `-` `_` `.` (`safeSegment` / `safeFileName`,
+  extension lower-cased, never percent-encoded: the iPhone Claude app cannot download a name with `%20`). Each call
+  reads the whole file once through the page's route as the person (no Range reads), so a file near the Worker's
+  memory limit can fail.
 - *Record and limits.* One `mcp_calls` row per call (who, app, tool, target, status); 60 calls a minute and 3,000
   a day per person, counted from that log. Not built yet: a screen listing connections and the call log, and a
   disconnect button (today: remove the connector in the AI app; an account turned off in the engine stops at once).
 - *Houzs files touched* (re-apply on a resync): backend `src/index.ts` (mounts `/api/mcp`, `/.well-known`,
   `setMcpApp`), `src/middleware/auth.ts` (the `crmcp_` branch). Tests: `tests/carresMcpConnector.test.ts` (real
   engine: connect flow, a role without the page refused through the connector and logged, token refused directly
-  and for writes), `tests/carresMcpUnits.test.ts`; portal `apps/api/src/routes/operation/scm-engine.mcp-consent.test.ts`.
+  and for writes), `tests/carresMcpUnits.test.ts`, `tests/carresMcpFileParts.test.ts`; portal `apps/api/src/routes/operation/scm-engine.mcp-consent.test.ts`.
 
 ---
 

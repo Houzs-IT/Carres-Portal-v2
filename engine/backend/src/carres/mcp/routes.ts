@@ -8,13 +8,15 @@
 //   GET  /api/mcp/oauth/authorize    -> the Carres portal's /connect-ai "Allow?" screen.
 //   POST /api/mcp/oauth/consent      the portal's answer, server to server, signed with the sign-on secret.
 //   POST /api/mcp/oauth/token        authorization_code (PKCE S256) / refresh_token (rotating).
-//   GET  /api/mcp/export/:key        a 15-minute download the connector handed out.
 //   GET  /.well-known/oauth-*        discovery (mcpWellKnown, mounted at the root).
 //
 // READ ONLY and AS THE PERSON by construction: a tool call re-enters the whole engine as a GET carrying the
 // person's connector token. middleware/auth.ts accepts that token ONLY on this in-process call (./inner.ts) and
 // ONLY for GET / HEAD, then runs every route as the real person: their engine role, page access and company
 // scope. Nothing here reads a table on anyone's behalf except the connector's own (./store.ts).
+//
+// Files (owner 13 Dec 2026): every file a tool hands out is in the reply itself (./file-parts.ts), never a link;
+// nothing is stored for it and there is no download route.
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type { Env } from "../../types";
@@ -25,22 +27,10 @@ import { isFinanceViewer, isProductCostViewer } from "../../services/pmsAccess";
 import { ENGINE_ROLES, verifyAssertion } from "../sso";
 import { classifyPath, moduleCatalog, readablePaths, redactMoney, redactSecrets, type RouteInfo } from "./access";
 import { ALL_PAGES_MAX_ROWS, joinedReply, pagingOf, readAllPages } from "./all-pages";
-import { MAX_TEXT_CHARS, runGetDocument, runGetFile, type GetDocumentDeps, type ImageItem, type ResourceItem } from "./documents";
+import { MAX_TEXT_CHARS, runGetDocument, runGetFile, type FetchedFile, type FileItem, type GetDocumentDeps } from "./documents";
 import { MCP_INNER_HEADER, mcpInnerSecret, recallVerified, rememberVerified } from "./inner";
 import { RATE_LIMITED_NOTE, rateLimitRefusal } from "./ratelimit";
-import {
-  attachmentDisposition,
-  docTitle,
-  EXPORT_KEY_RE,
-  EXPORT_PREFIX,
-  EXPORT_TTL_MS,
-  exportAlive,
-  fetchKind,
-  parseFetchId,
-  pickFields,
-  portalLink,
-  searchResults,
-} from "./shape";
+import { docTitle, fetchKind, parseFetchId, pickFields, portalLink, searchResults } from "./shape";
 import {
   appLabel,
   consumeCode,
@@ -51,7 +41,6 @@ import {
   issueTokens,
   logCall,
   pkceS256,
-  randomToken,
   refreshTokens,
   registerClient,
   takeAuthRequest,
@@ -318,14 +307,15 @@ export async function readAs(k: InnerCaller, token: string, rawPath: string, que
 // ── Tools ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 type TextItem = { type: "text"; text: string };
-type ToolResult = { content: Array<TextItem | ImageItem | ResourceItem>; isError?: boolean };
+type ToolResult = { content: Array<TextItem | FileItem>; isError?: boolean };
 const text = (t: string, isError = false): ToolResult => ({ content: [{ type: "text", text: t }], ...(isError ? { isError: true } : {}) });
 type Outcome = { result: ToolResult; status: number; note: string; target: string };
 
 export const MCP_INSTRUCTIONS = `You are connected to Carres ERP (Carres furniture: sales orders, purchasing, goods received, delivery, invoices, payments, service cases, suppliers, customers, products, staff) as the signed-in member of staff.
 Everything is limited to what this person may see in Carres ERP: their own role, pages and company. It is READ ONLY: nothing can be created, changed or deleted through this connection. Never guess figures a call did not return.
 - One document, customer or supplier by number or name: search {query}, then fetch {id} for the full record.
-- When a person asks for a document by number ("send me CR-SO-2612-011"), for a product's photos, a record's files or a staff picture, call get_document {number}: it returns the key data, the printout or page link, and the LIST of the record's files. For a file the person wants (the signed order, a POD photo, a scan), call get_file {id: fileId}; fetch only the files they ask for.
+- When a person asks for a document by number ("send me CR-SO-2612-011"), for a product's photos, a record's files or a staff picture, call get_document {number}: it returns the key data, the printout itself (or the page link where the page draws the PDF), and the LIST of the record's files. For a file the person wants (the signed order, a POD photo, a scan), call get_file {id: fileId}; fetch only the files they ask for.
+- FILES: every printout and file comes back as the file itself in the reply, never as a link. A file over 10 MB comes in parts: the reply says parts N and the call for the next part (part: 2, 3 ...); a PDF is cut into whole PDFs by pages, anything else into pieces to join in order.
 - Lists and reports: list_modules, then list_endpoints {prefix}, then erp_get {path, query}. Pass "fields" (only the keys you need) and query parameters (dates YYYY-MM-DD, search, status, page/limit or offset/limit). To read a whole list in one call set all_pages (up to ${ALL_PAGES_MAX_ROWS} rows); the reply says where to continue.
 Money in Carres ERP is integer sen (RM x 100) unless a field says RM. Dates are Malaysia time.
 If a call says "not available to your role", tell the person they do not have permission for that data in Carres ERP.`;
@@ -352,12 +342,13 @@ export const MCP_TOOLS = [
     name: "get_document",
     title: "A document or record by its number, with its list of files",
     description:
-      "One document or record by its exact number, code or name: sales order, delivery order, sales invoice, purchase order, goods received note, purchase invoice, credit note, delivery return, payment voucher, service case, project, supplier, customer, product (code or name), or a member of staff (by name). Returns its key data (date, status, party, amount, lines), the page link, a printout where the server makes one, and a LIST of the files the record's page shows (original order scans, payment slips, POD photos, signatures, supplier invoice scans, voucher proofs, service case photos, line photos, product photos, a staff picture) as {fileId, name, mimeType, sizeKB}. No file is attached here: call get_file with a fileId for the one the person wants.",
+      "One document or record by its exact number, code or name: sales order, delivery order, sales invoice, purchase order, goods received note, purchase invoice, credit note, delivery return, payment voucher, service case, project, supplier, customer, product (code or name), or a member of staff (by name). Returns its key data (date, status, party, amount, lines), the page link, the printout itself where the server makes one (a service case or a project debrief, as an HTML file; over 10 MB in parts, part=1..N), and a LIST of the files the record's page shows (original order scans, payment slips, POD photos, signatures, supplier invoice scans, voucher proofs, service case photos, line photos, product photos, a staff picture) as {fileId, name, mimeType, sizeKB}. No file is attached here: call get_file with a fileId for the one the person wants.",
     inputSchema: {
       type: "object",
       properties: {
         number: { type: "string", description: "The document number, product code, or a record's exact code or name, e.g. CR-SO-2612-011" },
         attachments: { type: "boolean", description: "Also list the record's files (default true)." },
+        part: { type: "integer", minimum: 1, description: "Which part of a printout over 10 MB (default 1); the reply says how many parts there are." },
       },
       required: ["number"],
       additionalProperties: false,
@@ -368,8 +359,16 @@ export const MCP_TOOLS = [
     name: "get_file",
     title: "One file or photo of a record",
     description:
-      "ONE file from the list get_document returned, by its fileId. The record it belongs to is opened again as the signed-in person and the file must still be on it. An image comes back as an image; a PDF, spreadsheet, scan or video as a file with its own type; always with a download link valid for 15 minutes. Over 15 MB: the link only.",
-    inputSchema: { type: "object", properties: { id: { type: "string", description: "A fileId exactly as get_document listed it" } }, required: ["id"], additionalProperties: false },
+      "ONE file from the list get_document returned, by its fileId. The record it belongs to is opened again as the signed-in person and the file must still be on it. Returns the file itself, never a link: an image comes back as an image; a PDF, spreadsheet, scan or video as a file with its own type. Big files come in parts (part=1..N, at most 10 MB each; a PDF as whole PDFs by pages, anything else as pieces to join in order); over 100 MB the reply names the file and its size.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "A fileId exactly as get_document listed it" },
+        part: { type: "integer", minimum: 1, description: "Which part of a file over 10 MB (default 1); the reply says how many parts there are." },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
     annotations: readOnly,
   },
   { name: "list_modules", title: "List modules", description: "The parts of Carres ERP (API path prefixes) with how many read endpoints each has. Then list_endpoints for one of them.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: readOnly },
@@ -491,17 +490,14 @@ async function jsonOrNull(res: Response): Promise<unknown> {
   }
 }
 
-/** A copy the connector hands out for 15 minutes: the engine's private file store, opened only by its random key. */
-async function storeExport(env: McpEnv, origin: string, userId: number, doc: string, ext: "bin" | "html", bytes: Uint8Array | string, contentType: string, name: string): Promise<string> {
-  const key = randomToken(32);
-  await env.POD_BUCKET.put(`${EXPORT_PREFIX}${key}.${ext}`, bytes, {
-    httpMetadata: { contentType, contentDisposition: attachmentDisposition(name) },
-    customMetadata: { expiresAt: new Date(Date.now() + EXPORT_TTL_MS).toISOString(), userId: String(userId), doc: doc.slice(0, 200) },
-  });
-  return `${origin}/api/mcp/export/${key}`;
+/** One file route read as the person: its status, type and bytes (bytes only on a 2xx). */
+async function readFileAs(k: InnerCaller, token: string, path: string): Promise<FetchedFile> {
+  if (!classifyPath(path).ok) return { status: 400, contentType: "", body: new Uint8Array() };
+  const res = await innerGet(k, token, path);
+  return { status: res.status, contentType: res.headers.get("content-type") ?? "", body: res.ok ? new Uint8Array(await res.arrayBuffer()) : new Uint8Array() };
 }
 
-function documentDeps(k: InnerCaller, id: McpIdentity, token: string, portal: string, doc: string): GetDocumentDeps {
+function documentDeps(k: InnerCaller, id: McpIdentity, token: string, portal: string): GetDocumentDeps {
   return {
     link: (page) => portalLink(portal, page),
     financeViewer: isFinanceViewer(id.user),
@@ -515,18 +511,8 @@ function documentDeps(k: InnerCaller, id: McpIdentity, token: string, portal: st
       const res = await innerGet(k, token, qs ? `${path}?${qs}` : path);
       return { status: res.status, value: res.ok ? await jsonOrNull(res) : null };
     },
-    printout: async (path, name) => {
-      if (!classifyPath(path).ok) return { status: 400, download: null };
-      const res = await innerGet(k, token, path);
-      if (!res.ok || !(res.headers.get("content-type") ?? "").includes("text/html")) return { status: res.status, download: null };
-      return { status: res.status, download: await storeExport(k.env, k.origin, id.user.id, doc, "html", await res.text(), "text/html; charset=utf-8", name) };
-    },
-    fetchFile: async (path) => {
-      if (!classifyPath(path).ok) return { status: 400, contentType: "", body: new Uint8Array() };
-      const res = await innerGet(k, token, path);
-      return { status: res.status, contentType: res.headers.get("content-type") ?? "", body: res.ok ? new Uint8Array(await res.arrayBuffer()) : new Uint8Array() };
-    },
-    store: (bytes, contentType, name) => storeExport(k.env, k.origin, id.user.id, doc, "bin", bytes, contentType, name),
+    printout: (path) => readFileAs(k, token, path),
+    fetchFile: (path) => readFileAs(k, token, path),
   };
 }
 
@@ -537,7 +523,7 @@ export async function callTool(k: InnerCaller, id: McpIdentity, token: string, n
   let note = "";
   let target = "";
   let result: ToolResult;
-  let attached: Array<ImageItem | ResourceItem> = [];
+  let attached: FileItem[] = [];
   try {
     const overLimit = await rateLimitRefusal(k.env.DB, id.user.id, t0);
     if (overLimit) {
@@ -553,8 +539,8 @@ export async function callTool(k: InnerCaller, id: McpIdentity, token: string, n
       ({ result, status, note, target } = await fetchTool(k, token, portal, args.id));
     } else if (name === "get_document" || name === "get_file") {
       const ref = String((name === "get_document" ? args.number : args.id) ?? "").trim();
-      const deps = documentDeps(k, id, token, portal, `${name === "get_document" ? "document" : "file"}:${ref}`);
-      const r = name === "get_document" ? await runGetDocument(deps, ref, args.attachments !== false) : await runGetFile(deps, ref);
+      const deps = documentDeps(k, id, token, portal);
+      const r = name === "get_document" ? await runGetDocument(deps, ref, args.attachments !== false, args.part) : await runGetFile(deps, ref, args.part);
       result = text(r.text, r.isError);
       ({ status, note, target } = r);
       attached = r.attached;
@@ -644,32 +630,6 @@ app.post("/", async (c) => {
   }
   if (out.length === 0) return c.body(null, 202);
   return c.json(Array.isArray(body) ? out : out[0]);
-});
-
-app.get("/export/:key", async (c) => {
-  const key = c.req.param("key");
-  const gone = (status: 404 | 410) =>
-    new Response("This link has expired or does not exist. Ask the AI for the file again.\n", { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
-  if (!EXPORT_KEY_RE.test(key)) return gone(404);
-  let objKey = "";
-  let found: R2ObjectBody | null = null;
-  for (const ext of [".bin", ".html"]) {
-    objKey = `${EXPORT_PREFIX}${key}${ext}`;
-    found = await c.env.POD_BUCKET.get(objKey);
-    if (found) break;
-  }
-  if (!found) return gone(404);
-  if (!exportAlive(found.customMetadata?.expiresAt, Date.now())) {
-    await c.env.POD_BUCKET.delete(objKey);
-    return gone(410);
-  }
-  const common = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff" };
-  if (objKey.endsWith(".bin")) {
-    return new Response(found.body, {
-      headers: { ...common, "Content-Type": found.httpMetadata?.contentType ?? "application/octet-stream", "Content-Disposition": found.httpMetadata?.contentDisposition ?? 'attachment; filename="file"', "Content-Security-Policy": "sandbox" },
-    });
-  }
-  return new Response(found.body, { headers: { ...common, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "sandbox allow-modals allow-popups" } });
 });
 
 app.get("/", (c) => c.json({ error: "Use POST (MCP Streamable HTTP)." }, 405, { Allow: "POST" }));

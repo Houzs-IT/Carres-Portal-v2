@@ -150,9 +150,13 @@ describe("Carres AI Connector, end to end on the engine", () => {
   test("tools/list carries only read tools; the connector paths and sign-in are not readable through erp_get", async () => {
     const token = await connect(rolesReaderEmail);
     const res = await post("/api/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" }, { authorization: `Bearer ${token}` });
-    const tools = ((await res.json()) as { result: { tools: Array<{ name: string; annotations: { readOnlyHint: boolean } }> } }).result.tools;
+    const tools = ((await res.json()) as { result: { tools: Array<{ name: string; description: string; inputSchema: { properties: Record<string, unknown> }; annotations: { readOnlyHint: boolean } }> } }).result.tools;
     expect(tools.map((t) => t.name).sort()).toEqual(["erp_get", "fetch", "get_document", "get_file", "list_endpoints", "list_modules", "search", "whoami"]);
     expect(tools.every((t) => t.annotations.readOnlyHint)).toBe(true);
+    for (const t of tools.filter((x) => x.name === "get_file" || x.name === "get_document")) {
+      expect(Object.keys(t.inputSchema.properties)).toContain("part");
+      expect(t.description).not.toMatch(/download link|15 minutes|15-minute/i);
+    }
     for (const path of ["/api/mcp/export/x", "/api/auth/me", "/api/carres-sso"]) {
       expect((await tool(token, "erp_get", { path })).isError).toBe(true);
     }

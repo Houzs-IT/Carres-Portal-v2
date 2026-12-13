@@ -10,19 +10,20 @@
 //
 // PDFs: Carres ERP draws a trading document's PDF in the browser (the page's Print / PDF button). Houzs later
 // taught its Worker to draw them too, but that code is not in this engine, so get_document answers with the page
-// link for those. A service case and a project debrief are printed by the server as HTML and come back as a
-// 15-minute link.
+// link for those. A service case and a project debrief are printed by the server as HTML and come back as that HTML
+// file itself.
+//
+// Files (owner 13 Dec 2026, ./file-parts.ts): every file is in the reply itself, never a link, at most 10 MB a reply;
+// a bigger one comes in parts (`part` 1..N). Nothing is stored for it.
+import { filePart, partArg, type FileItem, type ImageItem, type ResourceItem } from "./file-parts";
 import { arr, docTitle, fetchKind, obj, pickDateAmount, str, typeWord } from "./shape";
+
+export type { FileItem, ImageItem, ResourceItem };
 
 type Obj = Record<string, unknown>;
 
 /** The cap on a reply's text part; attached images and files are not counted against it. */
 export const MAX_TEXT_CHARS = 100_000;
-/** get_file embeds a file up to this size; a bigger one is a download link only. */
-export const FILE_EMBED_MAX_BYTES = 15 * 1024 * 1024;
-
-export type ImageItem = { type: "image"; data: string; mimeType: string };
-export type ResourceItem = { type: "resource"; resource: { uri: string; mimeType: string; blob: string } };
 export type FetchedFile = { status: number; contentType: string; body: Uint8Array };
 
 export type DocumentHit = { type: string; id: string; title: string; subtitle: string };
@@ -109,12 +110,6 @@ export function documentSummary(type: string, rowId: string, detail: unknown): O
   };
   if (lines.length > LINE_SHOWN) out.linesNote = `First ${LINE_SHOWN} of ${lines.length} lines; the page has them all.`;
   return out;
-}
-
-export function base64(bytes: Uint8Array): string {
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
 }
 
 function fromBase64(b64: string): Uint8Array {
@@ -227,15 +222,14 @@ export type GetDocumentDeps = {
   read(path: string, query?: Record<string, unknown>): Promise<DocRead>;
   /** The same GET without the strips, used only to COUNT files whose key the strip removes; never shown. */
   readRaw(path: string, query?: Record<string, unknown>): Promise<{ status: number; value: unknown }>;
-  /** A server-printed HTML page (service case, project debrief) stored for 15 minutes; null when refused. */
-  printout(path: string, name: string): Promise<{ status: number; download: string | null }>;
+  /** A server-printed HTML page (service case, project debrief), read as the person; its bytes only on HTTP 200. */
+  printout(path: string): Promise<FetchedFile>;
   /** True when this person may see cost and profit (the engine's finance cohort). */
   financeViewer: boolean;
   fetchFile(path: string): Promise<FetchedFile>;
-  store(bytes: Uint8Array, contentType: string, name: string): Promise<string>;
 };
 
-export type GetDocumentReply = { text: string; isError: boolean; status: number; note: string; target: string; attached: Array<ImageItem | ResourceItem> };
+export type GetDocumentReply = { text: string; isError: boolean; status: number; note: string; target: string; attached: FileItem[] };
 
 const SCAN_KINDS: Record<string, { kind: string; label: string }> = {
   sales_order: { kind: "so", label: "Original order (scan)" },
@@ -349,28 +343,37 @@ export function parseFileId(fileId: string): { type: string; id: string; key: st
   return { type: fileId.slice(0, a), id: fileId.slice(a + 1, b), key: fileId.slice(b + 1) };
 }
 
-async function printoutPart(deps: GetDocumentDeps, type: string, id: string, page: string): Promise<{ value: unknown; note: string }> {
+type PrintoutPart = { value: unknown; note: string; attached: FileItem[] };
+
+async function printoutPart(deps: GetDocumentDeps, type: string, id: string, page: string, part: number, number: string): Promise<PrintoutPart> {
   const p = printoutOf(type);
-  if (!p) return { value: "This record has no printout.", note: "" };
+  if (!p) return { value: "This record has no printout.", note: "", attached: [] };
   if (!p.server) {
-    return { value: { serverPdf: false, page, howTo: "Carres ERP makes this PDF on the page itself: open the page and press Print / PDF." }, note: "pdf: browser only" };
+    return { value: { serverPdf: false, page, howTo: "Carres ERP makes this PDF on the page itself: open the page and press Print / PDF." }, note: "pdf: browser only", attached: [] };
   }
   if (p.financeOnly && !deps.financeViewer) {
-    return { value: { serverPdf: false, page, howTo: "This printout carries cost and profit, which the AI connector shows only to finance. Open the page." }, note: "printout: finance only" };
+    return { value: { serverPdf: false, page, howTo: "This printout carries cost and profit, which the AI connector shows only to finance. Open the page." }, note: "printout: finance only", attached: [] };
   }
-  const r = await deps.printout(p.server(id), `${type}-${id}.html`);
-  if (!r.download) return { value: { serverPdf: false, page, howTo: `The printout could not be made here (HTTP ${r.status}). Open the page and print there.` }, note: `printout HTTP ${r.status}` };
-  return { value: { download: r.download, page, howTo: "The link opens Carres ERP's own printout for 15 minutes. Open it, then print or save as PDF." }, note: "printout stored" };
+  const r = await deps.printout(p.server(id));
+  if (r.status !== 200 || !r.contentType.includes("text/html")) {
+    return { value: { serverPdf: false, page, howTo: `The printout could not be made here (HTTP ${r.status}). Open the page and print there.` }, note: `printout HTTP ${r.status}`, attached: [] };
+  }
+  const sent = await filePart({ bytes: r.body, fileName: `${type}-${id}-printout.html`, mimeType: "text/html", uriKind: type, uriId: id, part, callFor: (k) => `get_document {number: "${number}", part: ${k}}` });
+  if (!sent.ok) return { value: sent.message, note: "printout refused", attached: [] };
+  return { value: { ...sent.meta, page, howTo: "The attached file is Carres ERP's own printout (HTML). Open it, then print or save as PDF." }, note: sent.note, attached: [sent.item] };
 }
 
 /**
- * get_document: one document or record by its exact number, code or name: key data, the printout where the server
- * makes one, and the LIST of files its page shows. The files themselves come one at a time from get_file.
+ * get_document: one document or record by its exact number, code or name: key data, the printout itself where the
+ * server makes one (part `part` of it when over 10 MB), and the LIST of files its page shows. The files themselves
+ * come one at a time from get_file.
  */
-export async function runGetDocument(deps: GetDocumentDeps, number: string, withFiles: boolean): Promise<GetDocumentReply> {
+export async function runGetDocument(deps: GetDocumentDeps, number: string, withFiles: boolean, partIn: unknown): Promise<GetDocumentReply> {
   const target = `document:${number}`.slice(0, 200);
   const fail = (msg: string, status: number, note: string): GetDocumentReply => ({ text: msg, isError: true, status, note, target, attached: [] });
   if (!number) return fail("Give a document number or a code, e.g. CR-SO-2612-011.", 400, "");
+  const part = partArg(partIn);
+  if (part === null) return fail("part is a whole number from 1.", 400, "bad part");
   const found = await deps.read("/api/search", { q: number });
   if (!found.ok) return fail(found.message, found.status, found.note);
   const { hit, candidates } = pickDocumentHit(found.value, number);
@@ -381,32 +384,35 @@ export async function runGetDocument(deps: GetDocumentDeps, number: string, with
   if ("refused" in opened) return fail(opened.refused.message, opened.refused.status, opened.refused.note);
   const out: Obj = { ...opened.out, page: opened.page };
   const notes: string[] = [];
+  const attached: FileItem[] = [];
   if (opened.printable) {
-    const p = await printoutPart(deps, hit.type, hit.id, opened.page);
+    const p = await printoutPart(deps, hit.type, hit.id, opened.page, part, number);
     out.pdf = p.value;
+    attached.push(...p.attached);
     if (p.note) notes.push(p.note);
   }
   if (withFiles) {
     const { refs, error } = await opened.refs();
     out.files = refs.map((f) => ({ fileId: fileIdOf(hit.type, hit.id, f.key), name: f.name, mimeType: f.mimeType, sizeKB: f.size == null ? null : Math.max(1, Math.round(f.size / 1024)) }));
     if (error) out.filesError = error;
-    if (refs.length) out.filesHowTo = "Call get_file {id: fileId} for the file the person wants; it comes back as an image or a file, with a 15-minute link.";
+    if (refs.length) out.filesHowTo = "Call get_file {id: fileId} for the file the person wants; it comes back as the image or the file itself. A file over 10 MB comes in parts: get_file {id, part: 2} and so on.";
     notes.push(`files listed ${refs.length}`);
   }
-  return { text: JSON.stringify(out).slice(0, MAX_TEXT_CHARS), isError: false, status: 200, note: notes.filter(Boolean).join(" "), target: `${target} -> ${hit.type}:${hit.id}`.slice(0, 200), attached: [] };
+  return { text: JSON.stringify(out).slice(0, MAX_TEXT_CHARS), isError: false, status: 200, note: notes.filter(Boolean).join(" "), target: `${target} -> ${hit.type}:${hit.id}`.slice(0, 200), attached };
 }
-
-const EMBEDDABLE_IMAGE = /^image\/(jpeg|png|webp|gif)$/;
 
 /**
  * get_file: ONE file by the fileId get_document listed. The owning record is re-opened as the person and its files
- * re-listed; only a file on that list is served, through the route the page uses.
+ * re-listed; only a file on that list is served, through the route the page uses. The id alone is never trusted.
+ * The reply carries the file itself; over 10 MB it comes in parts (`part` 1..N).
  */
-export async function runGetFile(deps: GetDocumentDeps, fileId: string): Promise<GetDocumentReply> {
+export async function runGetFile(deps: GetDocumentDeps, fileId: string, partIn: unknown): Promise<GetDocumentReply> {
   const target = `file:${fileId}`.slice(0, 200);
   const fail = (msg: string, status: number, note: string): GetDocumentReply => ({ text: msg, isError: true, status, note, target, attached: [] });
   const parsed = parseFileId(fileId.trim());
   if (!parsed) return fail("Use a fileId exactly as get_document listed it.", 400, "bad id");
+  const part = partArg(partIn);
+  if (part === null) return fail("part is a whole number from 1.", 400, "bad part");
   const opened = await openRecord(deps, parsed.type, parsed.id, null);
   if ("refused" in opened) return fail(opened.refused.message, opened.refused.status, opened.refused.note);
   const { refs } = await opened.refs();
@@ -417,21 +423,7 @@ export async function runGetFile(deps: GetDocumentDeps, fileId: string): Promise
   if (got.status !== 200) return fail(`The file could not be read (HTTP ${got.status}). Open it on the page: ${opened.page}`, got.status, `file HTTP ${got.status}`);
   const mime = (got.contentType.split(";")[0] || ref.mimeType || "application/octet-stream").trim().toLowerCase();
   const fileName = ref.inline ? `${ref.name}.${mime.split("/")[1] ?? "bin"}` : ref.name;
-  const download = await deps.store(got.body, mime, fileName);
-  const fits = got.body.byteLength <= FILE_EMBED_MAX_BYTES;
-  const attached: Array<ImageItem | ResourceItem> = !fits
-    ? []
-    : EMBEDDABLE_IMAGE.test(mime)
-      ? [{ type: "image", data: base64(got.body), mimeType: mime }]
-      : [{ type: "resource", resource: { uri: download, mimeType: mime, blob: base64(got.body) } }];
-  const out = {
-    name: ref.name,
-    mimeType: mime,
-    sizeKB: Math.max(1, Math.round(got.body.byteLength / 1024)),
-    download,
-    embedded: fits,
-    ...(fits ? {} : { why: `Over ${FILE_EMBED_MAX_BYTES / 1024 / 1024} MB; use the download link (15 minutes).` }),
-    record: opened.page,
-  };
-  return { text: JSON.stringify(out), isError: false, status: 200, note: `${mime} ${got.body.byteLength}B${fits ? "" : " link-only"}`, target, attached };
+  const sent = await filePart({ bytes: got.body, fileName, mimeType: mime, uriKind: parsed.type, uriId: parsed.id, part, callFor: (k) => `get_file {id: "${fileId.trim()}", part: ${k}}` });
+  if (!sent.ok) return fail(sent.message, sent.status, `file ${got.body.byteLength}B refused`);
+  return { text: JSON.stringify({ ...sent.meta, record: opened.page }), isError: false, status: 200, note: sent.note, target, attached: [sent.item] };
 }
