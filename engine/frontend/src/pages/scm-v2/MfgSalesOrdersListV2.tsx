@@ -2071,7 +2071,9 @@ export function MfgSalesOrdersListV2() {
       <div className="-mx-4 hidden pb-3 sm:-mx-6 md:block">
         <div className="px-4 sm:px-6">
           {/* Carres (owner 2026-11-19): the title alone, no eyebrow or description line. */}
+          {/* Carres (owner 2026-12-14): Houzs's compact header — the same one line under the title, less space below it. */}
           <PageHeader
+            dense
             title="Sales Orders"
             primaryAction={
               <div className="flex items-stretch">
@@ -2282,24 +2284,27 @@ export function MfgSalesOrdersListV2() {
             ) : undefined}
             toolbarExtra={
               <>
-                <SoListFilterBar q={debouncedSearch} />
+                {/* Carres (owner 2026-12-14): toolbar order, set in carres/so-list.css by data-tb:
+                    Summary · More Filters · Columns · Wrap · Export · Table / Cards. */}
+                <span data-tb="filters" className="contents"><SoListFilterBar q={debouncedSearch} /></span>
                 {/* Carres (owner 2026-12-09, SO-Round1): Summary is a left panel beside the table, hidden until asked for. */}
                 <button
                   type="button"
+                  data-tb="summary"
                   onClick={() => setSummaryOpen((o) => !o)}
                   aria-pressed={summaryOpen}
-                  aria-label="Summary"
                   title={summaryOpen ? "Hide summary" : "Show summary"}
                   className={cn(
-                    "inline-flex h-11 w-11 items-center justify-center rounded-md border transition-colors sm:h-8 sm:w-8",
+                    "inline-flex h-11 items-center gap-1.5 rounded-md border px-3 text-[11px] font-semibold uppercase tracking-wider transition-colors sm:h-8",
                     summaryOpen
                       ? "border-primary/40 bg-primary-soft text-primary"
                       : "border-border bg-surface text-ink-secondary hover:border-primary/40 hover:bg-primary-soft hover:text-primary",
                   )}
                 >
-                  <PanelLeftOpen size={15} />
+                  <PanelLeftOpen size={13} />
+                  Summary
                 </button>
-                <ViewToggle value={view} onChange={setView} compact />
+                <span data-tb="view" className="contents"><ViewToggle value={view} onChange={setView} compact /></span>
               </>
             } // Carres
             documentLabel="Sales Orders"
