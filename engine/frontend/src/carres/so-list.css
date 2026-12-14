@@ -40,13 +40,8 @@
   overflow-x: visible;
 }
 
-/* Row colours follow the Carres theme (owner 2026-12-11), not Houzs's green: the row under the pointer is a light
-   blue (Houzs hard-codes a teal-green #3f6b53 in components/DataTable.tsx), and the frozen Doc. No. column on every
-   second row uses the same cool grey as the rest of the row (its fallback #f8f8f5 is Houzs's green-grey). */
-.carres-so-list {
-  --hz-dk-row-alt: color-mix(in srgb, rgb(var(--hz-surface-dim)) 35%, rgb(var(--hz-surface)));
-}
-
+/* The frozen Doc. No. cell paints its own background inline, so on this page the whole row, frozen cell included,
+   turns light blue under the pointer (owner 2026-12-11). */
 .carres-so-list tbody > tr[data-rowkey]:hover > td {
   background-color: var(--hz-c-primary-soft) !important;
 }
