@@ -371,7 +371,9 @@ export const PORTAL_NAV: PortalNavGroup[] = [
        * Carres pages these areas used to have are removed (owner, 11 Nov 2026); their old addresses open the
        * nearest engine page (RETIRED_ADDRESSES). The other rows are Carres modules outside those areas. */
 
-      /* WORKSPACE — Houzs's Overview first, as in Houzs. */
+      /* WORKSPACE — Carres's Workspace (My Task / Team Work) first, the day's own tasks (owner, 14 Dec 2026: it comes
+       * back), then Houzs's Overview. */
+      { key: "work", label: "Workspace", icon: ClipboardCheck, mIcon: "task_alt", section: "Workspace" },
       { key: "overview", label: "Overview", icon: LayoutDashboard, path: "/operation/sc/overview", section: "Workspace" },
       { key: "orders-shortcut", label: "Sales Orders", icon: ShoppingCart, mIcon: "shopping_cart", path: "/operation/sc/orders", shortcut: true, section: "Workspace" },
       /* The one Workspace row shown by a grant, not a role (0645; Chew 2026-10-03,
@@ -388,7 +390,7 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         roles: ["operation", "principal", "hr"],
         needs: "payment-requester",
       },
-      /* No Carres Workspace (My Work / Team Work) or Leave row (owner 14-15 Nov 2026): Houzs's Overview is the home. */
+      /* No Leave row (owner 14-15 Nov 2026). */
 
       /* SERVICE CASES */
       { key: "service-quality", label: "Quality Overview", icon: ShieldCheck, path: "/operation/sc/service-quality", section: "Customer Care" },

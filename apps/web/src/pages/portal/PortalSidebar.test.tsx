@@ -263,6 +263,7 @@ describe("a module is an expandable PARENT ROW, never a heading", () => {
     // Supply Chain is shut where nothing in it is the current page.
     expect(walk()).toEqual([
       "group-head-workspace",
+      "child-work",
       "child-overview",
       "child-orders-shortcut",
       "group-head-operations",
@@ -285,6 +286,7 @@ describe("a module is an expandable PARENT ROW, never a heading", () => {
     openSupply();
     expect(walk()).toEqual([
       "group-head-workspace",
+      "child-work",
       "child-overview",
       "child-orders-shortcut",
       "group-head-operations",
@@ -830,8 +832,11 @@ describe("PortalSidebar — the Sales Order module", () => {
     expect(child("amendments").className).not.toContain("bg-c-select-pill");
   });
 
-  it("Workspace starts with Houzs's Overview, then the Sales Orders shortcut and Workspace (no Leave row)", () => {
+  it("Workspace starts with Carres's Workspace, then Houzs's Overview and the Sales Orders shortcut (no Leave row)", () => {
     renderAt("/operation");
+    // Carres's Workspace is back, first (owner, 14 Dec 2026).
+    expect(child("work")).toHaveTextContent(/^Workspace$/);
+    expect(child("work")).toHaveAttribute("href", "/operation?tab=work");
     // Houzs's Overview opens the engine's landing page at its own address (owner, 11 Nov 2026).
     expect(child("overview")).toHaveTextContent(/^Overview$/);
     expect(child("overview")).toHaveAttribute("href", "/operation/sc/overview");
@@ -840,10 +845,9 @@ describe("PortalSidebar — the Sales Order module", () => {
     expect(shortcut.closest("[data-testid='nav-fold-children-supply-chain']")).toBeNull();
     expect(
       Array.from(screen.getByTestId("portal-sidebar-list").querySelectorAll("[data-testid^='nav-child-']"))
-        .slice(0, 2)
+        .slice(0, 3)
         .map((el) => el.getAttribute("data-testid")),
-    ).toEqual(["nav-child-overview", "nav-child-orders-shortcut"]);
-    expect(screen.queryByTestId("nav-child-work")).toBeNull();
+    ).toEqual(["nav-child-work", "nav-child-overview", "nav-child-orders-shortcut"]);
     expect(screen.queryByTestId("nav-child-leave")).toBeNull();
     // The old Carres Overview dashboard row is removed (owner, 11 Nov 2026).
     expect(screen.queryByTestId("nav-child-dashboard")).toBeNull();
