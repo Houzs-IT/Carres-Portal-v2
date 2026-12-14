@@ -5576,7 +5576,7 @@ table. The package prints `Today` in `Due` and `Owner` as a column head; the pag
 
 | Where | Use exactly | Do not use |
 |---|---|---|
-| Page | `Workspace` | `Work` as the page or menu word |
+| Page and menu row | `Tasks` (owner 14 Dec 2026: the row is back in the WORKSPACE group, after `Sales Orders`) | `Work` · `Workspace` as the page or menu word |
 | Left panel | `Module` · `All modules` · `Sales Orders` · `Purchasing` · `Warehouse` · `Delivery` · `Payment` · `Issue Tracker` · `Staff tasks` (internal tasks), each with ONE plain number; above them the Tasks panel's day strip | `Page` · `All pages` · `Attention` · a second number or a late word on a row · `0` while loading or failed |
 | Scope | `My Task` · `Team Work` (spoken as `Whose work`) | `My Tasks` · `My Work` · a person's name as a scope · `Take over` |
 | Tabs | `To do {n}` · `Waiting {n}` · `Done {n}` (spoken as `Show`, as in the Tasks panel) | `Waiting for answer` · `Done today` |
