@@ -276,6 +276,8 @@ export interface DataTableProps<T, L = never> {
    *  needs a second export variant (e.g. MRP's per-tab export) without a whole
    *  second toolbar. */
   toolbarExtra?: React.ReactNode;
+  /** Carres (owner 2026-12-14): button(s) placed before the search box, at the start of the toolbar. */
+  toolbarLead?: React.ReactNode;
   /** Carres (owner 2026-12-11): leave out the toolbar's "50 rows · 17 of 68 cols" counter. Default shown. */
   hideRowCount?: boolean;
   /** Carres (owner 2026-12-11): a short note beside the search box, where the row counter sits (e.g. "MRP as of 19:15"). */
