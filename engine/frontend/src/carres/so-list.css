@@ -98,3 +98,10 @@
   border-color: var(--hz-c-border-strong);
   color: rgb(var(--hz-ink) / 0.85);
 }
+
+/* Every column left aligned, money too (owner 14 Dec 2026: her one rule for every list, over Houzs's right-aligned
+   money). Scoped to this page; components/DataTable.tsx still right-aligns money elsewhere. */
+.carres-so-list table th.text-right,
+.carres-so-list table td.text-right {
+  text-align: left !important;
+}
