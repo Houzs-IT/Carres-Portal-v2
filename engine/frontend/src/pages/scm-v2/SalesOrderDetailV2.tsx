@@ -393,7 +393,7 @@ function AsideCard({ title, children }: { title: string; children: ReactNode }) 
 
 function KeyDateRow({ k, v, muted }: { k: string; v: string; muted?: boolean }) {
   return (
-    <div className="flex items-center justify-between border-b border-border-subtle py-2 last:border-b-0">
+    <div className="flex items-center justify-between py-1">
       <span className="text-[12.5px] text-ink-muted">{k}</span>
       <span
         className={cn(
@@ -419,7 +419,7 @@ function PersonRow({
   tone?: "accent" | "neutral";
 }) {
   return (
-    <div className="flex items-center gap-3 border-b border-border-subtle py-3 last:border-b-0">
+    <div className="flex items-center gap-3 py-1.5">
       <span
         className={cn(
           "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-bold",
@@ -490,78 +490,20 @@ function OrderTotalCard({
      reader is staring at, whatever fee components the server folds in. */
   const feeSen = totalSen - (subtotalSen - discountSen);
   const st = statusFor(header.status);
+  /* Owner 2026-12-14 — same white card and row format as Key dates; the old
+     dark card drew the total in white on a light background, so it vanished. */
   return (
-    <div className="rounded-lg bg-sidebar px-5 py-5 text-sidebar-ink shadow-stone">
-      <div className="font-mono text-[10px] font-semibold uppercase tracking-brand text-sidebar-ink-muted">
-        Order total
-      </div>
-      <div className="mt-1.5 font-money text-[30px] font-bold leading-none tracking-tight text-white">
+    <AsideCard title="Order total">
+      <div className="font-money text-[24px] font-bold leading-none tracking-tight text-ink">
         {fmtMoney(totalSen, header.currency)}
       </div>
-      <div className="mt-3 flex items-center gap-2">
-        <span
-          className={cn(
-            "h-2 w-2 rounded-full",
-            st.tone === "success"
-              ? "bg-synced"
-              : st.tone === "warning"
-                ? "bg-accent-bright"
-                : st.tone === "error"
-                  ? "bg-err"
-                  : "bg-sidebar-ink-muted"
-          )}
-        />
-        <span className="text-[12.5px] text-sidebar-ink-muted">{st.blurb}</span>
-      </div>
-
-      <div className="mt-4 space-y-2 border-t border-white/10 pt-4">
-        <TotalLine k="Subtotal" v={fmtMoney(subtotalSen, header.currency)} />
-        <TotalLine k="Discount" v={fmtMoney(discountSen, header.currency)} />
-        {feeSen > 0 && (
-          <TotalLine k="Delivery fee" v={fmtMoney(feeSen, header.currency)} />
-        )}
-        <TotalLine k="SST" v="Inclusive" muted />
-        <TotalLine
-          k="Total"
-          v={fmtMoney(totalSen, header.currency)}
-          strong
-        />
-      </div>
-    </div>
-  );
-}
-
-function TotalLine({
-  k,
-  v,
-  muted,
-  strong,
-}: {
-  k: string;
-  v: string;
-  muted?: boolean;
-  strong?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between">
-      <span
-        className={cn(
-          "text-[12.5px] text-sidebar-ink-muted",
-          strong && "text-white font-semibold"
-        )}
-      >
-        {k}
-      </span>
-      <span
-        className={cn(
-          "font-money text-[13px] font-semibold text-sidebar-ink",
-          muted && "text-sidebar-ink-muted",
-          strong && "text-[16px] font-bold text-accent-bright"
-        )}
-      >
-        {v}
-      </span>
-    </div>
+      <div className="mt-2 mb-1 text-[12.5px] text-ink-muted">{st.blurb}</div>
+      <KeyDateRow k="Subtotal" v={fmtMoney(subtotalSen, header.currency)} />
+      <KeyDateRow k="Discount" v={fmtMoney(discountSen, header.currency)} />
+      {feeSen > 0 && <KeyDateRow k="Delivery fee" v={fmtMoney(feeSen, header.currency)} />}
+      <KeyDateRow k="SST" v="Inclusive" muted />
+      <KeyDateRow k="Total" v={fmtMoney(totalSen, header.currency)} />
+    </AsideCard>
   );
 }
 
