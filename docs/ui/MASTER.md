@@ -1683,7 +1683,7 @@ Current package conflicts and evidence limits are resolved in **30 Oct intake re
 | Component family | Existing home / adapter | Current contract |
 |---|---|---|
 | Page shell and header | PageShell, GlobalTopBar, ModuleHeader | Conditional navigation/summary/tasks regions; current shell tokens |
-| Navigation | PortalSidebar and portal-nav | Current module/page600 in theme colour on selected pill; resting module500/page400; authorised tree; long names wrap; scroll without shrinking rows |
+| Navigation | PortalSidebar and portal-nav | Owner 14 Dec 2026: an open module's pages sit in one white card (card border, lift shadow) on the grey menu, replacing the tree line; the current page is 600 in the theme colour on the light-blue selection pill inside that card; an open row on the way to it is ink 600 with no pill; a shut module holding it wears the white selected pill; resting module500/page400; authorised tree; one line per name, ending in "…"; scroll without shrinking rows |
 | Register | components/register/DataGrid | Header40, parent/group54; cell lines do not wrap; identifier/customer subtitle follows the explicit second-line exception; shared sort/filter/resize/select/group/expand capabilities |
 | Bounded / goods tables | DataTable, DocumentTable, GoodsMiniTable | Shared tokens; preserve source-specific quantities and connected records |
 | Object header / tabs | Existing module object adapters and Tabs | Identity, status, owner, authorised actions, module-specific views |
