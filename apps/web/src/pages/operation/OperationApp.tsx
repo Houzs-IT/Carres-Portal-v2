@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Menu } from "lucide-react";
 import PhoneTasksDoor from "./components/rail/PhoneTasksDoor";
 import PendingWorkReminder from "./tasks/PendingWorkReminder";
+import WorkspaceTasks from "./tasks/WorkspaceTasks";
 import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 // Unified Internal Portal (2026-06-30) — the three private rails (Operation /
 // Principal / Finance) merged into ONE role-aware PortalSidebar.
@@ -67,8 +68,10 @@ export default function OperationApp() {
      a principal's stale `?tab=catalog` goes to the selling catalog in Admin. */
   function tabPage() {
     switch (tab) {
-      /* The old Carres Workspace and Leave pages are gone (owner, 15 Nov 2026): their bookmarks open Houzs's Overview. */
+      /* Carres's Workspace is back (owner, 14 Dec 2026). */
       case "work":
+        return <WorkspaceTasks />;
+      /* The old Carres Leave page is gone (owner, 15 Nov 2026): its bookmark opens Houzs's Overview. */
       case "leave":
         return <Navigate to="/operation/sc/overview" replace />;
       case "payments": {
