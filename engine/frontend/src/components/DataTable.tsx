@@ -2255,6 +2255,7 @@ function DataTableInner<T, L>({
             onClick={handleExport}
             disabled={rowActionsDisabled || exporting || !sortedRows || sortedRows.length === 0}
             className={toolbarBtn}
+            data-tb="export"
           >
             <Download size={13} />
             {exporting ? "Exporting…" : actionRows?.picked && !onExport ? `${exportLabel} (${actionRows.rows.length})` : exportLabel}
@@ -2293,17 +2294,21 @@ function DataTableInner<T, L>({
             aria-pressed={wrapText}
             title={wrapText ? "Show each row on one line" : "Wrap long text onto more lines"}
             className={cn(toolbarBtn, "hidden sm:inline-flex", wrapText && "border-primary/40 bg-primary-soft text-primary")}
+            data-tb="wrap"
           >
             <WrapText size={13} />
             Wrap
           </button>
           {fitToWidth && <FitWidthButton fit={fit} className={toolbarBtn} />}
-          <ColumnsButton
-            visibleCount={visibleCount}
-            totalCount={chooserOptions.length}
-            onClick={() => setChooserOpen(true)}
-            active={chooserOpen}
-          />
+          {/* data-tb names each toolbar button (no look of its own), so a page's own CSS can order them (Carres SO). */}
+          <span data-tb="columns" className="contents">
+            <ColumnsButton
+              visibleCount={visibleCount}
+              totalCount={chooserOptions.length}
+              onClick={() => setChooserOpen(true)}
+              active={chooserOpen}
+            />
+          </span>
         </div>
       </div>
 
