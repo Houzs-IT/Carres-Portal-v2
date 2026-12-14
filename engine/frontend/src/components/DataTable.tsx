@@ -2757,10 +2757,10 @@ function DataTableInner<T, L>({
                   // must occlude the body content scrolling beneath it, so
                   // it needs a solid fill (the row's own bg sits on the
                   // <tr>, which doesn't paint over the sliding siblings).
-                  // Odd-row value = `surface-dim` (#ecebe2) at 35% over the
+                  // Odd-row value = `surface-dim` at 35% over the
                   // white surface, pre-blended so there's no visible seam.
                   const stickyBg =
-                    rowIdx % 2 === 0 ? "var(--hz-c-surface)" : "var(--hz-dk-row-alt, #f8f8f5)";
+                    rowIdx % 2 === 0 ? "var(--hz-c-surface)" : "var(--hz-dk-row-alt, color-mix(in srgb, rgb(var(--hz-surface-dim)) 35%, rgb(var(--hz-surface))))";
                   // A falsy key means this row has nothing to drill into: no chevron.
                   const expId = expandable ? expansionId(row) || null : null;
                   const isExpanded = expId != null && expandedRowsEffective.has(expId);
@@ -2840,7 +2840,7 @@ function DataTableInner<T, L>({
                           <td
                             style={{ width: 36, minWidth: 36, maxWidth: 36 }}
                             className={cn(
-                              "border-b border-border-subtle pl-5 text-center align-middle transition-colors group-hover:bg-[#3f6b53]/25",
+                              "border-b border-border-subtle pl-5 text-center align-middle transition-colors group-hover:bg-primary-soft",
                               cellPad
                             )}
                             onClick={(e) => e.stopPropagation()}
@@ -2864,7 +2864,7 @@ function DataTableInner<T, L>({
                           <td
                             style={{ width: 32, minWidth: 32, maxWidth: 32 }}
                             className={cn(
-                              "border-b border-border-subtle align-middle text-ink transition-colors group-hover:bg-[#3f6b53]/25",
+                              "border-b border-border-subtle align-middle text-ink transition-colors group-hover:bg-primary-soft",
                               selection ? "pl-3" : "pl-5",
                               cellPad
                             )}
