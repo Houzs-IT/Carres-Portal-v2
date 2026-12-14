@@ -982,16 +982,18 @@ function SoLinesExpansion({ docNo }: { docNo: string }) {
   const td = "whitespace-nowrap px-3.5 py-1.5 text-left align-middle";
   return (
     <div className="max-w-full overflow-x-auto">
-      <table className="w-auto border-collapse overflow-hidden rounded-lg border border-border bg-surface" data-testid="so-lines-expansion">
+      <table className="w-auto table-fixed border-collapse overflow-hidden rounded-lg border border-border bg-surface" data-testid="so-lines-expansion">
         <thead className="border-b border-border bg-surface">
+          {/* Fixed widths (owner 14 Dec 2026, as Houzs's own drill-down did): every opened order's card has the same
+              columns at the same places, so several open cards line up like one table. */}
           <tr>
-            <th className={th}>Group</th>
-            <th className={th}>Qty</th>
-            <th className={th}>Stock</th>
-            <th className={th}>Delivered</th>
-            <th className={th}>Amount</th>
-            <th className={th}>Incoming PO</th>
-            <th className={th}>Item</th>
+            <th className={th} style={{ width: 110, minWidth: 110 }}>Group</th>
+            <th className={th} style={{ width: 56, minWidth: 56 }}>Qty</th>
+            <th className={th} style={{ width: 150, minWidth: 150 }}>Stock</th>
+            <th className={th} style={{ width: 96, minWidth: 96 }}>Delivered</th>
+            <th className={th} style={{ width: 200, minWidth: 200 }}>Amount</th>
+            <th className={th} style={{ width: 160, minWidth: 160 }}>Incoming PO</th>
+            <th className={th} style={{ width: 520, minWidth: 520 }}>Item</th>
           </tr>
         </thead>
         <tbody>
@@ -1024,7 +1026,7 @@ function SoLinesExpansion({ docNo }: { docNo: string }) {
                 {/* The ONE shared renderer, identical to the SO detail page (sales-order.md §0.8); the line's OWN
                     incoming PO wins over the shipped-batch trace (owner 2026-09-22). */}
                 <td className={td}><SoSourceChips line={l} coverage={coverageStateOf(coverageQ)} /></td>
-                <td className={cn(td, "max-w-[640px] overflow-hidden text-ellipsis text-[12.5px]")} title={whole}>
+                <td className={cn(td, "max-w-[520px] overflow-hidden text-ellipsis text-[12.5px]")} title={whole}>
                   <span className="font-semibold text-ink">{primary || "—"}</span>
                   {secondary && <span className="text-ink-secondary"> · {secondary}</span>}
                 </td>
