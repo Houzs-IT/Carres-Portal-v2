@@ -2282,28 +2282,30 @@ export function MfgSalesOrdersListV2() {
                 </div>
               </div>
             ) : undefined}
+            // Carres (owner 2026-12-09, SO-Round1; 2026-12-14 before the search box): Summary is a left panel beside the table, hidden until asked for.
+            toolbarLead={
+              <button
+                type="button"
+                data-tb="summary"
+                onClick={() => setSummaryOpen((o) => !o)}
+                aria-pressed={summaryOpen}
+                title={summaryOpen ? "Hide summary" : "Show summary"}
+                className={cn(
+                  "inline-flex h-11 items-center gap-1.5 rounded-md border px-3 text-[11px] font-semibold uppercase tracking-wider transition-colors sm:h-8",
+                  summaryOpen
+                    ? "border-primary/40 bg-primary-soft text-primary"
+                    : "border-border bg-surface text-ink-secondary hover:border-primary/40 hover:bg-primary-soft hover:text-primary",
+                )}
+              >
+                <PanelLeftOpen size={13} />
+                Summary
+              </button>
+            } // Carres
             toolbarExtra={
               <>
                 {/* Carres (owner 2026-12-14): toolbar order, set in carres/so-list.css by data-tb:
-                    Summary · More Filters · Columns · Wrap · Export · Table / Cards. */}
+                    More Filters · Columns · Wrap · Export · Table / Cards. Summary sits before the search box. */}
                 <span data-tb="filters" className="contents"><SoListFilterBar q={debouncedSearch} /></span>
-                {/* Carres (owner 2026-12-09, SO-Round1): Summary is a left panel beside the table, hidden until asked for. */}
-                <button
-                  type="button"
-                  data-tb="summary"
-                  onClick={() => setSummaryOpen((o) => !o)}
-                  aria-pressed={summaryOpen}
-                  title={summaryOpen ? "Hide summary" : "Show summary"}
-                  className={cn(
-                    "inline-flex h-11 items-center gap-1.5 rounded-md border px-3 text-[11px] font-semibold uppercase tracking-wider transition-colors sm:h-8",
-                    summaryOpen
-                      ? "border-primary/40 bg-primary-soft text-primary"
-                      : "border-border bg-surface text-ink-secondary hover:border-primary/40 hover:bg-primary-soft hover:text-primary",
-                  )}
-                >
-                  <PanelLeftOpen size={13} />
-                  Summary
-                </button>
                 <span data-tb="view" className="contents"><ViewToggle value={view} onChange={setView} compact /></span>
               </>
             } // Carres
