@@ -1108,6 +1108,16 @@ export function MfgSalesOrdersListV2() {
   // this list on its own. We only toggle its visibility.
   const [showScan, setShowScan] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  /* Carres (owner 14 Dec 2026): a click on an order opens its items right under it; a double click opens the
+     quick view on the right, as a click did before. */
+  const [openRows, setOpenRows] = useState<Set<string>>(() => new Set());
+  const toggleRow = (docNo: string) =>
+    setOpenRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(docNo)) next.delete(docNo);
+      else next.add(docNo);
+      return next;
+    });
   // Multi-select → batch "Print all". Keys are doc_no (the DataTable rowKey).
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [printingDocs, setPrintingDocs] = useState(false);
@@ -2306,10 +2316,13 @@ export function MfgSalesOrdersListV2() {
             getRowClassName={(r) =>
               isCancelledDocStatus(r.status) ? "dt-row-cancelled" : undefined
             }
-            onRowClick={(r) => setSelected(r)}
+            onRowClick={(r) => toggleRow(r.doc_no)} // Carres: click opens the items under the order
+            onRowDoubleClick={(r) => setSelected(r)} // Carres: double click opens the quick view
             expandable={{
               render: (r) => <SoLinesExpansion docNo={r.doc_no} />,
               rowKey: (r) => r.doc_no,
+              expandedIds: openRows,
+              onExpandedChange: setOpenRows,
             }}
             selection={{
               selectedIds,
