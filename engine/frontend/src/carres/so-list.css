@@ -57,7 +57,7 @@
 /* Clearer contrast (owner 2026-12-14): not everything one grey.
    1 The header is a light Carres blue with navy words, so it stands apart from the rows.
    2 Plain white rows (no faint zebra) with a slightly darker line between rows.
-   3 Doc. No. is Carres blue (it opens the order); supporting facts are dark grey; MYR and UOM are light grey.
+   3 Doc. No. stays Houzs black (owner 2026-12-14); supporting facts are dark grey; MYR and UOM are light grey.
    4 Toolbar buttons have darker words and borders.
    The money still owed in BALANCE is red and bold (its render in MfgSalesOrdersListV2.tsx). */
 .carres-so-list thead th {
@@ -76,10 +76,6 @@
 
 .carres-so-list tbody > tr[data-rowkey] > td {
   border-bottom-color: var(--hz-c-border);
-}
-
-.carres-so-list td[data-col-key="doc_no"] span {
-  color: var(--hz-c-primary-ink);
 }
 
 .carres-so-list td[data-col-key="reference"],
