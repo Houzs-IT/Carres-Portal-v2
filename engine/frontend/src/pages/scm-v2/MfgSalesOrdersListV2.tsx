@@ -974,79 +974,65 @@ function SoLinesExpansion({ docNo }: { docNo: string }) {
     );
   }
 
-  /* 2990 drill-down parity (owner 2026-07-24): Group, per-line stock status
-     and the covering incoming PO + ETA belong ON the line — the payload has
-     carried them all along. Min-width + horizontal scroll keeps the grid
-     honest on narrow desktop panes. */
-  const grid = "grid grid-cols-[92px_minmax(220px,1fr)_56px_100px_110px_96px_92px_190px] items-start gap-2";
+  /* Carres inside view (owner 14 Dec 2026): one line per item, every column sized to its content and left
+     aligned, the long item words LAST so they never push the short facts apart. Group, per-line stock, delivered
+     and the covering incoming PO stay on the line (owner 2026-07-24). The unit price shows only when qty > 1, as
+     "{price} each" after the amount. */
+  const th = "whitespace-nowrap px-3.5 py-2 text-left font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted";
+  const td = "whitespace-nowrap px-3.5 py-1.5 text-left align-middle";
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-      <div className="min-w-[880px]">
-        <div className={cn(grid, "border-b border-border-subtle bg-surface-2 px-4 py-2 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted")}>
-          <span>Group</span>
-          <span>Item</span>
-          <span className="text-right">Qty</span>
-          <span className="text-right">Unit</span>
-          <span className="text-right">Amount</span>
-          <span>Stock</span>
-          <span>Delivered</span>
-          <span>Incoming PO</span>
-        </div>
-        {items.map((l, i) => {
-          const amt = l.total_sen ?? (l.qty ?? 0) * (l.unit_price_sen ?? 0);
-          /* Item CODE first, then the variant subtitle; description dropped
-             (owner 2026-07-24) — the shared order-line rule
-             (vendor/shared/line-identity.ts). This drill-down row is the TWIN
-             of the quick-view drawer above in this same file. */
-          const { primary, secondary } = orderLineIdentity({
-            code: l.item_code,
-            description: l.description,
-            variant:
-              buildVariantSummary(l.item_group ?? "", l.variants ?? null) ||
-              (l.description2 ?? ""),
-          });
-          return (
-            <div
-              key={i}
-              className={cn(grid, "border-b border-border-subtle px-4 py-2.5 last:border-b-0")}
-            >
-              <span><ItemGroupPill group={l.item_group ?? null} /></span>
-              <div className="min-w-0">
-                <div className="text-[12.5px] font-semibold text-ink">
-                  {primary || "—"}
-                </div>
-                {secondary && (
-                  <div className="mt-0.5 text-[11px] leading-snug text-ink-secondary">
-                    {secondary}
-                  </div>
-                )}
-              </div>
-              <span className="text-right font-money text-[12px] text-ink-secondary">
-                {l.qty ?? 0}
-              </span>
-              <span className="text-right font-money text-[12px] text-ink-secondary">
-                {fmtRm(l.unit_price_sen ?? 0)}
-              </span>
-              <span className="text-right font-money text-[12px] font-semibold text-ink">
-                {fmtRm(amt)}
-              </span>
-              <span>
-                <SoStockPill line={l} />
-              </span>
-              <span><ShippedProgressPill line={l} /></span>
-              {/* The ONE shared renderer, identical to the SO detail page —
-                  the four chips are documented at sales-order.md §0.8. */}
-              <span className="min-w-0">
-                {/* The line's OWN incoming PO (bound_source_pos, off the same
-                    GET /:docNo payload) wins over the shipped-batch trace (owner
-                    2026-09-22) — the same rule as the detail page, so the drill
-                    and the detail never disagree. */}
-                <SoSourceChips line={l} coverage={coverageStateOf(coverageQ)} />
-              </span>
-            </div>
-          );
-        })}
-      </div>
+    <div className="max-w-full overflow-x-auto">
+      <table className="w-auto border-collapse overflow-hidden rounded-lg border border-border bg-surface" data-testid="so-lines-expansion">
+        <thead className="border-b border-border-subtle bg-surface-2">
+          <tr>
+            <th className={th}>Group</th>
+            <th className={th}>Qty</th>
+            <th className={th}>Stock</th>
+            <th className={th}>Delivered</th>
+            <th className={th}>Amount</th>
+            <th className={th}>Incoming PO</th>
+            <th className={th}>Item</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((l, i) => {
+            const qty = l.qty ?? 0;
+            const amt = l.total_sen ?? qty * (l.unit_price_sen ?? 0);
+            /* Item CODE first, then the variant subtitle; description dropped
+               (owner 2026-07-24) — the shared order-line rule
+               (vendor/shared/line-identity.ts). */
+            const { primary, secondary } = orderLineIdentity({
+              code: l.item_code,
+              description: l.description,
+              variant:
+                buildVariantSummary(l.item_group ?? "", l.variants ?? null) ||
+                (l.description2 ?? ""),
+            });
+            const whole = [primary, secondary].filter(Boolean).join(" · ");
+            return (
+              <tr key={i} className="border-b border-border-subtle last:border-b-0">
+                <td className={td}><ItemGroupPill group={l.item_group ?? null} /></td>
+                <td className={cn(td, "font-money text-[12px] text-ink-secondary")}>{qty}</td>
+                <td className={td}><SoStockPill line={l} /></td>
+                <td className={td}><ShippedProgressPill line={l} /></td>
+                <td className={cn(td, "font-money text-[12px] font-semibold text-ink")}>
+                  {fmtRm(amt)}
+                  {qty > 1 && (
+                    <span className="ml-1.5 font-normal text-ink-muted">{fmtRm(l.unit_price_sen ?? 0)} each</span>
+                  )}
+                </td>
+                {/* The ONE shared renderer, identical to the SO detail page (sales-order.md §0.8); the line's OWN
+                    incoming PO wins over the shipped-batch trace (owner 2026-09-22). */}
+                <td className={td}><SoSourceChips line={l} coverage={coverageStateOf(coverageQ)} /></td>
+                <td className={cn(td, "max-w-[640px] overflow-hidden text-ellipsis text-[12.5px]")} title={whole}>
+                  <span className="font-semibold text-ink">{primary || "—"}</span>
+                  {secondary && <span className="text-ink-secondary"> · {secondary}</span>}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
