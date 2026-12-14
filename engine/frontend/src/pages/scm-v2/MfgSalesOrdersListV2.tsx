@@ -978,12 +978,12 @@ function SoLinesExpansion({ docNo }: { docNo: string }) {
      aligned, the long item words LAST so they never push the short facts apart. Group, per-line stock, delivered
      and the covering incoming PO stay on the line (owner 2026-07-24). The unit price shows only when qty > 1, as
      "{price} each" after the amount. */
-  const th = "whitespace-nowrap px-3.5 py-2 text-left font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted";
+  const th = "whitespace-nowrap px-3.5 py-2 text-left font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-secondary";
   const td = "whitespace-nowrap px-3.5 py-1.5 text-left align-middle";
   return (
     <div className="max-w-full overflow-x-auto">
       <table className="w-auto border-collapse overflow-hidden rounded-lg border border-border bg-surface" data-testid="so-lines-expansion">
-        <thead className="border-b border-border-subtle bg-surface-2">
+        <thead className="border-b border-border bg-surface">
           <tr>
             <th className={th}>Group</th>
             <th className={th}>Qty</th>
@@ -1012,7 +1012,7 @@ function SoLinesExpansion({ docNo }: { docNo: string }) {
             return (
               <tr key={i} className="border-b border-border-subtle last:border-b-0">
                 <td className={td}><ItemGroupPill group={l.item_group ?? null} /></td>
-                <td className={cn(td, "font-money text-[12px] text-ink-secondary")}>{qty}</td>
+                <td className={cn(td, "font-money text-[12px] text-ink")}>{qty}</td>
                 <td className={td}><SoStockPill line={l} /></td>
                 <td className={td}><ShippedProgressPill line={l} /></td>
                 <td className={cn(td, "font-money text-[12px] font-semibold text-ink")}>
