@@ -108,7 +108,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "../../lib/utils";
 import { convertToLink, transferToLabel } from "../../lib/convertScope";
 import { isCancelledDocStatus } from "../../lib/scm";
-import { OVERDUE_CLASS, OWING_CLASS, isDeliveredOwing, isPastDue } from "../../lib/tableHighlight";
+import { OVERDUE_CLASS, isDeliveredOwing, isPastDue } from "../../lib/tableHighlight";
 import { ResizableDetailDrawer } from "../../components/ResizableDetailDrawer";
 import { ItemGroupPill } from "../../vendor/scm/lib/category-badges";
 import { resolveSoLocation } from "../../lib/soLocation";
@@ -1796,9 +1796,10 @@ export function MfgSalesOrdersListV2() {
         <span
           className={cn(
             "font-money text-[13px]",
+            // Carres (owner 2026-12-14): money still owed is red and bold; nothing owed is light grey.
             (r.balance_sen_live ?? r.balance_sen) < 0
               ? "text-err"
-              : isDeliveredOwing(r.balance_sen_live ?? r.balance_sen, r.delivery_state ?? null) ? OWING_CLASS : "text-ink",
+              : (r.balance_sen_live ?? r.balance_sen) > 0 ? "font-semibold text-err" : "text-ink-muted",
           )}
           title={isDeliveredOwing(r.balance_sen_live ?? r.balance_sen, r.delivery_state ?? null) ? "Delivered, still owing" : undefined}
         >
