@@ -41,9 +41,9 @@
 }
 
 /* The frozen Doc. No. cell paints its own background inline, so on this page the whole row, frozen cell included,
-   turns light blue under the pointer (owner 2026-12-11). */
+   turns a very light blue under the pointer (owner 2026-12-11; lighter 14 Dec 2026). */
 .carres-so-list tbody > tr[data-rowkey]:hover > td {
-  background-color: var(--hz-c-primary-soft) !important;
+  background-color: color-mix(in srgb, var(--hz-c-primary-soft) 50%, var(--hz-c-surface)) !important;
 }
 
 /* Table toolbar order (owner 2026-12-14): Summary before the search box; then More Filters · Columns · Wrap · Export · Table / Cards.
@@ -55,15 +55,15 @@
 .carres-so-list [data-tb="view"] > * { order: 6; margin-left: 8px; }
 
 /* Clearer contrast (owner 2026-12-14): not everything one grey.
-   1 The header is a light Carres blue with navy words, so it stands apart from the rows.
+   1 The header is grey (the theme's border grey) with black words, so it stands apart from the white rows; no blue.
    2 Plain white rows (no faint zebra) with a slightly darker line between rows.
    3 Doc. No. stays Houzs black (owner 2026-12-14); supporting facts are dark grey; MYR and UOM are light grey.
    4 Toolbar buttons have darker words and borders.
    The money still owed in BALANCE is red and bold (its render in MfgSalesOrdersListV2.tsx). */
 .carres-so-list thead th {
-  background-color: color-mix(in srgb, var(--hz-c-primary-soft) 55%, var(--hz-c-surface)) !important;
-  color: var(--hz-c-primary);
-  border-bottom-color: var(--hz-c-primary-soft);
+  background-color: var(--hz-c-border) !important;
+  color: var(--hz-c-ink);
+  border-bottom-color: var(--hz-c-border-strong);
 }
 
 .carres-so-list {
@@ -104,4 +104,23 @@
 .carres-so-list table th.text-right,
 .carres-so-list table td.text-right {
   text-align: left !important;
+}
+
+/* An opened order and its items are one group (owner 14 Dec 2026, the Shopify / Stripe way): the order row stays white
+   with its words bold; its items sit on one light grey band, the only grey band on the page; one dark grey line runs
+   down the left of both. No frame, no blue. DataTable marks the opened row by its chevron's aria-expanded, and draws
+   the items in the <tr> right after it. */
+.carres-so-list tbody > tr[data-rowkey]:has(button[aria-expanded="true"]) > td {
+  font-weight: 600;
+  border-bottom-color: transparent;
+}
+
+.carres-so-list tbody > tr[data-rowkey]:has(button[aria-expanded="true"]) > td:first-child,
+.carres-so-list tbody > tr[data-rowkey]:has(button[aria-expanded="true"]) + tr > td {
+  border-left: 3px solid var(--hz-c-ink-secondary);
+}
+
+.carres-so-list tbody > tr[data-rowkey]:has(button[aria-expanded="true"]) + tr > td {
+  background-color: rgb(var(--hz-surface-dim));
+  border-bottom: 1px solid var(--hz-c-border-strong);
 }
