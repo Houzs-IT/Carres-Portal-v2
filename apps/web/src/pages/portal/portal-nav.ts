@@ -371,11 +371,11 @@ export const PORTAL_NAV: PortalNavGroup[] = [
        * Carres pages these areas used to have are removed (owner, 11 Nov 2026); their old addresses open the
        * nearest engine page (RETIRED_ADDRESSES). The other rows are Carres modules outside those areas. */
 
-      /* WORKSPACE — Carres's Workspace (My Task / Team Work) first, the day's own tasks (owner, 14 Dec 2026: it comes
-       * back), then Houzs's Overview. */
-      { key: "work", label: "Workspace", icon: ClipboardCheck, mIcon: "task_alt", section: "Workspace" },
+      /* WORKSPACE — Houzs's Overview first, as in Houzs. */
       { key: "overview", label: "Overview", icon: LayoutDashboard, path: "/operation/sc/overview", section: "Workspace" },
       { key: "orders-shortcut", label: "Sales Orders", icon: ShoppingCart, mIcon: "shopping_cart", path: "/operation/sc/orders", shortcut: true, section: "Workspace" },
+      /* Carres's task table (My Task / Team Work), back on 14 Dec 2026 and named `Tasks` (owner), after Sales Orders. */
+      { key: "work", label: "Tasks", icon: ClipboardCheck, mIcon: "task_alt", section: "Workspace" },
       /* The one Workspace row shown by a grant, not a role (0645; Chew 2026-10-03,
        * Finance MASTER §3.3). It opens Houzs's own Payment Requests (the engine page Finance > Money out
        * opens too; owner 11 Nov 2026, the Houzs pages are the system), with the same count. Its own row key,
