@@ -10,9 +10,9 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
  * 2026-06-30), rebuilt as EXPANDABLE MODULE ROWS (Jess, 2026-08-19 afternoon —
  * CARD-2026-08-19-sidebar-expandable-modules).
  *
- * Every module is an icon + name + chevron row whose pages hang beneath it on
- * one tree line with a rounded elbow to each page (owner 12 Oct 2026; 01 §4
- * "Side menu": one rule for every module, drawn from data). The Operations
+ * Every module is an icon + name + chevron row whose pages sit beneath it in
+ * one white card when open (owner 14 Dec 2026; 01 §4 "Side menu": one rule for
+ * every module, drawn from data). The Operations
  * area follows the Houzs tree (Weisiang, WhatsApp 2026-11-01): two small caps
  * headings, Workspace (Overview first) and Operations, then the Supply Chain row
  * holding the Product Request row and five modules, then a small caps SYSTEM
@@ -23,10 +23,6 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 
 /** The selected row (Layout Standard §2): the theme select colours, 600. */
 const SELECTED = "bg-c-select-pill";
-/** The row a page hangs in: its trunk and its elbow sit beside the link. */
-const treeRow = (key: string) => screen.getByTestId(`nav-child-${key}`).parentElement as HTMLElement;
-const trunk = (key: string) => treeRow(key).querySelector<HTMLElement>("[data-tree='trunk']")!;
-const elbow = (key: string) => treeRow(key).querySelector<HTMLElement>("[data-tree='elbow']")!;
 /** A Material Symbols icon (`MIcon`) — the Operations menu's icons and carets. */
 const MICON = ".material-symbols-rounded";
 /** The person's own « choice, remembered (handoff 2026-10-08). */
@@ -575,51 +571,30 @@ describe("the accordion", () => {
 });
 
 /**
- * THE TREE LINE (owner 12 Oct 2026; 01 §4): a 1.5px grey trunk beside each
- * page with a rounded elbow (radius 7) reaching it. The trunk stops at the
- * last page of each group, and the current page's elbow takes the theme
- * colour. Both pieces are decoration: `aria-hidden`, outside the link.
+ * THE OPEN CARD (owner 14 Dec 2026; 01 §4; it replaces the 12 Oct tree line): an
+ * open module's pages sit in one white card on the grey menu, and inside the card
+ * the selection pill is the theme's light blue.
  */
-describe("the tree line", () => {
-  it("every page hangs on a trunk and a rounded elbow, 10px in", () => {
+describe("the open card", () => {
+  it("an open module's pages sit in one white card, with no tree line", () => {
     renderAt("/operation/sc/orders");
     const group = screen.getByTestId("nav-children-sales");
-    expect(group.className).toContain("ml-2.5");
-    for (const key of ["orders", "delivery-returns"]) {
-      expect(trunk(key).className).toContain("border-l-[1.5px]");
-      expect(trunk(key).className).toContain("border-c-tree-line");
-      expect(elbow(key).className).toContain("rounded-bl-[7px]");
-      expect(elbow(key).className).toContain("border-b-[1.5px]");
-      expect(trunk(key).getAttribute("aria-hidden")).toBe("true");
-      expect(elbow(key).getAttribute("aria-hidden")).toBe("true");
-    }
+    expect(group.className).toContain("bg-c-card");
+    expect(group.className).toContain("border-c-card-border");
+    expect(group.className).toContain("rounded-lg");
+    expect(group.className).toContain("[--c-select-pill:var(--c-select-bg)]");
+    expect(group.querySelector("[data-tree]")).toBeNull();
   });
 
-  it("the trunk stops at the last page: full height before it, half at it", () => {
+  it("an open module holding the page is ink at 600 with no pill; the page wears the selection", () => {
     renderAt("/operation/sc/orders");
-    expect(trunk("orders").style.height).toBe("100%");
-    expect(trunk("sales-invoices").style.height).toBe("100%");
-    // Delivery Returns is the last Sales Order page (no Subscription row, owner 16 Nov 2026).
-    expect(trunk("delivery-returns").style.height).toBe("calc(50% - 8px)");
+    expect(module_("sales").className).toContain("font-semibold");
+    expect(module_("sales").className).toContain("text-c-ink");
+    expect(module_("sales").className).not.toContain("bg-c-select-pill");
+    expect(child("orders").className).toContain("bg-c-select-pill");
   });
 
-  it("the trunk stops at the last page of EACH group", () => {
-    renderAt("/operation/sc/fleet-health"); // Maintenance holds the page, so it is open
-    // Last Mile Delivery is the last page before the group word: the line stops there.
-    expect(trunk("fleet-day").style.height).toBe("calc(50% - 8px)");
-    expect(trunk("coverage-fleet").style.height).toBe("100%");
-    expect(trunk("rate-cards").style.height).toBe("100%");
-    expect(trunk("fleet-health").style.height).toBe("calc(50% - 8px)");
-  });
-
-  it("the current page's elbow takes the theme colour; the others stay grey", () => {
-    renderAt("/operation/sc/receiving");
-    expect(elbow("receiving").className).toContain("border-c-select-fg");
-    expect(elbow("purchase-orders").className).toContain("border-c-tree-line");
-    expect(elbow("purchase-orders").className).not.toContain("border-c-select-fg");
-  });
-
-  it("the line is decoration beside the link, so a screen reader hears only the name", () => {
+  it("a screen reader hears only the page name", () => {
     renderAt("/operation/sc/orders");
     // The Houzs icon beside a page is aria-hidden decoration; the only text is the name.
     expect([...child("delivery-returns").children].filter((el) => el.getAttribute("aria-hidden") !== "true")).toHaveLength(1);
@@ -1247,9 +1222,10 @@ describe("PortalSidebar — the Procurement parent toggles without navigating", 
     expect(module_("purchasing").className).toContain("text-c-select-fg");
   });
 
-  it("open, the module and its current page both wear the selection", () => {
+  it("open, the module is ink at 600 on the way and its current page wears the selection", () => {
     renderAt("/operation/sc/receiving");
-    expect(module_("purchasing").className).toContain("bg-c-select-pill");
+    expect(module_("purchasing").className).not.toContain("bg-c-select-pill");
+    expect(module_("purchasing").className).toContain("font-semibold");
     expect(child("receiving").className).toContain("bg-c-select-pill");
     expect(module_("purchasing").getAttribute("aria-current")).toBeNull();
     expect(child("receiving").getAttribute("aria-current")).toBe("page");
@@ -1268,7 +1244,8 @@ describe("PortalSidebar — the Procurement parent toggles without navigating", 
   it("a module that does not hold the current page stays neutral", () => {
     renderAt("/operation/sc/orders");
     expect(module_("purchasing").className).not.toContain("bg-c-select-pill");
-    expect(module_("sales").className).toContain("bg-c-select-pill");
+    expect(module_("purchasing").className).not.toContain("font-semibold");
+    expect(module_("sales").className).toContain("font-semibold");
   });
 
   it("arriving by URL opens Supply Chain and Procurement so the destination is never hidden", () => {
@@ -1384,18 +1361,15 @@ describe("PortalSidebar — the Maintenance group", () => {
     expect(child("coverage-fleet")).toBeInTheDocument();
   });
 
-  /* The group word sits on the same 46px as the page text under it: the tree
-   * is 18 in, the word is padded 28, the page is 18 + its own 10. */
+  /* The group word sits on the same left edge as the page text under it, inside the open card (owner 14 Dec 2026). */
   it("the group word is aligned with the page text beneath it", () => {
     renderAt("/operation/sc/fleet-day");
-    expect(screen.getByTestId("nav-children-delivery").className).toContain("ml-2.5");
-    expect(group_(MAINTENANCE).className).toContain("pl-5");
-    expect(treeRow("fleet-day").className).toContain("pl-3");
+    expect(group_(MAINTENANCE).className).toContain("pl-2");
     expect(child("coverage-fleet").className).toContain("px-2");
     expect(child("coverage-fleet").className).toContain("text-[12px]");
   });
 
-  it("the group word carries no trunk and no elbow: the line stops before it", () => {
+  it("the group word carries no tree line", () => {
     renderAt("/operation/sc/fleet-day");
     expect(group_(MAINTENANCE).querySelector("[data-tree]")).toBeNull();
     const beside = Array.from(group_(MAINTENANCE).parentElement?.children ?? []);

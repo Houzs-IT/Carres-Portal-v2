@@ -413,16 +413,24 @@ export default function PortalSidebar({ drawer = false, compactForCanvas = false
     );
   }
 
-  /* ── THE DRAWING — 01 §4 "Side menu" (owner 12 Oct 2026). Width 220 open /
+  /* ── THE DRAWING — 01 §4 "Side menu" (owner 12 Oct 2026; open card 14 Dec 2026). Width 220 open /
    * 64 closed. Row: pad 8 10 · gap 10 · radius 8 · 13/17. A module or plain
-   * row is 500 ink with an 18 icon; a page is 400. The current page and the
-   * module holding it are 600 in the theme's selection colour on the selected
-   * pill. Pages hang 18 in on the tree line, their text 46 from the menu edge;
-   * a group word sits on that same 46. */
+   * row is 500 ink with an 18 icon; a page is 400. The current page wears the
+   * theme's selection colour at 600; an open row on the way to it is ink at
+   * 600; a shut module holding it wears the white selected pill. An open
+   * module's pages sit in one white card on the grey menu. */
   const ROW =
     "relative flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] leading-[17px]";
   const ROW_REST = "font-medium text-c-ink hover:bg-c-hover";
   const ROW_ON = "bg-c-select-pill font-semibold text-c-select-fg [box-shadow:var(--shadow-lift)]";
+  /** On the way to the current page (owner 14 Dec 2026): an OPEN row holding it is ink at 600 with no pill; the
+   *  page itself, inside the open card, wears the selection. */
+  const ROW_PATH = "font-semibold text-c-ink hover:bg-c-hover";
+  /** An open module's pages sit in ONE white card on the grey menu (owner 14 Dec 2026, Shopify-style; it replaces
+   *  the 12 Oct tree line). Inside the card the selection pill is the theme's light blue, since white on white
+   *  would not show. */
+  const OPEN_CARD =
+    "flex flex-col rounded-lg border border-c-card-border bg-c-card p-1 [box-shadow:var(--shadow-lift)] [--c-select-pill:var(--c-select-bg)]";
   const PAGE =
     "flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-[7px] text-left text-[12px] leading-[16px]";
   const PAGE_REST = "font-normal text-c-body hover:bg-c-hover";
@@ -443,9 +451,8 @@ export default function PortalSidebar({ drawer = false, compactForCanvas = false
     );
 
   /**
-   * ONE PAGE under its module, on the tree line: the trunk beside it and a
-   * rounded elbow reaching it. `last` ends the trunk at this page's elbow, so
-   * the line stops at the last page of each group.
+   * ONE PAGE under its module, in the module's open card (owner 14 Dec 2026;
+   * it replaces the tree line). `last` marks the last page of a group.
    *
    * A `soon` page is deliberately NOT A LINK (03: a control that opens
    * nothing is banned): a span out of the tab order, `aria-disabled`, saying
@@ -453,20 +460,8 @@ export default function PortalSidebar({ drawer = false, compactForCanvas = false
    */
   function renderChild(group: PortalNavGroup, child: PortalNavItem, last: boolean) {
     const active = !child.soon && isItemActive(group, child);
-    const line = active ? "border-c-select-fg" : "border-c-tree-line";
     return (
-      <div key={child.key} data-tree-row={last ? "last" : ""} className="relative flex py-px pl-3">
-        <span
-          aria-hidden
-          data-tree="trunk"
-          className="absolute left-0 top-0 border-l-[1.5px] border-c-tree-line"
-          style={{ height: last ? "calc(50% - 8px)" : "100%" }}
-        />
-        <span
-          aria-hidden
-          data-tree="elbow"
-          className={`absolute left-0 top-[calc(50%-9px)] h-[9px] w-3 rounded-bl-[7px] border-b-[1.5px] border-l-[1.5px] ${line}`}
-        />
+      <div key={child.key} data-tree-row={last ? "last" : ""} className="flex py-px">
         {child.soon ? (
           <span
             data-testid={`nav-child-${child.key}`}
@@ -523,7 +518,7 @@ export default function PortalSidebar({ drawer = false, compactForCanvas = false
           aria-expanded={open}
           aria-disabled={forced || undefined}
           onClick={() => togglePageGroup(block.group.key, current)}
-          className={`flex h-6 items-center rounded-md pl-5 pr-1.5 text-left ${GROUP_LABEL} ${first ? "" : "mt-1.5"} ${
+          className={`flex h-6 items-center rounded-md pl-2 pr-1.5 text-left ${GROUP_LABEL} ${first ? "" : "mt-1.5"} ${
             forced ? "cursor-default" : "hover:bg-c-hover"
           }`}
         >
@@ -586,15 +581,15 @@ export default function PortalSidebar({ drawer = false, compactForCanvas = false
           data-holds-current={holdsActive || undefined}
           aria-expanded={expanded}
           onClick={() => toggleModule(group, block)}
-          className={`${ROW} ${holdsActive ? ROW_ON : ROW_REST}`}
+          className={`${ROW} ${holdsActive ? (expanded ? ROW_PATH : ROW_ON) : ROW_REST}`}
         >
-          {rowIcon(module.mIcon, module.icon, holdsActive)}
+          {rowIcon(module.mIcon, module.icon, holdsActive && !expanded)}
           <span className={WRAP}>{module.label}</span>
           {sum > 0 && <NavBadge count={sum} label={module.label} />}
           <MIcon name={expanded ? "expand_less" : "expand_more"} size={18} className="text-c-secondary" />
         </button>
         {expanded && (
-          <div data-testid={`nav-children-${slug}`} className="ml-2.5 flex flex-col">
+          <div data-testid={`nav-children-${slug}`} className={OPEN_CARD}>
             {blocks.map((b, i) =>
               b.kind === "page"
                 ? renderChild(group, b.item, i === blocks.length - 1 || blocks[i + 1]?.kind === "group")
@@ -630,7 +625,7 @@ export default function PortalSidebar({ drawer = false, compactForCanvas = false
             if (hubKey) navigate(`/operation/sc/${hubKey}`);
             else setFoldByHand({ at: here, open: !open });
           }}
-          className={`${ROW} ${holds && !open ? ROW_ON : ROW_REST}`}
+          className={`${ROW} ${holds ? (open ? ROW_PATH : ROW_ON) : ROW_REST}`}
         >
           {rowIcon(row.mIcon, row.icon, holds && !open)}
           <span className={WRAP}>{row.label}</span>
