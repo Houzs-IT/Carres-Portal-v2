@@ -24,6 +24,7 @@ vi.mock("./components/ShellTasks", () => ({
   useShellTasks: (select: (state: { open: boolean; pageHosts: number }) => unknown) => select({ open: false, pageHosts: 0 }),
 }));
 vi.mock("./tasks/PendingWorkReminder", () => ({ default: () => null }));
+vi.mock("./components/EngineTasksDock", () => ({ default: () => <div data-testid="engine-tasks-dock-stub">tasks</div> }));
 vi.mock("./tasks/WorkspaceTasks", () => ({ default: () => <div data-testid="workspace-stub">workspace</div> }));
 vi.mock("./components/GlobalTopBar", () => ({
   default: () => <div data-testid="global-topbar-stub">topbar</div>,
@@ -63,9 +64,11 @@ describe("OperationApp — the engine rows", () => {
   ])("%s opens the engine page %s", (path, page) => {
     renderApp(path);
     expect(screen.getByTestId("engine-stub")).toHaveAttribute("data-path", page);
-    // Houzs's own top bar is the one top row there: the Carres header and Tasks card stand down.
+    // Houzs's own top bar is the one top row there: the Carres header stands down, and the Tasks panel docks at
+    // the right with its own show / hide tab (owner, 14 Dec 2026).
     expect(screen.queryByTestId("shell-header")).toBeNull();
     expect(screen.queryByTestId("shell-tasks-stub")).toBeNull();
+    expect(screen.getByTestId("engine-tasks-dock-stub")).toBeInTheDocument();
   });
 });
 
