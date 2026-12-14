@@ -51,9 +51,8 @@
   background-color: var(--hz-c-primary-soft) !important;
 }
 
-/* Table toolbar order (owner 2026-12-14): Summary · More Filters · Columns · Wrap · Export · Table / Cards.
+/* Table toolbar order (owner 2026-12-14): Summary before the search box; then More Filters · Columns · Wrap · Export · Table / Cards.
    components/DataTable.tsx names each button with data-tb; elsewhere the order is Houzs's own. */
-.carres-so-list [data-tb="summary"] { order: 1; }
 .carres-so-list [data-tb="filters"] > * { order: 2; }
 .carres-so-list [data-tb="columns"] > * { order: 3; }
 .carres-so-list [data-tb="wrap"] { order: 4; }
