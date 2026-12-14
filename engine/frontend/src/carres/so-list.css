@@ -58,3 +58,52 @@
 .carres-so-list [data-tb="wrap"] { order: 4; }
 .carres-so-list [data-tb="export"] { order: 5; }
 .carres-so-list [data-tb="view"] > * { order: 6; margin-left: 8px; }
+
+/* Clearer contrast (owner 2026-12-14): not everything one grey.
+   1 The header is a light Carres blue with navy words, so it stands apart from the rows.
+   2 Plain white rows (no faint zebra) with a slightly darker line between rows.
+   3 Doc. No. is Carres blue (it opens the order); supporting facts are dark grey; MYR and UOM are light grey.
+   4 Toolbar buttons have darker words and borders.
+   The money still owed in BALANCE is red and bold (its render in MfgSalesOrdersListV2.tsx). */
+.carres-so-list thead th {
+  background-color: color-mix(in srgb, var(--hz-c-primary-soft) 55%, var(--hz-c-surface)) !important;
+  color: var(--hz-c-primary);
+  border-bottom-color: var(--hz-c-primary-soft);
+}
+
+.carres-so-list {
+  --hz-dk-row-alt: var(--hz-c-surface);
+}
+
+.carres-so-list tbody > tr.bg-surface-dim\/35 {
+  background-color: var(--hz-c-surface);
+}
+
+.carres-so-list tbody > tr[data-rowkey] > td {
+  border-bottom-color: var(--hz-c-border);
+}
+
+.carres-so-list td[data-col-key="doc_no"] span {
+  color: var(--hz-c-primary-ink);
+}
+
+.carres-so-list td[data-col-key="reference"],
+.carres-so-list td[data-col-key="salesperson"],
+.carres-so-list td[data-col-key="line_location"],
+.carres-so-list td[data-col-key="line_location"] span,
+.carres-so-list td[data-col-key="venue"] {
+  color: var(--hz-c-ink-secondary);
+}
+
+.carres-so-list td[data-col-key="currency"],
+.carres-so-list td[data-col-key="currency"] span,
+.carres-so-list td[data-col-key="uom"],
+.carres-so-list td[data-col-key="uom"] span {
+  color: var(--hz-c-ink-muted);
+}
+
+.carres-so-list [data-tb]:not(.contents):not([aria-pressed="true"]):not(:hover),
+.carres-so-list [data-tb].contents > :not([aria-pressed="true"]):not(:hover) {
+  border-color: var(--hz-c-border-strong);
+  color: rgb(var(--hz-ink) / 0.85);
+}
