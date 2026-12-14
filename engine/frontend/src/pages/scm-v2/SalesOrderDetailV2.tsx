@@ -97,7 +97,7 @@ import {
 } from "../../lib/paymentRetryHandoff";
 import { cn, formatDate } from "../../lib/utils";
 import { SoLinePhotoStrip } from "../../components/scm-v2/SoLinePhotoStrip";
-import { buildVariantSummary, fmtDate, fmtMoneySen, orderLineIdentity, fmtQty } from "@2990s/shared";
+import { buildVariantSummary, fmtMoneySen, orderLineIdentity, fmtQty } from "@2990s/shared";
 import { formatPhone } from "@2990s/shared/phone";
 import {
   isLocked as isSoLocked,
@@ -312,13 +312,26 @@ const STATUS_TONE: Record<
     blurb: "Completed",
   },
 };
+/* Owner 2026-12-14 — one date shape on this page: "19 Nov, Thu". */
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const fmtDate = (v: string | null | undefined): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v ?? ""));
+  if (!m) return "—";
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return `${d.getDate()} ${MON[d.getMonth()]}, ${WDAY[d.getDay()]}`;
+};
+/* "IN_PRODUCTION" reads "In Production" (owner 2026-12-14). */
+const statusWords = (s: string): string =>
+  s.toLowerCase().split(/[_\s]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+
 const statusFor = (
   s: string
 ): { tone: "success" | "warning" | "error" | "neutral"; label: string; blurb: string } =>
   STATUS_TONE[(s || "").toLowerCase()] ?? {
     tone: "neutral",
-    label: s || "—",
-    blurb: s || "—",
+    label: s ? statusWords(s) : "—",
+    blurb: s ? statusWords(s) : "—",
   };
 
 const initialsOf = (name: string | null | undefined): string => {
@@ -350,14 +363,12 @@ function Field({
 }) {
   const spanCls = span === 1 ? "" : span === 2 ? "sm:col-span-2" : span === 3 ? "sm:col-span-3" : "sm:col-span-4";
   return (
-    <div className={spanCls}>
-      <div className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {label}
-      </div>
+    <div className={cn("grid grid-cols-[120px_minmax(0,1fr)] items-baseline gap-3", spanCls)}>
+      <div className="text-[12.5px] text-ink-muted">{label}</div>
       <div
         className={cn(
-          "mt-1 text-[14px] font-semibold leading-snug",
-          muted ? "text-ink-muted" : "text-ink",
+          "min-w-0 text-[13.5px] leading-snug",
+          muted ? "text-ink-muted" : "font-medium text-ink",
           mono && "font-mono"
         )}
       >
@@ -1310,7 +1321,7 @@ function SalesOrderDetailV2ReadOnly() {
               </Button>
             ) : salesOrder.status?.toLowerCase() !== "cancelled" && (
               <Button
-                variant="danger"
+                variant="secondary"
                 icon={<XCircle size={14} />}
                 onClick={doCancel}
                 disabled={migratedLocked}
@@ -1365,11 +1376,55 @@ function SalesOrderDetailV2ReadOnly() {
             {items.length} line{items.length === 1 ? "" : "s"} · {st?.blurb}
           </div>
         </div>
+        {/* Key facts strip (owner 2026-12-14, Stripe way): money and dates first. */}
+        {(() => {
+          const balSen = soDeriveBalance(salesOrder, printPaymentsQ.data);
+          const facts: { k: string; v: string; muted?: boolean; red?: boolean; big?: boolean }[] = [
+            { k: "Total", v: fmtMoney(totalSen, salesOrder.currency), big: true },
+            { k: "Paid", v: fmtMoney(Math.max(0, totalSen - balSen), salesOrder.currency), big: true },
+            { k: "Balance", v: fmtMoney(balSen, salesOrder.currency), big: true, red: balSen > 0 },
+            { k: "SO date", v: fmtDate(salesOrder.so_date) },
+            { k: "Processing", v: fmtDate(salesOrder.processing_date), muted: !salesOrder.processing_date },
+            { k: "Delivery", v: salesOrder.customer_delivery_date ? fmtDate(salesOrder.customer_delivery_date) : "Not scheduled", muted: !salesOrder.customer_delivery_date },
+          ];
+          return (
+            <div data-testid="so-key-facts" className="mb-3 hidden grid-cols-6 divide-x divide-border rounded-lg border border-border bg-surface md:grid">
+              {facts.map((f) => (
+                <div key={f.k} className="min-w-0 px-4 py-2.5">
+                  <div className="text-[12px] text-ink-muted">{f.k}</div>
+                  <div className={cn("truncate font-semibold", f.big ? "text-[16px]" : "text-[14px]", f.red ? "text-err" : f.muted ? "font-normal text-ink-muted" : "text-ink")}>{f.v}</div>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
         <DetailGrid>
           <DetailMain>
+            {/* Line items */}
+            <Section
+              title={`Line items · ${items.length}`}
+              actions={
+                focCount > 0 ? (
+                  <span className="text-[11.5px] text-ink-muted">
+                    {focCount} FOC line{focCount === 1 ? "" : "s"} included
+                  </span>
+                ) : undefined
+              }
+            >
+              <DataTable<SoItem>
+                tableId={`so-lines-${docNo}`}
+                layoutFamily={DATA_TABLE_LAYOUT_FAMILIES.salesOrderLines} persistSort={false} persistFilters={false}
+                rows={items}
+                loading={false}
+                columns={lineColumns}
+                getRowKey={(l) => l.id}
+                emptyLabel="No line items"
+              />
+            </Section>
+
             {/* Customer */}
             <Section title="Customer">
-              <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
                 <Field
                   label="Customer name"
                   value={salesOrder.debtor_name || "—"}
@@ -1421,7 +1476,7 @@ function SalesOrderDetailV2ReadOnly() {
 
             {/* Order info + optional amber Note callout */}
             <Section title="Order info">
-              <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-4">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
                 <Field
                   label="Building type"
                   value={salesOrder.building_type || "—"}
@@ -1494,75 +1549,41 @@ function SalesOrderDetailV2ReadOnly() {
 
             {/* Delivery address + Emergency contact */}
             <Section title="Delivery address">
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-[1.4fr_1fr] sm:divide-x sm:divide-border-subtle">
-                <div className="sm:pr-6">
-                  <div className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-                    Ship to
-                  </div>
-                  <div className="mt-1.5 text-[14px] font-semibold leading-relaxed text-ink">
-                    {[
-                      salesOrder.address1,
-                      salesOrder.address2,
-                      ...soStreetTail(salesOrder),
-                      [salesOrder.city, salesOrder.postcode]
-                        .filter(Boolean)
-                        .join(" "),
-                      [salesOrder.customer_state, salesOrder.customer_country]
-                        .filter(Boolean)
-                        .join(", "),
-                    ]
-                      .filter(Boolean)
-                      .map((line, i) => (
-                        <div key={i}>{line}</div>
-                      ))}
-                    {!salesOrder.address1 && !salesOrder.city && (
-                      <span className="text-ink-muted">Not provided</span>
-                    )}
-                  </div>
-                  {salesOrder.sales_location && (
-                    <div className="mt-3 inline-flex items-center gap-2 rounded-md bg-primary-soft px-2.5 py-1 text-[11.5px] font-semibold text-primary-ink">
-                      <Warehouse size={12} />
-                      {salesOrder.sales_location}
-                    </div>
-                  )}
-                </div>
-                <div className="sm:pl-6">
-                  <div className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-                    Emergency contact
-                  </div>
-                  <div className="mt-1.5 text-[12.5px] text-ink-muted">
-                    Only if unreachable on delivery day
-                  </div>
-                  <div className="mt-2.5 font-mono text-[14px] font-semibold text-ink">
-                    {formatPhone(salesOrder.phone) || "Not provided"}
-                  </div>
-                  <div className="mt-1 text-[12px] text-ink-muted">
-                    Contact — relationship not set
-                  </div>
-                </div>
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
+                <Field
+                  label="Ship to"
+                  span={2}
+                  muted={!salesOrder.address1 && !salesOrder.city}
+                  value={
+                    <>
+                      {[
+                        salesOrder.address1,
+                        salesOrder.address2,
+                        ...soStreetTail(salesOrder),
+                        [salesOrder.city, salesOrder.postcode].filter(Boolean).join(" "),
+                        [salesOrder.customer_state, salesOrder.customer_country].filter(Boolean).join(", "),
+                      ].filter(Boolean).join(", ") || "Not provided"}
+                      {salesOrder.sales_location && (
+                        <span className="ml-2 inline-flex items-center gap-1.5 rounded-md bg-primary-soft px-2 py-0.5 text-[11.5px] font-semibold text-primary-ink">
+                          <Warehouse size={12} />
+                          {salesOrder.sales_location}
+                        </span>
+                      )}
+                    </>
+                  }
+                />
+                <Field
+                  label="Emergency contact"
+                  span={2}
+                  value={
+                    <>
+                      <span className="font-mono">{formatPhone(salesOrder.phone) || "Not provided"}</span>
+                      <span className="ml-2 text-[12px] text-ink-muted">Contact — relationship not set · Only if unreachable on delivery day</span>
+                    </>
+                  }
+                  muted={!salesOrder.phone}
+                />
               </div>
-            </Section>
-
-            {/* Line items */}
-            <Section
-              title={`Line items · ${items.length}`}
-              actions={
-                focCount > 0 ? (
-                  <span className="text-[11.5px] text-ink-muted">
-                    {focCount} FOC line{focCount === 1 ? "" : "s"} included
-                  </span>
-                ) : undefined
-              }
-            >
-              <DataTable<SoItem>
-                tableId={`so-lines-${docNo}`}
-                layoutFamily={DATA_TABLE_LAYOUT_FAMILIES.salesOrderLines} persistSort={false} persistFilters={false}
-                rows={items}
-                loading={false}
-                columns={lineColumns}
-                getRowKey={(l) => l.id}
-                emptyLabel="No line items"
-              />
             </Section>
 
             {/* Payments — the SAME PaymentsTable the editor renders (Task #105
