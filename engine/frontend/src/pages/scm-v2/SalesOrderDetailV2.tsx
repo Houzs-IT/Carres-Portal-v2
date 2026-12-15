@@ -477,11 +477,13 @@ function OrderTotalCard({
   subtotalSen,
   discountSen,
   totalSen,
+  balanceSen,
 }: {
   header: SoHeader;
   subtotalSen: number;
   discountSen: number;
   totalSen: number;
+  balanceSen: number;
 }) {
   /* The auto-derived delivery fee is inside `totalSen` but was not itemised,
      so an all-FOC order read "Subtotal 0 → Total 250" with nothing explaining
@@ -503,6 +505,12 @@ function OrderTotalCard({
       {feeSen > 0 && <KeyDateRow k="Delivery fee" v={fmtMoney(feeSen, header.currency)} />}
       <KeyDateRow k="SST" v="Inclusive" muted />
       <KeyDateRow k="Total" v={fmtMoney(totalSen, header.currency)} />
+      {/* Paid and Balance live here once (owner 2026-12-15: the top strip repeated these cards). */}
+      <KeyDateRow k="Paid" v={fmtMoney(Math.max(0, totalSen - balanceSen), header.currency)} />
+      <div className="flex items-center justify-between py-1">
+        <span className="text-[12.5px] text-ink-muted">Balance</span>
+        <span className={cn("text-[13px] font-semibold", balanceSen > 0 ? "text-err" : "text-ink")}>{fmtMoney(balanceSen, header.currency)}</span>
+      </div>
     </AsideCard>
   );
 }
@@ -1318,28 +1326,6 @@ function SalesOrderDetailV2ReadOnly() {
             {items.length} line{items.length === 1 ? "" : "s"} · {st?.blurb}
           </div>
         </div>
-        {/* Key facts strip (owner 2026-12-14, Stripe way): money and dates first. */}
-        {(() => {
-          const balSen = soDeriveBalance(salesOrder, printPaymentsQ.data);
-          const facts: { k: string; v: string; muted?: boolean; red?: boolean; big?: boolean }[] = [
-            { k: "Total", v: fmtMoney(totalSen, salesOrder.currency), big: true },
-            { k: "Paid", v: fmtMoney(Math.max(0, totalSen - balSen), salesOrder.currency), big: true },
-            { k: "Balance", v: fmtMoney(balSen, salesOrder.currency), big: true, red: balSen > 0 },
-            { k: "SO date", v: fmtDate(salesOrder.so_date) },
-            { k: "Processing", v: fmtDate(salesOrder.processing_date), muted: !salesOrder.processing_date },
-            { k: "Delivery", v: salesOrder.customer_delivery_date ? fmtDate(salesOrder.customer_delivery_date) : "Not scheduled", muted: !salesOrder.customer_delivery_date },
-          ];
-          return (
-            <div data-testid="so-key-facts" className="mb-3 hidden grid-cols-6 divide-x divide-border rounded-lg border border-border bg-surface md:grid">
-              {facts.map((f) => (
-                <div key={f.k} className="min-w-0 px-4 py-2.5">
-                  <div className="text-[12px] text-ink-muted">{f.k}</div>
-                  <div className={cn("truncate font-semibold", f.big ? "text-[16px]" : "text-[14px]", f.red ? "text-err" : f.muted ? "font-normal text-ink-muted" : "text-ink")}>{f.v}</div>
-                </div>
-              ))}
-            </div>
-          );
-        })()}
         <DetailGrid>
           <DetailMain>
             {/* Line items */}
@@ -1579,6 +1565,7 @@ function SalesOrderDetailV2ReadOnly() {
                 subtotalSen={subtotalSen}
                 discountSen={discountSen}
                 totalSen={totalSen}
+                balanceSen={soDeriveBalance(salesOrder, printPaymentsQ.data)}
               />
 
               {/* Owner 2026-07-17: the Totals·Margin (Revenue/Cost/Margin) card
