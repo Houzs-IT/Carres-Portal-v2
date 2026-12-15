@@ -124,3 +124,14 @@
   background-color: rgb(var(--hz-surface-dim));
   border-bottom: 1px solid var(--hz-c-border-strong);
 }
+
+/* Quick view (double click a row), owner 2026-12-15: stock labels in normal case, "Pending", "Ready", the same as
+   the order page (carres/so-detail.css). */
+.carres-so-quick [data-stock-pill] {
+  text-transform: lowercase;
+  letter-spacing: 0;
+}
+
+.carres-so-quick [data-stock-pill]::first-letter {
+  text-transform: uppercase;
+}
