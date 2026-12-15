@@ -1,0 +1,33 @@
+/* Carres order page look (owner 2026-12-15, the Stripe / Shopify way). Scoped to .carres-so-detail so the shared
+   Section in components/DetailLayout.tsx keeps the Houzs look on every other page.
+   1 Section titles: bold black words at 14px in normal case, no short line in front (owner chose this over Houzs's
+     small grey capitals with a dash: bold words read faster and stand out on their own).
+   2 Line items table: the same grey header as the Sales Orders list, every column left aligned. */
+.carres-so-detail section > div:first-child > div:first-child > span.h-px {
+  display: none;
+}
+
+.carres-so-detail section > div:first-child h2 {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--hz-c-ink);
+}
+
+.carres-so-detail section > div:first-child {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.carres-so-detail table thead th {
+  background-color: var(--hz-c-border) !important;
+  color: var(--hz-c-ink);
+  border-bottom-color: var(--hz-c-border-strong);
+}
+
+.carres-so-detail table th.text-right,
+.carres-so-detail table td.text-right {
+  text-align: left !important;
+}
