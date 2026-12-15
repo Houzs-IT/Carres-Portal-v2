@@ -564,18 +564,20 @@ function DetailDrawer({
               >
                 Open full page <ExternalLink size={12} />
               </button>
-              <Badge tone={st.tone} variant="solid" size="xs">
+              <Badge tone={st.tone} variant="solid" size="xs" caseless /* owner 2026-12-15: "Delivered", not "DELIVERED" */>
                 {st.label}
               </Badge>
             </div>
 
-            {/* scroll body */}
-            <div className="flex-1 overflow-y-auto px-5 py-5">
+            {/* scroll body (owner 2026-12-15): the same rules as the order page. Label beside value in normal case,
+                bold black card titles, "Not provided" for an empty fact, normal-case labels, left aligned, no lines
+                between the facts. Every Houzs word stays. */}
+            <div className="carres-so-quick flex-1 overflow-y-auto px-5 py-5" /* Carres: carres/so-list.css */>
               {/* customer + brand + date */}
               <div className="text-[19px] font-bold text-ink">{row.debtor_name || "—"}</div>
               <div className="mt-1.5 flex items-center gap-2.5">
-                <Badge tone={brandTone(row)} variant="soft" size="xs">
-                  {brandOf(row)}
+                <Badge tone={brandTone(row)} variant="soft" size="xs" caseless>
+                  {brandOf(row).charAt(0) + brandOf(row).slice(1).toLowerCase()}
                 </Badge>
                 <span className="text-[12.5px] text-ink-muted">
                   Ordered <CarresDate value={row.so_date} />
@@ -583,9 +585,9 @@ function DetailDrawer({
               </div>
 
               {/* meta grid */}
-              <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-surface-2 px-4 py-4">
+              <dl className="mt-5 grid grid-cols-1 gap-y-1.5 rounded-lg border border-border bg-surface px-4 py-3.5">
                 <MetaItem k="Salesperson" v={salespersonName} />
-                <MetaItem k="Location" v={<LocationText row={row} />} />
+                <MetaItem k="Location" v={<LocationText row={row} emptyText="Not provided" />} />
                 <MetaItem k="Ref No." v={refOf(row)} mono />
                 <MetaItem k="Branding" v={brandOf(row)} />
                 <MetaItem k="Sale type" v={soSaleTypeLabel(row.sale_type)} />{/* Carres (owner 2026-11-12) */}
@@ -605,7 +607,7 @@ function DetailDrawer({
               {/* customer & delivery card */}
               <SectionHeading>Customer &amp; delivery</SectionHeading>
               <div className="overflow-hidden rounded-lg border border-border bg-surface">
-                <div className="flex items-center gap-3 border-b border-border-subtle px-4 py-3.5">
+                <div className="flex items-center gap-3 px-4 pb-1.5 pt-3.5">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent-ink">
                     {(row.debtor_name || "C")
                       .split(/\s+/)
@@ -638,10 +640,10 @@ function DetailDrawer({
               {/* order lines */}
               <SectionHeading>Order lines</SectionHeading>
               <div className="overflow-hidden rounded-lg border border-border">
-                <div className="grid grid-cols-[minmax(0,1fr)_30px_92px_76px] gap-2 border-b border-border-subtle bg-surface-2 px-4 py-2 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
+                <div className="grid grid-cols-[minmax(0,1fr)_30px_92px_76px] gap-2 border-b border-border-strong bg-border px-4 py-2 text-[12px] font-semibold text-ink">
                   <span>Item</span>
-                  <span className="text-right">Qty</span>
-                  <span className="text-right">Amount</span>
+                  <span>Qty</span>
+                  <span>Amount</span>
                   <span>Stock</span>
                 </div>
                 {detailQ.isLoading && (
@@ -685,10 +687,10 @@ function DetailDrawer({
                           </div>
                         )}
                       </div>
-                      <span className="text-right font-money text-[12.5px] text-ink-secondary">
+                      <span className="font-money text-[12.5px] text-ink-secondary">
                         {l.qty ?? 0}
                       </span>
-                      <span className="text-right font-money text-[12.5px] font-semibold text-ink">
+                      <span className="font-money text-[12.5px] font-semibold text-ink">
                         {fmtRm(amt)}
                       </span>
                       {/* Per-line stock pill — the SAME renderer as the drill-down
@@ -801,9 +803,9 @@ function DetailDrawer({
 
 /* The free-text fallback is a create-time snapshot that no relation backs — it
    is styled apart so a guess is never indistinguishable from a real warehouse. */
-function LocationText({ row, className }: { row: SoRow; className?: string }) {
+function LocationText({ row, className, emptyText }: { row: SoRow; className?: string; emptyText?: string }) {
   const { label, isWarehouse } = resolveSoLocation(row);
-  if (!label) return <span className={cn("text-ink-secondary", className)}>—</span>;
+  if (!label) return <span className={cn(emptyText ? "text-ink-muted" : "text-ink-secondary", className)}>{emptyText ?? "—"}</span>;
   if (isWarehouse)
     return <span className={cn("text-ink-secondary", className)}>{label}</span>;
   return (
@@ -818,17 +820,16 @@ function LocationText({ row, className }: { row: SoRow; className?: string }) {
 
 function MetaItem({ k, v, mono }: { k: string; v: ReactNode; mono?: boolean }) {
   return (
-    <div>
-      <dt className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {k}
-      </dt>
+    <div className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-3">
+      <dt className="text-[12.5px] text-ink-muted">{k}</dt>
       <dd
         className={cn(
-          "mt-0.5 text-[13px] font-semibold text-ink",
-          mono && "font-mono"
+          "min-w-0 text-[13px]",
+          v === "—" ? "text-ink-muted" : "font-medium text-ink",
+          mono && v !== "—" && "font-mono"
         )}
       >
-        {v}
+        {v === "—" ? "Not provided" : v}
       </dd>
     </div>
   );
@@ -836,7 +837,7 @@ function MetaItem({ k, v, mono }: { k: string; v: ReactNode; mono?: boolean }) {
 
 function SectionHeading({ children }: { children: ReactNode }) {
   return (
-    <div className="mb-2.5 mt-6 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">
+    <div className="mb-2.5 mt-6 text-[14px] font-semibold text-ink">
       {children}
     </div>
   );
@@ -844,12 +845,10 @@ function SectionHeading({ children }: { children: ReactNode }) {
 
 function RowKV({ k, v }: { k: string; v: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 border-b border-border-subtle px-4 py-2.5 last:border-b-0">
-      <span className="w-20 shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {k}
-      </span>
-      <span className="flex-1 text-[13px] font-semibold leading-relaxed text-ink">
-        {v}
+    <div className="flex items-baseline gap-3 px-4 py-1 last:pb-3.5">
+      <span className="w-[96px] shrink-0 text-[12.5px] text-ink-muted">{k}</span>
+      <span className={cn("flex-1 text-[13px] leading-relaxed", v === "—" ? "text-ink-muted" : "font-medium text-ink")}>
+        {v === "—" ? "Not provided" : v}
       </span>
     </div>
   );
