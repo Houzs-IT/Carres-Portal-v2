@@ -120,6 +120,7 @@ import { linkedEvent, type LinkedFair } from "../../components/fairPick";
 import { companyUsesShowroomSale } from "../../carres/salePlace";
 import { soSaleTypeLabel } from "../../vendor/shared/so-sale-type";
 import { soStreetTail } from "../../vendor/scm/lib/order-address";
+import "../../carres/so-detail.css"; // Carres: order page section titles and line-items header (owner 2026-12-15)
 // ─── Row types (subset — see MfgSalesOrdersList.tsx for the full SoRow) ────
 
 type SoHeader = {
@@ -363,16 +364,17 @@ function Field({
 }) {
   const spanCls = span === 1 ? "" : span === 2 ? "sm:col-span-2" : span === 3 ? "sm:col-span-3" : "sm:col-span-4";
   return (
+    /* Owner 2026-12-15: an empty fact reads "Not provided" in light grey, never a bare dash. */
     <div className={cn("grid grid-cols-[120px_minmax(0,1fr)] items-baseline gap-3", spanCls)}>
       <div className="text-[12.5px] text-ink-muted">{label}</div>
       <div
         className={cn(
           "min-w-0 text-[13.5px] leading-snug",
-          muted ? "text-ink-muted" : "font-medium text-ink",
-          mono && "font-mono"
+          muted || value === "—" ? "text-ink-muted" : "font-medium text-ink",
+          mono && value !== "—" && "font-mono"
         )}
       >
-        {value}
+        {value === "—" ? "Not provided" : value}
       </div>
     </div>
   );
@@ -383,7 +385,7 @@ function Field({
 function AsideCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="rounded-lg border border-border bg-surface p-4 shadow-stone">
-      <div className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">
+      <div className="mb-3 text-[14px] font-semibold text-ink">
         {title}
       </div>
       {children}
@@ -1078,7 +1080,7 @@ function SalesOrderDetailV2ReadOnly() {
   };
 
   return (
-    <div className="pb-24 md:pb-0">
+    <div className="carres-so-detail pb-24 md:pb-0" /* Carres: carres/so-detail.css */>
       {/* ─── Mobile-only dark sticky header ─────────────────────────── */}
       <div className="sticky top-0 z-20 -mx-4 -mt-4 bg-sidebar text-sidebar-ink shadow-slab md:hidden">
         <div className="flex items-center justify-between gap-3 px-4 pt-3">
