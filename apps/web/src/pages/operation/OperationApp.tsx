@@ -12,7 +12,6 @@ import SupplyChainEngine from "./SupplyChainEngine";
 import { CATALOG_TAB_PARAM } from "@/pages/catalog/catalog-tabs";
 import ShellHeader, { ShellHeaderContext, useShellHeaderHost } from "./components/ShellHeader";
 import ShellTasks, { useShellTasks } from "./components/ShellTasks";
-import EngineTasksDock from "./components/EngineTasksDock";
 import { useTasksHost } from "./tasks/tasks-host";
 import { TEAM_DEPARTMENTS_HREF } from "@carres/shared";
 import { activeNavTitle, engineFor, retiredRedirect, roleMayOpenEngineRow } from "@/pages/portal/portal-nav";
@@ -159,8 +158,9 @@ export default function OperationApp() {
             tabPage()
           )}
         </main>
-        {/* On a Houzs page the Tasks panel docks at the right with its own show / hide tab (owner, 14 Dec 2026). */}
-        {phone ? null : enginePage ? <EngineTasksDock /> : <ShellTasks />}
+        {/* No Tasks panel on a Houzs page for now (owner, 15 Dec 2026: "remove task, I may develop once ready");
+            the Tasks page stays in the side menu. */}
+        {phone || enginePage ? null : <ShellTasks />}
         </div>
       </div>
       </ShellHeaderContext.Provider>
