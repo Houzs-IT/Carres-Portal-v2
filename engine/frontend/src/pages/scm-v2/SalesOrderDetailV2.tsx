@@ -1080,7 +1080,7 @@ function SalesOrderDetailV2ReadOnly() {
   };
 
   return (
-    <div className="carres-so-detail pb-24 md:pb-0" /* Carres: carres/so-detail.css */>
+    <div className="carres-so-detail pb-24" /* Carres: carres/so-detail.css */>
       {/* ─── Mobile-only dark sticky header ─────────────────────────── */}
       <div className="sticky top-0 z-20 -mx-4 -mt-4 bg-sidebar text-sidebar-ink shadow-slab md:hidden">
         <div className="flex items-center justify-between gap-3 px-4 pt-3">
@@ -1156,8 +1156,6 @@ function SalesOrderDetailV2ReadOnly() {
                 </span>
                 <Divider />
                 <span>SO date {fmtDate(salesOrder.so_date)}</span>
-                <Divider />
-                <span>{items.length} line{items.length === 1 ? "" : "s"}</span>
                 <ViewOriginalScan kind="so" documentId={salesOrder.doc_no} />
                 {refOf(salesOrder) !== "—" && (
                   <>
@@ -1349,6 +1347,7 @@ function SalesOrderDetailV2ReadOnly() {
                 columns={lineColumns}
                 getRowKey={(l) => l.id}
                 emptyLabel="No line items"
+                hideRowCount /* owner 2026-12-15: the title already counts the lines */
               />
             </Section>
 
