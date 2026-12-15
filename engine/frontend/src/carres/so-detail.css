@@ -16,9 +16,14 @@
   color: var(--hz-c-ink);
 }
 
+/* Same as the side cards and the design (owner 2026-12-15 "why got lining and not all same?"): no line under a title. */
 .carres-so-detail section > div:first-child {
-  padding-top: 10px;
-  padding-bottom: 10px;
+  padding: 12px 16px 4px;
+  border-bottom: 0;
+}
+
+.carres-so-detail section > div:first-child + div {
+  padding: 8px 16px 14px;
 }
 
 .carres-so-detail table thead th {
