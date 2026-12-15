@@ -36,3 +36,43 @@
 .carres-so-detail table td.text-right {
   text-align: left !important;
 }
+
+/* Owner 2026-12-15 (order page 10 marks):
+   3 The Payments card title reads like every other card title: bold black words, normal case, no icon, no coloured
+     bar, no line under it.
+   4 Status and stock labels in normal case: "In Production", "Pending", "Ready" (FOC stays FOC).
+   5 The table counter "2 rows · 8 of 9 cols" is hidden through DataTable hideRowCount in SalesOrderDetailV2.tsx. */
+.carres-so-detail section > header {
+  background: none;
+  border-bottom: 0;
+  border-left: 0;
+  box-shadow: none;
+  padding: 12px 16px 4px;
+}
+
+.carres-so-detail section > header h2 {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--hz-c-ink);
+}
+
+.carres-so-detail section > header h2 svg {
+  display: none;
+}
+
+.carres-so-detail [data-badge-tone] {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.carres-so-detail [data-stock-pill] {
+  text-transform: lowercase;
+  letter-spacing: 0;
+}
+
+.carres-so-detail [data-stock-pill]::first-letter {
+  text-transform: uppercase;
+}
