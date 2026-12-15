@@ -84,19 +84,21 @@ Unchanged type/colour/status/identity/permission contracts remain below. Latest 
 | Now line step | 15 | 500 | #111827 |
 | Body, values, row line 1 | 13 | 400 / 500 | #111827 |
 | Row line 2, labels, notes | 12 | 400 | #5F6672 or #6B7280 |
-| Status pill text | 12 | 500 | pill colour |
-| Card / section title (CAPS, .08em) | 11 | 700 | #374151 |
-| Table header (CAPS, .04em; max two lines) | 11 | 600 | #374151 |
+| Status pill text (normal case: In Production · Ready; an acronym such as FOC stays) | 12 | 500 | pill colour |
+| Card / section title (normal case, no line before or under it — owner 15 Dec 2026) | 14 | 600 | #111827 |
+| Field label (left of its value, same line) | 12.5 | 400 | #6B7280 |
+| Table header (normal case, Houzs words; grey header #E5E7EB, bottom line #C4C9D1 — owner 14–15 Dec 2026) | 12 | 600 | #111827 |
 | Avatar initials | 11 (10 in 18–20 px avatars) | 500 / 600 | white on the Shell avatar palette (staff) · #4B5563 on #F1F2F4 (outside party) |
 Icons (Material Symbols 16 / 18 / 20) are not text and are not counted.
 
-Field labels (cards, quick cards, PDFs) = Title Case, the template's words (SO Doc Date · Proceed Date · Sales Location · Customer Original Delivery Date · Customer Confirmed Delivery Date · DO Date · SO No). Table column headers = CAPS. Sentences and notes = sentence case.
+Field labels (cards, quick cards, PDFs) = the template's words (SO Doc Date · Proceed Date · Sales Location · Customer Original Delivery Date · Customer Confirmed Delivery Date · DO Date · SO No), never small capitals. Table column headers = the page's own words in normal case, never CAPS (owner 15 Dec 2026). Sentences and notes = sentence case. An empty fact reads `Not provided` in #9CA3AF, never a bare dash.
 
 Document numbers: prefix + date with no dash, then "-" + running number — DO261024-0001 · PO260928-0004 · GRN261008-0001 · PR / RO / DR / CO / TR the same (Jess 24 Oct "DO after no dash, same for all docs"; matches MPR CR261014-1234). Old sheet numbers (PO/2607-035) keep their original form.
 
 ### Template 2 · Colour
 Ink #111827 · body #1F2937 · grey #374151 #4B5563 #5F6672 #6B7280 #9CA3AF · lines #E5E7EB #F1F2F4 #D5D9DE · white · navy main button #1B1B39 · blue selected #2F55E0 / #DCE6FD / #EEF3FF.
 Avatar palette (Shell, one colour per person): #6B7A8F #7A6A58 #5E7D6E #8A6670 #6A6F9A #8C7A4E. Shared soft selection #E8EFFE.
+**Text roles — owner 15 Dec 2026, so a page is never all one grey:** bold black = titles and the facts staff look for first (order number, customer, total) · black = values · dark grey #4B5563 = supporting facts (Ref, Agent, Location) · light grey #9CA3AF = empty facts, currency and UOM · red #B42318 = money still owed only. Contrast comes from size, weight and darkness together, never from colour alone.
 Status only inside pills / icons: green #E7F6EC / #1E7A40 · amber #FBF0D6 / #7A5A00 · red #FDE8E6 / #B42318 · grey #F1F2F4 / #374151.
 Red = we are late. Amber = waiting on someone. Green = done. Grey = not reached.
 
@@ -749,6 +751,16 @@ object rule splits (§4.4), otherwise one facts flow. The supplied SO target ope
 Edit, PDF, Revisions and History stay distinct: only explicit `Edit` opens the formal edit context;
 View, Preview and Print are never edit; Revisions are complete versions, History is events.
 
+**Reading a record — owner 14–15 Dec 2026 (the Stripe way) · target for every object page and quick view; BUILT on the Sales Order page and its quick view (PR #2402), other pages adopt it when touched.**
+
+1. Each label sits left of its value on the same line (label 12.5 grey, value 13 black); facts run in two columns on a page and one column in a quick view.
+2. Card titles are bold black words (Template 1), with no short line in front, no coloured bar and no line under the title; no lines between the facts inside a card.
+3. Goods come first: Line items is the top card; Customer, Order info, Delivery address and Payments follow; the right column holds Order total (total, then Subtotal, Discount, SST, Total, Paid, Balance — Balance red while owed), Key dates, People and Recent activity.
+4. Every Houzs section, word and button stays unless the owner removes it ("don't remove any of them"); a fact the owner chose to show twice stays twice (Processing and Delivery dates in Order info and Key dates).
+5. Dates read `19 Nov, Thu`; statuses and stock labels read in normal case; an empty fact reads `Not provided`.
+6. One dark main button per record (e.g. `Submit SO Amendment`); other buttons are grey outline; `Request cancellation` is not red. The page keeps bottom space so the quick-create `+` never covers content.
+7. A goods table on a record uses the listing's grey header, every column left aligned, and hides the `N rows · N of N cols` counter; Export, Wrap and Columns stay.
+
 **Approved in-list write state — two owner rulings, no other register copies them without its own:**
 the **Delivery Monitor** row expansion (owner ruling 2026-09-13) is the delivery brief of four kit
 `Panel`s; a panel that owns a Delivery write flips its own body into a focused edit state through its
@@ -1279,7 +1291,7 @@ here.*
 
 ### Portal-wide listing readability
 
-Current appearance and minimum measurements come from 01 §§1–5. All listings share that target; adoption is per page, not proved by old deployment records. Important facts never use disabled styling. Source-specific columns and words remain unchanged.
+Current appearance and minimum measurements come from 01 §§1–5. Every column, money and dates included, is left aligned, the header is grey (#E5E7EB, black words), rows are plain white with a slightly darker row line, and an opened row is bold with a dark line down its left edge over its items' light grey band (owner 14 Dec 2026). All listings share that target; adoption is per page, not proved by old deployment records. Important facts never use disabled styling. Source-specific columns and words remain unchanged.
 
 **Different jobs, shared interaction:** Sales Orders is the customer-transaction register; SO Batch
 uses `To buy` / `No purchase needed`; Manual Purchase `Need approval` / `To buy` /
