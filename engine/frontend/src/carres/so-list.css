@@ -6,6 +6,7 @@
 /* Status badges: soft colours (the letters stay Houzs's own font, owner 2026-12-11). */
 .carres-so-list [data-badge-tone] {
   border-radius: 999px;
+  text-transform: none;
 }
 
 .carres-so-list [data-badge-tone="success"] {

@@ -88,6 +88,7 @@ export type SoListLine = {
   erp_item_code: string | null;
   description: string | null;
   description2: string | null;
+  build_key?: string | null;
   item_group: string | null;
   uom: string | null;
   location: string | null;

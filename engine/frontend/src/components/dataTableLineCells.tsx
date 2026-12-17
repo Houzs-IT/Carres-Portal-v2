@@ -37,11 +37,14 @@ export function compactLineValues(values: readonly LineCellValue[]): { first: st
 export function LineValuesCell({
   values,
   format,
+  formatText,
   mono,
 }: {
   values: readonly LineCellValue[];
   /** Display form of one value (a date shown dd/mm/yyyy, money with RM). */
   format?: (v: string) => ReactNode;
+  /** Plain-text form of the same value, for the hover title, when `format` returns an element. */
+  formatText?: (v: string) => string;
   mono?: boolean;
 }) {
   const { first, more, all } = compactLineValues(values);
@@ -49,7 +52,7 @@ export function LineValuesCell({
   const show = (v: string) => (format ? format(v) : v);
   return (
     <span
-      title={all.map((v) => String(show(v))).join("\n")}
+      title={all.map((v) => (formatText ? formatText(v) : String(show(v)))).join("\n")}
       className={`block min-w-0 truncate text-ink-secondary ${mono ? "font-mono text-[11.5px]" : "text-[12.5px]"}`}
     >
       {show(first)}
@@ -67,6 +70,7 @@ export function lineTextColumn<T, L>(
     pick: (line: L) => string | null;
     exportFormat?: Extract<ExportFormat, "text" | "date">;
     format?: (v: string) => ReactNode;
+    formatText?: (v: string) => string;
     mono?: boolean;
   },
 ): Column<T, L> {
@@ -82,7 +86,7 @@ export function lineTextColumn<T, L>(
     getFilterValues: (r) => values(r),
     lineValue: (_r, l) => spec.pick(l),
     exportFormat: spec.exportFormat ?? "text",
-    render: (r) => <LineValuesCell values={spec.linesOf(r).map(spec.pick)} format={spec.format} mono={spec.mono} />,
+    render: (r) => <LineValuesCell values={spec.linesOf(r).map(spec.pick)} format={spec.format} formatText={spec.formatText} mono={spec.mono} />,
   };
 }
 

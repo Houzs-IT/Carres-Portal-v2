@@ -596,8 +596,8 @@ function DetailDrawer({
                     date; operators need Processing (processing_date, the one
                     true user date) and Delivery at a glance. Both already ride
                     the list payload (HEADER). */}
-                <MetaItem k="Processing" v={<CarresDate value={row.processing_date} />} />
-                <MetaItem k="Delivery" v={<CarresDate value={row.customer_delivery_date} />} />
+                <MetaItem k="Processing" v={row.processing_date ? <CarresDate value={row.processing_date} /> : "—"} />
+                <MetaItem k="Delivery" v={row.customer_delivery_date ? <CarresDate value={row.customer_delivery_date} /> : "—"} />
                 <MetaItem
                   k="Payment"
                   v={row.payment_methods_summary || row.payment_method || "—"}
@@ -2016,11 +2016,11 @@ export function MfgSalesOrdersListV2() {
      status spellings) appears only when the server reports a non-zero count
      for it — or while it is the active filter, so the selected pill can never
      vanish from under the user. */
-  const statusPillOptions: Array<{ value: StatusTab; label: string; count: number }> = [
+  const statusPillOptions: Array<{ value: StatusTab; label: string; count?: number }> = [
     ...SO_STATUS_TABS.map(({ value, label }) => ({
       value,
       label,
-      count: counts[value] ?? 0,
+      count: data ? counts[value] ?? 0 : undefined, // no number until the counts arrive, so no tab fades as "0 orders"
     })),
     ...((counts.other ?? 0) > 0 || status === "other"
       ? [{ value: "other" as StatusTab, label: "Other", count: counts.other ?? 0 }]
@@ -2032,6 +2032,63 @@ export function MfgSalesOrdersListV2() {
     // reflects a real network round-trip. Detail queries stay warm.
     await queryClient.invalidateQueries({ queryKey: ["mfg-sales-orders"] });
   };
+
+  const summaryPanel = summaryOpen && (
+    <aside aria-label="Summary" className="carres-so-summary w-[248px] shrink-0 rounded-lg border border-border bg-surface p-3">
+      <div className="mb-2 flex h-8 items-center gap-2">
+        <span className="flex-1 text-[14px] font-semibold text-ink">Summary</span>
+        <button
+          type="button"
+          onClick={() => setSummaryOpen(false)}
+          aria-label="Hide summary"
+          title="Hide summary"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-secondary hover:bg-primary-soft hover:text-primary"
+        >
+          <ChevronLeft size={16} />
+        </button>
+      </div>
+      <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Matching orders</div>
+      <dl className="mt-1">
+        {[
+          ["Total Orders", statsPending ? "" : total.toLocaleString("en-MY"), ""],
+          ["Revenue", statsPending ? "" : fmtRm(stats.revenueSen), ""],
+          ["Outstanding", statsPending ? "" : fmtRm(stats.outstandingSen), "text-err"],
+          ["Paid", statsPending ? "" : fmtRm(stats.paidSen), "text-synced"],
+        ].map(([k, v, tone]) => (
+          <div key={k} className="flex h-8 items-center justify-between gap-3 border-b border-border last:border-b-0">
+            <dt className="text-[13px] text-ink-secondary">{k}</dt>
+            <dd className={cn("whitespace-nowrap text-[13px] font-semibold text-ink tabular-nums", tone)}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {statsFailed && (
+        <button type="button" onClick={() => void refetch()} className="mt-2 text-[12px] font-medium text-primary hover:underline">
+          Retry
+        </button>
+      )}
+      {!stats.fullSet && !statsPending && (
+        <p className="mt-2 text-[11px] text-ink-muted">Sum on this page</p>
+      )}
+    </aside>
+  );
+  const summaryToggle = (
+    <button
+      type="button"
+      data-tb="summary"
+      onClick={() => setSummaryOpen((o) => !o)}
+      aria-pressed={summaryOpen}
+      title={summaryOpen ? "Hide summary" : "Show summary"}
+      className={cn(
+        "inline-flex h-11 items-center gap-1.5 rounded-md border px-3 text-[11px] font-semibold uppercase tracking-wider transition-colors sm:h-8",
+        summaryOpen
+          ? "border-primary/40 bg-primary-soft text-primary"
+          : "border-border bg-surface text-ink-secondary hover:border-primary/40 hover:bg-primary-soft hover:text-primary",
+      )}
+    >
+      <PanelLeftOpen size={13} />
+      Summary
+    </button>
+  );
 
   return (
     <PullToRefresh onRefresh={onPullToRefresh} className="carres-so-list" /* Carres: carres/so-list.css */>
@@ -2210,44 +2267,7 @@ export function MfgSalesOrdersListV2() {
               ticked={rows.filter((r) => selectedIds.has(r.doc_no)).map((r) => ({ docNo: r.doc_no, status: r.status.toUpperCase(), customer: r.debtor_name || null }))} />
           )}
           <div className="flex items-start gap-3">
-          {summaryOpen && (
-            <aside aria-label="Summary" className="carres-so-summary w-[248px] shrink-0 rounded-lg border border-border bg-surface p-3">
-              <div className="mb-2 flex h-8 items-center gap-2">
-                <span className="flex-1 text-[14px] font-semibold text-ink">Summary</span>
-                <button
-                  type="button"
-                  onClick={() => setSummaryOpen(false)}
-                  aria-label="Hide summary"
-                  title="Hide summary"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-secondary hover:bg-primary-soft hover:text-primary"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-              </div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Matching orders</div>
-              <dl className="mt-1">
-                {[
-                  ["Total Orders", statsPending ? "" : total.toLocaleString("en-MY"), ""],
-                  ["Revenue", statsPending ? "" : fmtRm(stats.revenueSen), ""],
-                  ["Outstanding", statsPending ? "" : fmtRm(stats.outstandingSen), "text-err"],
-                  ["Paid", statsPending ? "" : fmtRm(stats.paidSen), "text-synced"],
-                ].map(([k, v, tone]) => (
-                  <div key={k} className="flex h-8 items-center justify-between gap-3 border-b border-border last:border-b-0">
-                    <dt className="text-[13px] text-ink-secondary">{k}</dt>
-                    <dd className={cn("whitespace-nowrap text-[13px] font-semibold text-ink tabular-nums", tone)}>{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              {statsFailed && (
-                <button type="button" onClick={() => void refetch()} className="mt-2 text-[12px] font-medium text-primary hover:underline">
-                  Retry
-                </button>
-              )}
-              {!stats.fullSet && !statsPending && (
-                <p className="mt-2 text-[11px] text-ink-muted">Sum on this page</p>
-              )}
-            </aside>
-          )}
+          {summaryPanel}
           <div className="min-w-0 flex-1">
           <DataTable<SoRow, SoListLine>
             /* The ONE Export (owner 2026-09-15): every order the tab, search,
@@ -2281,24 +2301,7 @@ export function MfgSalesOrdersListV2() {
               </div>
             ) : undefined}
             // Carres (owner 2026-12-09, SO-Round1; 2026-12-14 before the search box): Summary is a left panel beside the table, hidden until asked for.
-            toolbarLead={
-              <button
-                type="button"
-                data-tb="summary"
-                onClick={() => setSummaryOpen((o) => !o)}
-                aria-pressed={summaryOpen}
-                title={summaryOpen ? "Hide summary" : "Show summary"}
-                className={cn(
-                  "inline-flex h-11 items-center gap-1.5 rounded-md border px-3 text-[11px] font-semibold uppercase tracking-wider transition-colors sm:h-8",
-                  summaryOpen
-                    ? "border-primary/40 bg-primary-soft text-primary"
-                    : "border-border bg-surface text-ink-secondary hover:border-primary/40 hover:bg-primary-soft hover:text-primary",
-                )}
-              >
-                <PanelLeftOpen size={13} />
-                Summary
-              </button>
-            } // Carres
+            toolbarLead={summaryToggle} // Carres
             toolbarExtra={
               <>
                 {/* Carres (owner 2026-12-14): toolbar order, set in carres/so-list.css by data-tb:
@@ -2364,6 +2367,7 @@ export function MfgSalesOrdersListV2() {
         <>
           <div className="mb-3 flex items-center justify-between">
             <div className="flex flex-1 items-center gap-2">
+              {summaryToggle}
               <input
                 type="search"
                 value={search}
@@ -2384,6 +2388,9 @@ export function MfgSalesOrdersListV2() {
               )}
             </div>
           </div>
+          <div className="flex items-start gap-3">
+          {summaryPanel}
+          <div className="min-w-0 flex-1">
           {error ? (
             <ListErrorPanel message={(error as Error).message} />
           ) : searchTransition.resultsAreStale ? (
@@ -2397,6 +2404,8 @@ export function MfgSalesOrdersListV2() {
             onPageChange={setPageParam}
             onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
           /></>}
+          </div>
+          </div>
         </>
       )}
       </div>
