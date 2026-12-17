@@ -166,6 +166,11 @@ function DataTableInner<T, L>({
   exportXlsx, exportSheet,
   onExportPdf, onShownColumnsChange,
   toolbarExtra,
+  toolbarLead,
+  hideRowCount,
+  toolbarNote,
+  hideSearchScopeHint,
+  bottomBar,
   onColFiltersChange,
   onImport,
   caption,
@@ -2154,6 +2159,7 @@ function DataTableInner<T, L>({
       {/* ── Toolbar (always rendered; an embedded grid has none) ── */}
       <div className={cn("mb-2.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between", embedded && "hidden")}>
         <div className="flex flex-1 flex-wrap items-center gap-2 sm:gap-3">
+          {toolbarLead}
           {search && (
             <div className="w-full sm:w-72 sm:max-w-full">
               <div className="relative">
@@ -2183,7 +2189,7 @@ function DataTableInner<T, L>({
                   </span>
                 )}
               </div>
-              <SearchScopeHint
+              {!hideSearchScopeHint && <SearchScopeHint
                 scope={search.scope ?? "loaded"}
                 searching={searchBusy}
                 countPending={search.countPending}
@@ -2191,7 +2197,7 @@ function DataTableInner<T, L>({
                 loadedLimit={search.loadedLimit}
                 term={search.value}
                 className="mt-1 px-1"
-              />
+              />}
             </div>
           )}
           <ResetFiltersButton
@@ -2211,6 +2217,11 @@ function DataTableInner<T, L>({
             )}
             {rowActionsDisabled ? (
               <span className="text-ink-muted">{error ? "Unavailable" : "Loading…"}</span>
+            ) : rows && hideRowCount ? (
+              <>
+                {toolbarNote}
+                {copiedNote && <span role="status" className="text-primary">{copiedNote}</span>}
+              </>
             ) : rows ? (
               <span>
                 <span className="font-mono text-ink">{rowCount.toLocaleString()}</span>
@@ -2246,6 +2257,7 @@ function DataTableInner<T, L>({
             onClick={handleExport}
             disabled={rowActionsDisabled || exporting || !sortedRows || sortedRows.length === 0}
             className={toolbarBtn}
+            data-tb="export"
           >
             <Download size={13} />
             {exporting ? "Exporting…" : actionRows?.picked && !onExport ? `${exportLabel} (${actionRows.rows.length})` : exportLabel}
@@ -2284,17 +2296,21 @@ function DataTableInner<T, L>({
             aria-pressed={wrapText}
             title={wrapText ? "Show each row on one line" : "Wrap long text onto more lines"}
             className={cn(toolbarBtn, "hidden sm:inline-flex", wrapText && "border-primary/40 bg-primary-soft text-primary")}
+            data-tb="wrap"
           >
             <WrapText size={13} />
             Wrap
           </button>
           {fitToWidth && <FitWidthButton fit={fit} className={toolbarBtn} />}
-          <ColumnsButton
-            visibleCount={visibleCount}
-            totalCount={chooserOptions.length}
-            onClick={() => setChooserOpen(true)}
-            active={chooserOpen}
-          />
+          {/* data-tb names each toolbar button (no look of its own), so a page's own CSS can order them (Carres SO). */}
+          <span data-tb="columns" className="contents">
+            <ColumnsButton
+              visibleCount={visibleCount}
+              totalCount={chooserOptions.length}
+              onClick={() => setChooserOpen(true)}
+              active={chooserOpen}
+            />
+          </span>
         </div>
       </div>
 
@@ -2364,7 +2380,8 @@ function DataTableInner<T, L>({
             onKeyDown={handleCopyKey}
             {...cellRange.wrapProps}
             className="thin-scroll overflow-x-auto overflow-y-auto"
-            style={freezeScrollStyle}
+            /* Carres: a bottomBar sits inside the frozen box, so the rows give it its room (one 40px bar). */
+            style={bottomBar && freezeScrollStyle ? { maxHeight: freezeScrollStyle.maxHeight - 41 } : freezeScrollStyle}
           >
           <table
             className="w-full border-separate border-spacing-0 text-sm"
@@ -2740,10 +2757,10 @@ function DataTableInner<T, L>({
                   // must occlude the body content scrolling beneath it, so
                   // it needs a solid fill (the row's own bg sits on the
                   // <tr>, which doesn't paint over the sliding siblings).
-                  // Odd-row value = `surface-dim` (#ecebe2) at 35% over the
+                  // Odd-row value = `surface-dim` at 35% over the
                   // white surface, pre-blended so there's no visible seam.
                   const stickyBg =
-                    rowIdx % 2 === 0 ? "var(--hz-c-surface)" : "var(--hz-dk-row-alt, #f8f8f5)";
+                    rowIdx % 2 === 0 ? "var(--hz-c-surface)" : "var(--hz-dk-row-alt, color-mix(in srgb, rgb(var(--hz-surface-dim)) 35%, rgb(var(--hz-surface))))";
                   // A falsy key means this row has nothing to drill into: no chevron.
                   const expId = expandable ? expansionId(row) || null : null;
                   const isExpanded = expId != null && expandedRowsEffective.has(expId);
@@ -2823,7 +2840,7 @@ function DataTableInner<T, L>({
                           <td
                             style={{ width: 36, minWidth: 36, maxWidth: 36 }}
                             className={cn(
-                              "border-b border-border-subtle pl-5 text-center align-middle transition-colors group-hover:bg-[#3f6b53]/25",
+                              "border-b border-border-subtle pl-5 text-center align-middle transition-colors group-hover:bg-primary-soft",
                               cellPad
                             )}
                             onClick={(e) => e.stopPropagation()}
@@ -2847,7 +2864,7 @@ function DataTableInner<T, L>({
                           <td
                             style={{ width: 32, minWidth: 32, maxWidth: 32 }}
                             className={cn(
-                              "border-b border-border-subtle align-middle text-ink transition-colors group-hover:bg-[#3f6b53]/25",
+                              "border-b border-border-subtle align-middle text-ink transition-colors group-hover:bg-primary-soft",
                               selection ? "pl-3" : "pl-5",
                               cellPad
                             )}
@@ -2982,6 +2999,7 @@ function DataTableInner<T, L>({
             )}
           </table>
           </div>
+          {bottomBar && <div className="flex h-10 items-center border-t border-border bg-surface px-3">{bottomBar}</div>}
         </div>
       )}
 

@@ -34,9 +34,13 @@ import { salesOrderRowMenu, soOffersReopen, SO_REOPEN_FINAL_HINT } from "./row-m
 import { brandingToneForCategory, type BrandTone } from "../../lib/brandingTone";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CancelledMoneyActions } from "./CancelledMoneyActions";
+import { CarresDate } from "../../carres/carresDate";
+import { soPageCountText } from "../../carres/soPageCount";
 import {
   Plus,
   ChevronDown,
+  ChevronLeft,
+  PanelLeftOpen,
   ScanLine,
   Wrench,
   LayoutGrid,
@@ -64,7 +68,6 @@ import { overlaySoLineCoverage } from "../../vendor/scm/lib/so-coverage-overlay"
 import { StockRemarkPill, stockRemarkSortScore } from "../../components/StockRemarkPill";
 import { SoListDoCell } from "../../components/SoListDoCell";
 import { StockAdjChip } from "../../components/DocumentLinesExpansion";
-import { StatCard } from "../../components/StatCard";
 import { FilterPills } from "../../components/FilterPills";
 import {
   DataTable,
@@ -105,7 +108,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "../../lib/utils";
 import { convertToLink, transferToLabel } from "../../lib/convertScope";
 import { isCancelledDocStatus } from "../../lib/scm";
-import { OVERDUE_CLASS, OWING_CLASS, isDeliveredOwing, isPastDue } from "../../lib/tableHighlight";
+import { OVERDUE_CLASS, isDeliveredOwing, isPastDue } from "../../lib/tableHighlight";
 import { ResizableDetailDrawer } from "../../components/ResizableDetailDrawer";
 import { ItemGroupPill } from "../../vendor/scm/lib/category-badges";
 import { resolveSoLocation } from "../../lib/soLocation";
@@ -113,7 +116,7 @@ import { poCellChips } from "../../lib/soPoChips";
 import { useAuth } from "../../auth/AuthContext";
 import { canViewScmCosting, canOperateDeliveryOrders } from "../../auth/salesAccess";
 import { capability } from "../../auth/capabilities";
-import { buildVariantSummary, fmtSen, fmtDate, orderLineIdentity } from "@2990s/shared";
+import { buildVariantSummary, fmtSen, orderLineIdentity } from "@2990s/shared";
 import { soExemptionExpiryOf } from "../../lib/so-exemption-expiry";
 import { formatPhone } from "@2990s/shared/phone";
 import { customerRefOf } from '../../lib/customer-ref';
@@ -354,9 +357,12 @@ function SplitDropdown({
 function ViewToggle({
   value,
   onChange,
+  compact = false,
 }: {
   value: "table" | "cards";
   onChange: (v: "table" | "cards") => void;
+  /** Carres (owner 2026-12-11): icons only (the name shows on hover), for the table's own toolbar. */
+  compact?: boolean;
 }) {
   const btn = (which: "table" | "cards", label: string, Icon: typeof TableIcon) => {
     const active = value === which;
@@ -365,20 +371,24 @@ function ViewToggle({
         type="button"
         onClick={() => onChange(which)}
         aria-pressed={active}
+        aria-label={label}
+        title={compact ? label : undefined}
         className={cn(
-          "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
+          compact
+            ? "inline-flex h-6 w-7 items-center justify-center rounded transition-colors"
+            : "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
           active
             ? "bg-primary text-white shadow-sm"
             : "text-ink-secondary hover:bg-primary-soft hover:text-primary"
         )}
       >
         <Icon size={13} />
-        {label}
+        {!compact && label}
       </button>
     );
   };
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-stone">
+    <div className={cn("inline-flex items-center gap-0.5 rounded-md border border-border bg-surface", compact ? "h-11 p-0.5 sm:h-8" : "p-1 shadow-stone")}>
       {btn("table", "Table", TableIcon)}
       {btn("cards", "Cards", LayoutGrid)}
     </div>
@@ -424,7 +434,7 @@ function CardsGrid({ rows, onOpen }: { rows: SoRow[]; onOpen: (r: SoRow) => void
               <Badge tone={brandTone(r)} variant="soft" size="xs">
                 {brand}
               </Badge>
-              <span className="text-[11.5px] text-ink-muted">{fmtDate(r.so_date)}</span>
+              <span className="text-[11.5px] text-ink-muted"><CarresDate value={r.so_date} /></span>
             </div>
             <div className="mt-3.5 flex items-end justify-between border-t border-border-subtle pt-3">
               <div className="min-w-0">
@@ -554,38 +564,40 @@ function DetailDrawer({
               >
                 Open full page <ExternalLink size={12} />
               </button>
-              <Badge tone={st.tone} variant="solid" size="xs">
+              <Badge tone={st.tone} variant="solid" size="xs" caseless /* owner 2026-12-15: "Delivered", not "DELIVERED" */>
                 {st.label}
               </Badge>
             </div>
 
-            {/* scroll body */}
-            <div className="flex-1 overflow-y-auto px-5 py-5">
+            {/* scroll body (owner 2026-12-15): the same rules as the order page. Label beside value in normal case,
+                bold black card titles, "Not provided" for an empty fact, normal-case labels, left aligned, no lines
+                between the facts. Every Houzs word stays. */}
+            <div className="carres-so-quick flex-1 overflow-y-auto px-5 py-5" /* Carres: carres/so-list.css */>
               {/* customer + brand + date */}
               <div className="text-[19px] font-bold text-ink">{row.debtor_name || "—"}</div>
               <div className="mt-1.5 flex items-center gap-2.5">
-                <Badge tone={brandTone(row)} variant="soft" size="xs">
-                  {brandOf(row)}
+                <Badge tone={brandTone(row)} variant="soft" size="xs" caseless>
+                  {brandOf(row).charAt(0) + brandOf(row).slice(1).toLowerCase()}
                 </Badge>
                 <span className="text-[12.5px] text-ink-muted">
-                  Ordered {fmtDate(row.so_date)}
+                  Ordered <CarresDate value={row.so_date} />
                 </span>
               </div>
 
               {/* meta grid */}
-              <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-surface-2 px-4 py-4">
+              <dl className="mt-5 grid grid-cols-1 gap-y-1.5 rounded-lg border border-border bg-surface px-4 py-3.5">
                 <MetaItem k="Salesperson" v={salespersonName} />
-                <MetaItem k="Location" v={<LocationText row={row} />} />
+                <MetaItem k="Location" v={<LocationText row={row} emptyText="Not provided" />} />
                 <MetaItem k="Ref No." v={refOf(row)} mono />
                 <MetaItem k="Branding" v={brandOf(row)} />
                 <MetaItem k="Sale type" v={soSaleTypeLabel(row.sale_type)} />{/* Carres (owner 2026-11-12) */}
-                <MetaItem k="Order date" v={fmtDate(row.so_date)} />
+                <MetaItem k="Order date" v={<CarresDate value={row.so_date} />} />
                 {/* Owner 2026-07-24 — the quick view showed only the order
                     date; operators need Processing (processing_date, the one
                     true user date) and Delivery at a glance. Both already ride
                     the list payload (HEADER). */}
-                <MetaItem k="Processing" v={fmtDate(row.processing_date)} />
-                <MetaItem k="Delivery" v={fmtDate(row.customer_delivery_date)} />
+                <MetaItem k="Processing" v={<CarresDate value={row.processing_date} />} />
+                <MetaItem k="Delivery" v={<CarresDate value={row.customer_delivery_date} />} />
                 <MetaItem
                   k="Payment"
                   v={row.payment_methods_summary || row.payment_method || "—"}
@@ -595,7 +607,7 @@ function DetailDrawer({
               {/* customer & delivery card */}
               <SectionHeading>Customer &amp; delivery</SectionHeading>
               <div className="overflow-hidden rounded-lg border border-border bg-surface">
-                <div className="flex items-center gap-3 border-b border-border-subtle px-4 py-3.5">
+                <div className="flex items-center gap-3 px-4 pb-1.5 pt-3.5">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent-ink">
                     {(row.debtor_name || "C")
                       .split(/\s+/)
@@ -628,10 +640,10 @@ function DetailDrawer({
               {/* order lines */}
               <SectionHeading>Order lines</SectionHeading>
               <div className="overflow-hidden rounded-lg border border-border">
-                <div className="grid grid-cols-[minmax(0,1fr)_30px_92px_76px] gap-2 border-b border-border-subtle bg-surface-2 px-4 py-2 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
+                <div className="grid grid-cols-[minmax(0,1fr)_30px_92px_76px] gap-2 border-b border-border-strong bg-border px-4 py-2 text-[12px] font-semibold text-ink">
                   <span>Item</span>
-                  <span className="text-right">Qty</span>
-                  <span className="text-right">Amount</span>
+                  <span>Qty</span>
+                  <span>Amount</span>
                   <span>Stock</span>
                 </div>
                 {detailQ.isLoading && (
@@ -675,10 +687,10 @@ function DetailDrawer({
                           </div>
                         )}
                       </div>
-                      <span className="text-right font-money text-[12.5px] text-ink-secondary">
+                      <span className="font-money text-[12.5px] text-ink-secondary">
                         {l.qty ?? 0}
                       </span>
-                      <span className="text-right font-money text-[12.5px] font-semibold text-ink">
+                      <span className="font-money text-[12.5px] font-semibold text-ink">
                         {fmtRm(amt)}
                       </span>
                       {/* Per-line stock pill — the SAME renderer as the drill-down
@@ -791,9 +803,9 @@ function DetailDrawer({
 
 /* The free-text fallback is a create-time snapshot that no relation backs — it
    is styled apart so a guess is never indistinguishable from a real warehouse. */
-function LocationText({ row, className }: { row: SoRow; className?: string }) {
+function LocationText({ row, className, emptyText }: { row: SoRow; className?: string; emptyText?: string }) {
   const { label, isWarehouse } = resolveSoLocation(row);
-  if (!label) return <span className={cn("text-ink-secondary", className)}>—</span>;
+  if (!label) return <span className={cn(emptyText ? "text-ink-muted" : "text-ink-secondary", className)}>{emptyText ?? "—"}</span>;
   if (isWarehouse)
     return <span className={cn("text-ink-secondary", className)}>{label}</span>;
   return (
@@ -808,17 +820,16 @@ function LocationText({ row, className }: { row: SoRow; className?: string }) {
 
 function MetaItem({ k, v, mono }: { k: string; v: ReactNode; mono?: boolean }) {
   return (
-    <div>
-      <dt className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {k}
-      </dt>
+    <div className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-3">
+      <dt className="text-[12.5px] text-ink-muted">{k}</dt>
       <dd
         className={cn(
-          "mt-0.5 text-[13px] font-semibold text-ink",
-          mono && "font-mono"
+          "min-w-0 text-[13px]",
+          v === "—" ? "text-ink-muted" : "font-medium text-ink",
+          mono && v !== "—" && "font-mono"
         )}
       >
-        {v}
+        {v === "—" ? "Not provided" : v}
       </dd>
     </div>
   );
@@ -826,7 +837,7 @@ function MetaItem({ k, v, mono }: { k: string; v: ReactNode; mono?: boolean }) {
 
 function SectionHeading({ children }: { children: ReactNode }) {
   return (
-    <div className="mb-2.5 mt-6 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">
+    <div className="mb-2.5 mt-6 text-[14px] font-semibold text-ink">
       {children}
     </div>
   );
@@ -834,12 +845,10 @@ function SectionHeading({ children }: { children: ReactNode }) {
 
 function RowKV({ k, v }: { k: string; v: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 border-b border-border-subtle px-4 py-2.5 last:border-b-0">
-      <span className="w-20 shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {k}
-      </span>
-      <span className="flex-1 text-[13px] font-semibold leading-relaxed text-ink">
-        {v}
+    <div className="flex items-baseline gap-3 px-4 py-1 last:pb-3.5">
+      <span className="w-[96px] shrink-0 text-[12.5px] text-ink-muted">{k}</span>
+      <span className={cn("flex-1 text-[13px] leading-relaxed", v === "—" ? "text-ink-muted" : "font-medium text-ink")}>
+        {v === "—" ? "Not provided" : v}
       </span>
     </div>
   );
@@ -964,79 +973,67 @@ function SoLinesExpansion({ docNo }: { docNo: string }) {
     );
   }
 
-  /* 2990 drill-down parity (owner 2026-07-24): Group, per-line stock status
-     and the covering incoming PO + ETA belong ON the line — the payload has
-     carried them all along. Min-width + horizontal scroll keeps the grid
-     honest on narrow desktop panes. */
-  const grid = "grid grid-cols-[92px_minmax(220px,1fr)_56px_100px_110px_96px_92px_190px] items-start gap-2";
+  /* Carres inside view (owner 14 Dec 2026): one line per item, every column sized to its content and left
+     aligned, the long item words LAST so they never push the short facts apart. Group, per-line stock, delivered
+     and the covering incoming PO stay on the line (owner 2026-07-24). The unit price shows only when qty > 1, as
+     "{price} each" after the amount. */
+  const th = "whitespace-nowrap px-3.5 py-2 text-left font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-secondary";
+  const td = "whitespace-nowrap px-3.5 py-1.5 text-left align-middle";
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-      <div className="min-w-[880px]">
-        <div className={cn(grid, "border-b border-border-subtle bg-surface-2 px-4 py-2 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted")}>
-          <span>Group</span>
-          <span>Item</span>
-          <span className="text-right">Qty</span>
-          <span className="text-right">Unit</span>
-          <span className="text-right">Amount</span>
-          <span>Stock</span>
-          <span>Delivered</span>
-          <span>Incoming PO</span>
-        </div>
-        {items.map((l, i) => {
-          const amt = l.total_sen ?? (l.qty ?? 0) * (l.unit_price_sen ?? 0);
-          /* Item CODE first, then the variant subtitle; description dropped
-             (owner 2026-07-24) — the shared order-line rule
-             (vendor/shared/line-identity.ts). This drill-down row is the TWIN
-             of the quick-view drawer above in this same file. */
-          const { primary, secondary } = orderLineIdentity({
-            code: l.item_code,
-            description: l.description,
-            variant:
-              buildVariantSummary(l.item_group ?? "", l.variants ?? null) ||
-              (l.description2 ?? ""),
-          });
-          return (
-            <div
-              key={i}
-              className={cn(grid, "border-b border-border-subtle px-4 py-2.5 last:border-b-0")}
-            >
-              <span><ItemGroupPill group={l.item_group ?? null} /></span>
-              <div className="min-w-0">
-                <div className="text-[12.5px] font-semibold text-ink">
-                  {primary || "—"}
-                </div>
-                {secondary && (
-                  <div className="mt-0.5 text-[11px] leading-snug text-ink-secondary">
-                    {secondary}
-                  </div>
-                )}
-              </div>
-              <span className="text-right font-money text-[12px] text-ink-secondary">
-                {l.qty ?? 0}
-              </span>
-              <span className="text-right font-money text-[12px] text-ink-secondary">
-                {fmtRm(l.unit_price_sen ?? 0)}
-              </span>
-              <span className="text-right font-money text-[12px] font-semibold text-ink">
-                {fmtRm(amt)}
-              </span>
-              <span>
-                <SoStockPill line={l} />
-              </span>
-              <span><ShippedProgressPill line={l} /></span>
-              {/* The ONE shared renderer, identical to the SO detail page —
-                  the four chips are documented at sales-order.md §0.8. */}
-              <span className="min-w-0">
-                {/* The line's OWN incoming PO (bound_source_pos, off the same
-                    GET /:docNo payload) wins over the shipped-batch trace (owner
-                    2026-09-22) — the same rule as the detail page, so the drill
-                    and the detail never disagree. */}
-                <SoSourceChips line={l} coverage={coverageStateOf(coverageQ)} />
-              </span>
-            </div>
-          );
-        })}
-      </div>
+    <div className="max-w-full overflow-x-auto">
+      <table className="w-auto table-fixed border-collapse overflow-hidden rounded-lg border border-border bg-surface" data-testid="so-lines-expansion">
+        <thead className="border-b border-border bg-surface">
+          {/* Fixed widths (owner 14 Dec 2026, as Houzs's own drill-down did): every opened order's card has the same
+              columns at the same places, so several open cards line up like one table. */}
+          <tr>
+            <th className={th} style={{ width: 110, minWidth: 110 }}>Group</th>
+            <th className={th} style={{ width: 56, minWidth: 56 }}>Qty</th>
+            <th className={th} style={{ width: 150, minWidth: 150 }}>Stock</th>
+            <th className={th} style={{ width: 96, minWidth: 96 }}>Delivered</th>
+            <th className={th} style={{ width: 200, minWidth: 200 }}>Amount</th>
+            <th className={th} style={{ width: 160, minWidth: 160 }}>Incoming PO</th>
+            <th className={th} style={{ width: 520, minWidth: 520 }}>Item</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((l, i) => {
+            const qty = l.qty ?? 0;
+            const amt = l.total_sen ?? qty * (l.unit_price_sen ?? 0);
+            /* Item CODE first, then the variant subtitle; description dropped
+               (owner 2026-07-24) — the shared order-line rule
+               (vendor/shared/line-identity.ts). */
+            const { primary, secondary } = orderLineIdentity({
+              code: l.item_code,
+              description: l.description,
+              variant:
+                buildVariantSummary(l.item_group ?? "", l.variants ?? null) ||
+                (l.description2 ?? ""),
+            });
+            const whole = [primary, secondary].filter(Boolean).join(" · ");
+            return (
+              <tr key={i} className="border-b border-border-subtle last:border-b-0">
+                <td className={td}><ItemGroupPill group={l.item_group ?? null} /></td>
+                <td className={cn(td, "font-money text-[12px] text-ink")}>{qty}</td>
+                <td className={td}><SoStockPill line={l} /></td>
+                <td className={td}><ShippedProgressPill line={l} /></td>
+                <td className={cn(td, "font-money text-[12px] font-semibold text-ink")}>
+                  {fmtRm(amt)}
+                  {qty > 1 && (
+                    <span className="ml-1.5 font-normal text-ink-muted">{fmtRm(l.unit_price_sen ?? 0)} each</span>
+                  )}
+                </td>
+                {/* The ONE shared renderer, identical to the SO detail page (sales-order.md §0.8); the line's OWN
+                    incoming PO wins over the shipped-batch trace (owner 2026-09-22). */}
+                <td className={td}><SoSourceChips line={l} coverage={coverageStateOf(coverageQ)} /></td>
+                <td className={cn(td, "max-w-[520px] overflow-hidden text-ellipsis text-[12.5px]")} title={whole}>
+                  <span className="font-semibold text-ink">{primary || "—"}</span>
+                  {secondary && <span className="text-ink-secondary"> · {secondary}</span>}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -1111,6 +1108,17 @@ export function MfgSalesOrdersListV2() {
   // /scan-so/enqueue path the mobile Scan screen uses) and the draft lands in
   // this list on its own. We only toggle its visibility.
   const [showScan, setShowScan] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  /* Carres (owner 14 Dec 2026): a click on an order opens its items right under it; a double click opens the
+     quick view on the right, as a click did before. */
+  const [openRows, setOpenRows] = useState<Set<string>>(() => new Set());
+  const toggleRow = (docNo: string) =>
+    setOpenRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(docNo)) next.delete(docNo);
+      else next.add(docNo);
+      return next;
+    });
   // Multi-select → batch "Print all". Keys are doc_no (the DataTable rowKey).
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [printingDocs, setPrintingDocs] = useState(false);
@@ -1505,7 +1513,7 @@ export function MfgSalesOrdersListV2() {
       exportFormat: "date",
       getValue: (r) => r.so_date,
       render: (r) => (
-        <span className="text-[12.5px] text-ink-secondary">{fmtDate(r.so_date)}</span>
+        <span className="text-[12.5px] text-ink-secondary"><CarresDate value={r.so_date} /></span>
       ),
     },
     {
@@ -1547,7 +1555,7 @@ export function MfgSalesOrdersListV2() {
       /* HC-0122: the original delivery date (BUG-51), one rule with the detail
          listing; see lib/so-exemption-expiry.ts. */
       getValue: (r) => soExemptionExpiryOf(r) ?? "",
-      render: (r) => <span className="text-[12.5px] text-ink-secondary">{fmtDate(soExemptionExpiryOf(r))}</span>,
+      render: (r) => <span className="text-[12.5px] text-ink-secondary"><CarresDate value={soExemptionExpiryOf(r)} /></span>,
     },
     {
       key: "sales_location",
@@ -1785,9 +1793,10 @@ export function MfgSalesOrdersListV2() {
         <span
           className={cn(
             "font-money text-[13px]",
+            // Carres (owner 2026-12-14): money still owed is red and bold; nothing owed is light grey.
             (r.balance_sen_live ?? r.balance_sen) < 0
               ? "text-err"
-              : isDeliveredOwing(r.balance_sen_live ?? r.balance_sen, r.delivery_state ?? null) ? OWING_CLASS : "text-ink",
+              : (r.balance_sen_live ?? r.balance_sen) > 0 ? "font-semibold text-err" : "text-ink-muted",
           )}
           title={isDeliveredOwing(r.balance_sen_live ?? r.balance_sen, r.delivery_state ?? null) ? "Delivered, still owing" : undefined}
         >
@@ -1849,7 +1858,7 @@ export function MfgSalesOrdersListV2() {
       getValue: (r) => r.processing_date ?? "",
       render: (r) => (
         <span className="text-[12.5px] text-ink-secondary">
-          {fmtDate(r.processing_date)}
+          <CarresDate value={r.processing_date} />
         </span>
       ),
     },
@@ -1867,7 +1876,7 @@ export function MfgSalesOrdersListV2() {
         const late = isPastDue(r.customer_delivery_date, soAwaitingDelivery(r));
         return (
           <span className={cn("text-[12.5px]", late ? OVERDUE_CLASS : "text-ink-secondary")} title={late ? "Delivery date passed, not delivered yet" : undefined}>
-            {fmtDate(r.customer_delivery_date)}
+            <CarresDate value={r.customer_delivery_date} />
           </span>
         );
       },
@@ -2060,7 +2069,9 @@ export function MfgSalesOrdersListV2() {
       <div className="-mx-4 hidden pb-3 sm:-mx-6 md:block">
         <div className="px-4 sm:px-6">
           {/* Carres (owner 2026-11-19): the title alone, no eyebrow or description line. */}
+          {/* Carres (owner 2026-12-14): Houzs's compact header — the same one line under the title, less space below it. */}
           <PageHeader
+            dense
             title="Sales Orders"
             primaryAction={
               <div className="flex items-stretch">
@@ -2087,60 +2098,27 @@ export function MfgSalesOrdersListV2() {
             ]}
           />
 
-          <MrpAsOf status={mrpStatus} className="mb-2" />
+          {/* Carres (owner 2026-12-11): in the table view the MRP time sits beside the search box. */}
+          {view !== "table" && <MrpAsOf status={mrpStatus} className="mb-2" />}
 
           {/* No data-freeze-anchor here: the owner revised the SO ruling to
               match Service Cases — cards + status pills scroll away, and the
               freeze keeps only the DataTable's own toolbar + header + pager
               (the component-root default). */}
-          {/* Carres (owner 2026-11-19): the four cards fold into a closed Summary. */}
-          <details className="mb-4 rounded-lg border border-border bg-surface px-4 py-3">
-            <summary className="cursor-pointer select-none text-[13px] font-semibold text-ink-secondary">Summary</summary>
-          <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard
-              pending={statsPending} failed={statsFailed} onRetry={() => void refetch()}
-              label="Total Orders"
-              value={total.toLocaleString("en-MY")}
-              subtitle="All matching orders"
-              rail="bg-primary"
-              active
-            />
-            <StatCard
-              pending={statsPending} failed={statsFailed} onRetry={() => void refetch()}
-              label="Revenue"
-              value={fmtRm(stats.revenueSen)}
-              subtitle={stats.fullSet ? "All matching orders" : "Sum on this page"}
-              rail="bg-accent"
-            />
-            <StatCard
-              pending={statsPending} failed={statsFailed} onRetry={() => void refetch()}
-              label="Outstanding"
-              value={fmtRm(stats.outstandingSen)}
-              subtitle={stats.fullSet ? "Balance due" : "Balance on this page"}
-              tone="error"
-              rail="bg-err"
-            />
-            <StatCard
-              pending={statsPending} failed={statsFailed} onRetry={() => void refetch()}
-              label="Paid"
-              value={fmtRm(stats.paidSen)}
-              subtitle={stats.fullSet ? "Receipts to date" : "Receipts on this page"}
-              tone="success"
-              rail="bg-synced"
-            />
-          </div>
-          </details>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <FilterPills
-              options={statusPillOptions}
-              value={status}
-              onChange={(v) => setStatusChip(v)}
-            />
+          <div className="flex items-center gap-3">
+            {/* Carres (owner 2026-12-11): every tab shows; when they do not fit they go on to a second line
+                inside this box, and Table / Cards stays on the first line. */}
+            <div className="min-w-0 flex-1">
+              <FilterPills
+                options={statusPillOptions}
+                value={status}
+                onChange={(v) => setStatusChip(v)}
+              />
+            </div>
             {/* Carres (owner 2026-11-19): in the table view More Filters sits in the table's own toolbar. */}
             {view !== "table" && <SoListFilterBar q={debouncedSearch} />}
-            <div className="flex-1" />
-            <ViewToggle value={view} onChange={setView} />
+            {/* Carres (owner 2026-12-11): in the table view Table / Cards sits in the table's own toolbar. */}
+            {view !== "table" && <div className="shrink-0"><ViewToggle value={view} onChange={setView} /></div>}
           </div>
         </div>
       </div>
@@ -2231,6 +2209,46 @@ export function MfgSalesOrdersListV2() {
             <CancelledMoneyActions onDone={clearSelection}
               ticked={rows.filter((r) => selectedIds.has(r.doc_no)).map((r) => ({ docNo: r.doc_no, status: r.status.toUpperCase(), customer: r.debtor_name || null }))} />
           )}
+          <div className="flex items-start gap-3">
+          {summaryOpen && (
+            <aside aria-label="Summary" className="carres-so-summary w-[248px] shrink-0 rounded-lg border border-border bg-surface p-3">
+              <div className="mb-2 flex h-8 items-center gap-2">
+                <span className="flex-1 text-[14px] font-semibold text-ink">Summary</span>
+                <button
+                  type="button"
+                  onClick={() => setSummaryOpen(false)}
+                  aria-label="Hide summary"
+                  title="Hide summary"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-secondary hover:bg-primary-soft hover:text-primary"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+              </div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Matching orders</div>
+              <dl className="mt-1">
+                {[
+                  ["Total Orders", statsPending ? "" : total.toLocaleString("en-MY"), ""],
+                  ["Revenue", statsPending ? "" : fmtRm(stats.revenueSen), ""],
+                  ["Outstanding", statsPending ? "" : fmtRm(stats.outstandingSen), "text-err"],
+                  ["Paid", statsPending ? "" : fmtRm(stats.paidSen), "text-synced"],
+                ].map(([k, v, tone]) => (
+                  <div key={k} className="flex h-8 items-center justify-between gap-3 border-b border-border last:border-b-0">
+                    <dt className="text-[13px] text-ink-secondary">{k}</dt>
+                    <dd className={cn("whitespace-nowrap text-[13px] font-semibold text-ink tabular-nums", tone)}>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {statsFailed && (
+                <button type="button" onClick={() => void refetch()} className="mt-2 text-[12px] font-medium text-primary hover:underline">
+                  Retry
+                </button>
+              )}
+              {!stats.fullSet && !statsPending && (
+                <p className="mt-2 text-[11px] text-ink-muted">Sum on this page</p>
+              )}
+            </aside>
+          )}
+          <div className="min-w-0 flex-1">
           <DataTable<SoRow, SoListLine>
             /* The ONE Export (owner 2026-09-15): every order the tab, search,
                filters and sort match, not the page; one row per line; the
@@ -2242,7 +2260,53 @@ export function MfgSalesOrdersListV2() {
               onError: (e) => void notify({ title: "Export failed", body: e.message || "The export could not be completed.", tone: "error" }),
             }}
             tableId="sales-orders-v2"
-            toolbarExtra={<SoListFilterBar q={debouncedSearch} />} // Carres
+            /* Carres (owner 2026-12-11): no row/column counter and no search-scope line; the count line and the
+               pager sit in a bar inside the table box, under the rows. */
+            hideRowCount
+            toolbarNote={<MrpAsOf status={mrpStatus} />}
+            hideSearchScopeHint
+            bottomBar={!searchTransition.resultsAreStale ? (
+              <div className="flex w-full items-center gap-3">
+                <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink-secondary">{rows.length > 0 ? soPageCountText(rows, total) : ""}</span>
+                <div className="shrink-0 [&>div]:mt-0">
+                  <ListPager
+                    page={page}
+                    pageSize={pageSize}
+                    total={total}
+                    noun="orders"
+                    onPageChange={setPageParam}
+                    onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
+                  />
+                </div>
+              </div>
+            ) : undefined}
+            // Carres (owner 2026-12-09, SO-Round1; 2026-12-14 before the search box): Summary is a left panel beside the table, hidden until asked for.
+            toolbarLead={
+              <button
+                type="button"
+                data-tb="summary"
+                onClick={() => setSummaryOpen((o) => !o)}
+                aria-pressed={summaryOpen}
+                title={summaryOpen ? "Hide summary" : "Show summary"}
+                className={cn(
+                  "inline-flex h-11 items-center gap-1.5 rounded-md border px-3 text-[11px] font-semibold uppercase tracking-wider transition-colors sm:h-8",
+                  summaryOpen
+                    ? "border-primary/40 bg-primary-soft text-primary"
+                    : "border-border bg-surface text-ink-secondary hover:border-primary/40 hover:bg-primary-soft hover:text-primary",
+                )}
+              >
+                <PanelLeftOpen size={13} />
+                Summary
+              </button>
+            } // Carres
+            toolbarExtra={
+              <>
+                {/* Carres (owner 2026-12-14): toolbar order, set in carres/so-list.css by data-tb:
+                    More Filters · Columns · Wrap · Export · Table / Cards. Summary sits before the search box. */}
+                <span data-tb="filters" className="contents"><SoListFilterBar q={debouncedSearch} /></span>
+                <span data-tb="view" className="contents"><ViewToggle value={view} onChange={setView} compact /></span>
+              </>
+            } // Carres
             documentLabel="Sales Orders"
             layoutPresets={layoutPresets}
             rows={rows}
@@ -2253,10 +2317,13 @@ export function MfgSalesOrdersListV2() {
             getRowClassName={(r) =>
               isCancelledDocStatus(r.status) ? "dt-row-cancelled" : undefined
             }
-            onRowClick={(r) => setSelected(r)}
+            onRowClick={(r) => toggleRow(r.doc_no)} // Carres: click opens the items under the order
+            onRowDoubleClick={(r) => setSelected(r)} // Carres: double click opens the quick view
             expandable={{
               render: (r) => <SoLinesExpansion docNo={r.doc_no} />,
               rowKey: (r) => r.doc_no,
+              expandedIds: openRows,
+              onExpandedChange: setOpenRows,
             }}
             selection={{
               selectedIds,
@@ -2290,14 +2357,8 @@ export function MfgSalesOrdersListV2() {
               label: "Reset layout",
             }}
           />
-          {!searchTransition.resultsAreStale && <ListPager
-            page={page}
-            pageSize={pageSize}
-            total={total}
-            noun="orders"
-            onPageChange={setPageParam}
-            onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
-          />}
+          </div>
+          </div>
         </>
       ) : (
         <>

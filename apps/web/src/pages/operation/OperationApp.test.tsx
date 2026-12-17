@@ -24,6 +24,7 @@ vi.mock("./components/ShellTasks", () => ({
   useShellTasks: (select: (state: { open: boolean; pageHosts: number }) => unknown) => select({ open: false, pageHosts: 0 }),
 }));
 vi.mock("./tasks/PendingWorkReminder", () => ({ default: () => null }));
+vi.mock("./tasks/WorkspaceTasks", () => ({ default: () => <div data-testid="workspace-stub">workspace</div> }));
 vi.mock("./components/GlobalTopBar", () => ({
   default: () => <div data-testid="global-topbar-stub">topbar</div>,
   TopBarIcons: () => <div data-testid="topbar-icons-stub">icons</div>,
@@ -62,7 +63,8 @@ describe("OperationApp — the engine rows", () => {
   ])("%s opens the engine page %s", (path, page) => {
     renderApp(path);
     expect(screen.getByTestId("engine-stub")).toHaveAttribute("data-path", page);
-    // Houzs's own top bar is the one top row there: the Carres header and Tasks card stand down.
+    // Houzs's own top bar is the one top row there: the Carres header stands down, and there is no Tasks panel
+    // for now (owner, 15 Dec 2026); the Tasks page stays in the side menu.
     expect(screen.queryByTestId("shell-header")).toBeNull();
     expect(screen.queryByTestId("shell-tasks-stub")).toBeNull();
   });
@@ -102,9 +104,15 @@ describe("OperationApp — Carres's own pages stay", () => {
     expect(at()).toBe("/operation/sc/orders");
   });
 
-  it.each(["/operation?tab=work", "/operation?tab=leave"])("%s (retired Workspace and Leave) opens Houzs's Overview", (path) => {
-    renderApp(path);
+  it("/operation?tab=leave (retired Leave) opens Houzs's Overview", () => {
+    renderApp("/operation?tab=leave");
     expect(at()).toBe("/operation/sc/overview");
+  });
+
+  it("/operation?tab=work opens Carres's Workspace again (owner, 14 Dec 2026)", () => {
+    renderApp("/operation?tab=work");
+    expect(at()).toBe("/operation?tab=work");
+    expect(screen.getByTestId("workspace-stub")).toBeInTheDocument();
   });
 
   it("the retired Payments desk forwards to the Finance monitor with its order", () => {

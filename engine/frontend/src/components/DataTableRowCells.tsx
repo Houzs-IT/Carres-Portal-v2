@@ -87,7 +87,7 @@ function DataRowCellsInner<T>({
           typeof rawVal === "string" && rawVal !== "" ? rawVal : undefined;
         return (
           <Fragment key={c.key}>
-            {i === fillerAt && fillerCount > 0 && <td aria-hidden className="border-b border-border-subtle p-0 group-hover:bg-[#3f6b53]/25" />}
+            {i === fillerAt && fillerCount > 0 && <td aria-hidden className="border-b border-border-subtle p-0 group-hover:bg-primary-soft" />}
             <td
               data-col-key={c.key}
               style={cellStyle}
@@ -98,7 +98,7 @@ function DataRowCellsInner<T>({
                 wrapOn
                   ? "whitespace-normal break-words align-top"
                   : "overflow-hidden text-ellipsis whitespace-nowrap",
-                "group-hover:bg-[#3f6b53]/25",
+                "group-hover:bg-primary-soft",
                 c.align === "right" && "text-right",
                 c.align === "center" && "text-center",
                 i === 0 && firstColGutter && "pl-5",
@@ -114,7 +114,7 @@ function DataRowCellsInner<T>({
         );
       })}
       {fillerAt === columns.length && fillerCount > 0 && (
-        <td aria-hidden className="border-b border-border-subtle p-0 group-hover:bg-[#3f6b53]/25" />
+        <td aria-hidden className="border-b border-border-subtle p-0 group-hover:bg-primary-soft" />
       )}
     </>
   );

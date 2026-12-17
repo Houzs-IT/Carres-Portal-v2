@@ -9,7 +9,8 @@
  * sorting and shows RM on screen; the file gets ringgit (`exportValue`), never
  * sen. The Delivery Order line shape carries no money at all. */
 
-import { fmtDate, fmtSen } from "@2990s/shared";
+import { fmtSen } from "@2990s/shared";
+import { CarresDate } from "../../carres/carresDate";
 import type { Column } from "../../components/DataTable";
 import { lineSumColumn, lineTextColumn } from "../../components/dataTableLineCells";
 import { SO_LABELS, senToRinggit, type SoListLine } from "../../vendor/scm/lib/so-line-export-columns";
@@ -116,7 +117,7 @@ export function soLineColumns<R extends { lines?: SoListLine[] }>(): Record<stri
   const text = (key: string, label: string, pick: (l: SoListLine) => string | null, o: { width?: string; mono?: boolean; hidden?: boolean } = {}) =>
     lineTextColumn<R, SoListLine>({ key, label, linesOf, pick, width: o.width, mono: o.mono, defaultHidden: o.hidden, group: "Lines" });
   const date = (key: string, label: string, pick: (l: SoListLine) => string | null) =>
-    lineTextColumn<R, SoListLine>({ key, label, linesOf, pick, width: "130px", exportFormat: "date", format: (v) => fmtDate(v), defaultHidden: true, group: "Lines" });
+    lineTextColumn<R, SoListLine>({ key, label, linesOf, pick, width: "130px", exportFormat: "date", format: (v) => <CarresDate value={v} />, defaultHidden: true, group: "Lines" }); // Carres: "28 Nov, Sat" (owner 2026-12-09)
   const count = (key: string, label: string, pick: (l: SoListLine) => number | null, hidden: boolean) =>
     lineSumColumn<R, SoListLine>({ key, label, linesOf, pick, exportFormat: "number", defaultHidden: hidden, group: "Lines" });
   const money = (key: string, label: string, pick: (l: SoListLine) => number | null) =>

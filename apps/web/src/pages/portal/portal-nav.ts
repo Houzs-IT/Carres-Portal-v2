@@ -374,6 +374,8 @@ export const PORTAL_NAV: PortalNavGroup[] = [
       /* WORKSPACE — Houzs's Overview first, as in Houzs. */
       { key: "overview", label: "Overview", icon: LayoutDashboard, path: "/operation/sc/overview", section: "Workspace" },
       { key: "orders-shortcut", label: "Sales Orders", icon: ShoppingCart, mIcon: "shopping_cart", path: "/operation/sc/orders", shortcut: true, section: "Workspace" },
+      /* Carres's task table (My Task / Team Work), back on 14 Dec 2026 and named `Tasks` (owner), after Sales Orders. */
+      { key: "work", label: "Tasks", icon: ClipboardCheck, mIcon: "task_alt", section: "Workspace" },
       /* The one Workspace row shown by a grant, not a role (0645; Chew 2026-10-03,
        * Finance MASTER §3.3). It opens Houzs's own Payment Requests (the engine page Finance > Money out
        * opens too; owner 11 Nov 2026, the Houzs pages are the system), with the same count. Its own row key,
@@ -388,7 +390,7 @@ export const PORTAL_NAV: PortalNavGroup[] = [
         roles: ["operation", "principal", "hr"],
         needs: "payment-requester",
       },
-      /* No Carres Workspace (My Work / Team Work) or Leave row (owner 14-15 Nov 2026): Houzs's Overview is the home. */
+      /* No Leave row (owner 14-15 Nov 2026). */
 
       /* SERVICE CASES */
       { key: "service-quality", label: "Quality Overview", icon: ShieldCheck, path: "/operation/sc/service-quality", section: "Customer Care" },

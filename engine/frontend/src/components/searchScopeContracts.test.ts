@@ -96,7 +96,6 @@ describe("list search scope contracts", () => {
   // unknown state - otherwise "Outstanding RM 0.00" outlives the rows it
   // describes, on the six money-carrying lists at once.
   test.each([
-    "pages/scm-v2/MfgSalesOrdersListV2.tsx",
     "pages/scm-v2/SalesInvoicesListV2.tsx",
     "pages/scm-v2/PurchaseOrdersListV2.tsx",
     "pages/scm-v2/PurchaseInvoicesListV2.tsx",
@@ -117,5 +116,15 @@ describe("list search scope contracts", () => {
     const declared = contents.match(/pending=\{statsPending\}/g) ?? [];
     expect(tiles.length).toBeGreaterThan(0);
     expect(declared).toHaveLength(tiles.length);
+  });
+
+  // Carres (owner 2026-12-09): the Sales Orders KPI strip became a Summary panel beside the table. Its figures stay
+  // blank while the payload is unknown, the same contract as a KPI tile's pending state.
+  test("declares the unknown state on every Summary figure of pages/scm-v2/MfgSalesOrdersListV2.tsx", () => {
+    const contents = source("pages/scm-v2/MfgSalesOrdersListV2.tsx");
+    expect(contents).toContain("const statsPending =");
+    for (const k of ["Total Orders", "Revenue", "Outstanding", "Paid"]) {
+      expect(contents).toMatch(new RegExp(`\\["${k}", statsPending \\? "" :`));
+    }
   });
 });
