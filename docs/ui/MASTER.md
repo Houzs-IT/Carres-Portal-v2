@@ -1960,6 +1960,9 @@ A to C before showing Jess.
    (icon + word), black Doc. No. Never delete a Houzs item unless Jess says so.
 2. Change only the colours to the Carres theme. No invented Carres-only styles.
 3. Tables keep one line per row (IT rule).
+4. An empty value shows "—" on every page, as Houzs does, in tables and record pages alike (owner 17 Dec
+   2026, following Adobe Spectrum, AWS Cloudscape and the EU component library). The Carres blank-dash wrapper on
+   the Sales Orders list is retired.
 
 **B. The only Carres additions — the same on every page.**
 1. Hidden Summary panel, opened by its button. All totals and number cards live there, never as a
