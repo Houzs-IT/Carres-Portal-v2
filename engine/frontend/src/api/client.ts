@@ -297,6 +297,9 @@ function binarySignal(ms: number): AbortSignal | undefined {
   }
 }
 
+// The only types fetchBlob re-types a blob to: none of them can run script.
+const INLINE_SAFE_TYPES = new Set(["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"]);
+
 async function binaryFetch(
   url: string,
   init: RequestInit,
@@ -758,9 +761,11 @@ export const api = {
       // application/octet-stream, and window.open()/an <iframe> on such a blob
       // DOWNLOADS a PDF instead of rendering it. When the caller knows the real
       // type (from the file extension), re-type the blob so an inline view views.
-      return typeHint && (!blob.type || blob.type === "application/octet-stream")
-        ? blob.slice(0, blob.size, typeHint)
-        : blob;
+      // The hint can come from an uploader or an email sender, and an HTML/SVG
+      // blob URL runs script on this origin, so any other hint gets octet-stream
+      // (a download), and so does a blob with no type, which a tab would sniff.
+      if (blob.type && blob.type !== "application/octet-stream") return blob;
+      return blob.slice(0, blob.size, typeHint && INLINE_SAFE_TYPES.has(typeHint) ? typeHint : "application/octet-stream");
     });
   },
 
