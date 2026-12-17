@@ -2230,6 +2230,7 @@ function DataTableInner<T, L>({
                 <span className="font-mono text-ink">{visibleColumns.length}</span>
                 <span className="ml-1 text-ink-muted">of {allColumns.length} cols</span>
                 {copiedNote && <span role="status" className="ml-2 text-primary">{copiedNote}</span>}
+                {toolbarNote}
                 {onRowReorder && sort && <button type="button" className="ml-2 text-primary underline" onClick={() => { setSort(null); reportServerSort(null); }}>Clear sort to drag rows</button>}
               </span>
             ) : (
@@ -2784,7 +2785,8 @@ function DataTableInner<T, L>({
                         }}
                         onClick={
                           onRowClick || rowClickTicks
-                            ? () => {
+                            ? (e) => {
+                                if (e.detail > 1 && onRowDoubleClick) return; // the 2nd click of a double click: the double-click handler owns it
                                 if (rowClickTicks && selKey != null && !selection.isDisabled?.(selKey)) {
                                   selection.onToggle(selKey);
                                 }

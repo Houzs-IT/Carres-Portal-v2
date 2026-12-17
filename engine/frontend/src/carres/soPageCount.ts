@@ -3,7 +3,7 @@
    orders on this page, by item group; a sofa counts in sets. Words are written out in full. */
 import { badgeFor } from "../vendor/scm/lib/category-badges";
 
-type Line = { item_group?: string | null; qty?: number | null };
+type Line = { item_group?: string | null; qty?: number | null; build_key?: string | null };
 
 const FULL: Record<string, string> = { ACC: "Accessory", OTHERS: "Other" };
 const nameOf = (group: string | null | undefined): string => {
@@ -17,9 +17,14 @@ export function soPageCountText(rows: ReadonlyArray<{ lines?: ReadonlyArray<Line
   const orders = n < total ? `${n} of ${total} orders` : `${n} ${n === 1 ? "order" : "orders"}`;
   const by = new Map<string, number>();
   for (const r of rows) {
+    const builds = new Set<string>(); // a sofa build is stored as one row per module; count it once
     for (const l of r.lines ?? []) {
       const q = Number(l.qty ?? 0);
-      if (!q) continue;
+      if (!q || l.item_group?.toLowerCase() === "service") continue; // a service fee is not a piece
+      if (l.build_key) {
+        if (builds.has(l.build_key)) continue;
+        builds.add(l.build_key);
+      }
       const k = nameOf(l.item_group);
       by.set(k, (by.get(k) ?? 0) + q);
     }

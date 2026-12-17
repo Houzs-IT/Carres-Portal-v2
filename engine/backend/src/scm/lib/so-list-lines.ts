@@ -263,6 +263,7 @@ export async function attachSoLines(
         erp_item_code: text(l.item_code),
         description: item ? item.description : text(l.description),
         description2: lineDescription2(l.item_group, l.variants, l.description2),
+        build_key: ((l.variants as { buildKey?: unknown } | null)?.buildKey as string | undefined) ?? null,
         item_group: item ? item.itemGroup : text(l.item_group),
         uom: item ? item.uom : text(l.uom),
         /* A line with no warehouse of its own ships from the order's, which is

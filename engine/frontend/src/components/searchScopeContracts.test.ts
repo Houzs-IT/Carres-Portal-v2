@@ -123,8 +123,9 @@ describe("list search scope contracts", () => {
   test("declares the unknown state on every Summary figure of pages/scm-v2/MfgSalesOrdersListV2.tsx", () => {
     const contents = source("pages/scm-v2/MfgSalesOrdersListV2.tsx");
     expect(contents).toContain("const statsPending =");
-    for (const k of ["Total Orders", "Revenue", "Outstanding", "Paid"]) {
-      expect(contents).toMatch(new RegExp(`\\["${k}", statsPending \\? "" :`));
-    }
+    // Every figure row of the Summary (`["Label", value, tone],`), not a fixed list of four: a 5th row must be guarded too.
+    const figures = contents.match(/^\s*\["[A-Z][A-Za-z ]+", .*\],$/gm) ?? [];
+    expect(figures.length).toBeGreaterThanOrEqual(4);
+    for (const f of figures) expect(f).toMatch(/^\s*\["[^"]+", statsPending \? "" :/);
   });
 });
