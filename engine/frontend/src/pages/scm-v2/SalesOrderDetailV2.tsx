@@ -474,7 +474,7 @@ function ActivityRow({
 
 // ─── Order total card (dark aside hero) ────────────────────────────────────
 
-export function OrderTotalCard({
+function OrderTotalCard({
   header,
   subtotalSen,
   discountSen,
@@ -511,7 +511,7 @@ export function OrderTotalCard({
       <KeyDateRow k="Paid" v={fmtMoney(Math.max(0, totalSen - balanceSen), header.currency)} />
       <div className="flex items-center justify-between py-1">
         <span className="text-[12.5px] text-ink-muted">Balance</span>
-        <span className={cn("text-[13px] font-semibold", balanceSen !== 0 ? "text-err" : "text-ink")}>{fmtMoney(balanceSen, header.currency)}</span>
+        <span className={cn("text-[13px] font-semibold", balanceSen > 0 ? "text-err" : "text-ink")}>{fmtMoney(balanceSen, header.currency)}</span>
       </div>
     </AsideCard>
   );
