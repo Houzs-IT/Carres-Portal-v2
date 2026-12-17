@@ -1947,3 +1947,31 @@ Central Reports with module summary links remains the recorded owner direction. 
 ## 10 · Acceptance
 
 Apply UI MASTER §2.2 to complete pages: desktop/narrow, keyboard, zoom, long content, read/save/upload failures, denied access, draft retention, conflict and historical records. Use verified data; explicit TEST cases may cover failures. Never label a scenario passed merely because a screenshot exists. Importing the prototype or kit is not production verification.
+
+---
+
+## Carres on Houzs — how every engine page is adapted (OWNER-RULED 17 Dec 2026, Jess)
+
+Every chat reads this before proposing or building any engine page, and checks its work against
+A to C before showing Jess.
+
+**A. Start from Houzs as-is.**
+1. Use the Houzs page as it is: sections, words, columns, row height, header, font, buttons
+   (icon + word), black Doc. No. Never delete a Houzs item unless Jess says so.
+2. Change only the colours to the Carres theme. No invented Carres-only styles.
+3. Tables keep one line per row (IT rule).
+
+**B. The only Carres additions — the same on every page.**
+1. Hidden Summary panel, opened by its button. All totals and number cards live there, never as a
+   KPI strip above the table (Orders "Current Summary placement" applies to every module).
+2. A count line under the table.
+3. Single click expands the row's sub-table; double click opens the record page.
+4. Each module's approved Carres columns and column order (for example Sales Order default columns).
+
+**C. Anything new.**
+1. Anything not in A or B is first shown in the design preview marked `New` and waits for Jess.
+2. Once approved it is added to B in this section, in the same change.
+3. Nothing unapproved goes into a PR.
+
+**D. Progress.** Sales Order: approved (Draft PR #2402). Service Case: in review. Other pages: not
+started.
