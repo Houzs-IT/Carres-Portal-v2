@@ -3,6 +3,9 @@ import { cors } from "hono/cors";
 import { apiDoorReaches } from "./lib/api-door";
 import { apiDoorMiddleware } from "./middleware/api-door";
 import { authMiddleware } from "./middleware/auth";
+import { auditActorMiddleware, auditRouteMiddleware } from "./middleware/audit-context";
+import auditTrailRouter from "./routes/audit-trail";
+import signInFailedRouter from "./routes/public/sign-in-failed";
 import analyticsRouter from "./routes/analytics";
 import authRouter from "./routes/auth";
 import deliveryLinksRouter from "./routes/operation/delivery-links";
@@ -116,6 +119,9 @@ app.use("*", cors({
   maxAge: 600,
 }));
 
+// The audit trail (0783) places every write: the route and a request id on every request, the actor once signed in.
+app.use("*", auditRouteMiddleware);
+
 // Global error handler — ensures unhandled throws return JSON (not a
 // connection reset that causes "Failed to fetch" in the browser).
 app.onError((err, c) => {
@@ -139,6 +145,8 @@ app.route("/stripe", stripeWebhookRouter);
 // THE EXTERNAL LOGISTICS LINK (0581) — OUTSIDE the signed-in /api group: the
 // logistics company has no login. The 256-bit token is the trust boundary.
 app.route("/public/delivery-link", publicDeliveryLinkRouter);
+// A refused password (0783): the browser signs in with Supabase directly, so the sign-in page reports it here.
+app.route("/public/sign-in-failed", signInFailedRouter);
 // Staff portal accounts from the engine's Team page (owner, 14 Nov 2026) — OUTSIDE the signed-in /api group:
 // the caller is the engine Worker, and its HMAC signature over the body is the trust boundary.
 app.route("/engine/staff-accounts", engineStaffAccountsRouter);
@@ -151,6 +159,7 @@ app.route("/engine/supplier-finance", engineSupplierFinanceRouter);
 
 const api = new Hono<AppEnv>();
 api.use("*", authMiddleware);
+api.use("*", auditActorMiddleware);
 // After the caller is known: the product tables answer a role that does not see cost only on the routes where
 // this opens the door (lib/api-door.ts).
 api.use("*", apiDoorMiddleware);
@@ -158,6 +167,8 @@ api.use("*", apiDoorMiddleware);
 api.route("/analytics", analyticsRouter);
 api.route("/approvals", approvalsRouter);
 api.route("/auth", authRouter);
+// A record's change history: who, when, before and after (0783). Read-only.
+api.route("/audit-trail", auditTrailRouter);
 api.route("/dealers", dealerRouter);
 api.route("/orders", ordersRouter);
 api.route("/pwp-codes", pwpCodesRouter);
