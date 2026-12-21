@@ -89,7 +89,7 @@ On a conflict, Business wins.
   the kit in the same change — never leave two versions. The old kit files are gone
   (`UI-KIT-NEW-CHAT`, `archive/UI-KIT-*`, the `carres-design` skill, the old `ui-reference/` mocks);
   do not recreate them. `docs/ui-reference/` holds the current Sales Order visual specimen plus compact-card behaviour evidence, and `components/retired-components.test.ts` blocks new use of
-  the retired `Btn`, `Field` and `PageHeader`. Portal-wide standards ruled the same day: **an empty value shows "—" everywhere, as Houzs does (owner 17 Dec 2026; replaces the old no-dash rule)** ·
+  the retired `Btn`, `Field` and `PageHeader`. Portal-wide standards ruled the same day: **an empty table cell shows "—" as Houzs does; an empty fact on a record page reads `Not provided` (owner 21 Dec 2026; replaces the old no-dash rule)** ·
   **card titles use current 01 typography and ink** · **table separators follow current 01** · **contextual Summary/Tasks and module views follow current 03/UI MASTER; do not revive the superseded SO rail composition** · **header filter icons on hover only**.
 - **Content decides column width**, never the table width. **Expand has exactly one job.**
   **An inline second line is the only exception.**
