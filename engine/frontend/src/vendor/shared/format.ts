@@ -164,19 +164,30 @@ function dateParts(d: Date | string | number | null | undefined): DateParts | nu
   return mytParts(new Date(s));
 }
 
-/** THE date format: "2026/08/16" (year-first, owner 2026-09-25). Null-safe,
+/** THE date format: "21 Dec, Mon" (Carres, owner Dec 2026; was "2026/08/16"). Null-safe,
  *  invalid-safe, idempotent. Display only — never feed this to a date input, an
  *  API or AutoCount. */
 export const fmtDate = (d: Date | string | number | null | undefined): string => {
   const p = dateParts(d);
-  return p === null ? DASH : `${p.yyyy}/${p.mm}/${p.dd}`;
+  return p === null ? DASH : carresDay(p);
 };
+
+/* Carres (owner 9-22 Dec 2026, one date look on every page): "21 Dec, Mon", the weekday always shown. A date in
+   another year adds its year, "21 Dec 2025, Sun", so an old record is never read as this year's. */
+const CARRES_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const CARRES_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function carresDay(p: { yyyy: string; mm: string; dd: string }): string {
+  const y = Number(p.yyyy), m = Number(p.mm) - 1, dd = Number(p.dd);
+  const wk = CARRES_DAYS[new Date(Date.UTC(y, m, dd)).getUTCDay()];
+  const thisYear = new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCFullYear(); // Malaysia time
+  return `${dd} ${CARRES_MONTHS[m]}${y === thisYear ? '' : ` ${y}`}, ${wk}`;
+}
 
 /** THE date+time format: "2026/08/16 14:30". 24-hour, no comma — the same
  *  numeric, unambiguous rule as {@link fmtDate}, one export further. */
 export const fmtDateTime = (d: Date | string | number | null | undefined): string => {
   const p = dateParts(d);
-  return p === null ? DASH : `${p.yyyy}/${p.mm}/${p.dd} ${p.hh}:${p.mi}`;
+  return p === null ? DASH : `${carresDay(p)} ${p.hh}:${p.mi}`;
 };
 
 /** "13/08" — {@link fmtDate} with the YEAR trimmed, for a label that already

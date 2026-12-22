@@ -1,3 +1,4 @@
+import "../carres/list.css"; // Carres: one look for every list (owner 22 Dec 2026)
 import {
   Fragment,
   useCallback,
@@ -167,10 +168,10 @@ function DataTableInner<T, L>({
   onExportPdf, onShownColumnsChange,
   toolbarExtra,
   toolbarLead,
-  hideRowCount,
+  hideRowCount: hideRowCountProp,
   toolbarNote,
   hideSearchScopeHint,
-  bottomBar,
+  bottomBar: bottomBarProp,
   onColFiltersChange,
   onImport,
   caption,
@@ -2009,6 +2010,17 @@ function DataTableInner<T, L>({
     "inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-secondary transition-colors hover:border-primary/40 hover:bg-primary-soft hover:text-primary disabled:opacity-40 disabled:hover:border-border disabled:hover:bg-surface disabled:hover:text-ink-secondary";
 
   const rowCount = sortedRows?.length ?? 0;
+  /* Carres (owner 22 Dec 2026, blueprint B2): every list shows its count line UNDER the table. A page that brings its
+     own line (bottomBar) keeps it; any other page gets Houzs's own words, "11 rows · 7 of 14 cols", moved down there. */
+  const carresCountLine = !bottomBarProp && !embedded && rows ? (
+    <span className="text-[12.5px] text-ink-secondary">
+      <span className="font-mono text-ink">{rowCount.toLocaleString()}</span> {rowCount === 1 ? "row" : "rows"}
+      <span className="mx-1.5 text-ink-muted">·</span>
+      <span className="font-mono text-ink">{visibleColumns.length}</span> of {allColumns.length} cols
+    </span>
+  ) : null;
+  const bottomBar = bottomBarProp ?? carresCountLine;
+  const hideRowCount = hideRowCountProp || carresCountLine != null;
   const visibleCount = chooserOptions.filter((o) => !effectiveHidden.has(o.key)).length;
 
   // ── Row selection (opt-in `selection`) ─────────────────────────────────────
@@ -2154,7 +2166,7 @@ function DataTableInner<T, L>({
   const cellRange = useCellRange({ enabled: cellRangeSum, scrollRef: scrollWrapRef, rows: shownRows, columns: visibleColumns, getRowKey });
 
   return (
-    <div ref={freezeRootRef}>
+    <div ref={freezeRootRef} className="carres-list" /* Carres: carres/list.css, the look of every list */>
       {urlFilterParam && inRouter && <UrlFilterResync param={urlFilterParam} value={serializeUrlColFilters(colFilters)} />}
       {/* ── Toolbar (always rendered; an embedded grid has none) ── */}
       <div className={cn("mb-2.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between", embedded && "hidden")}>

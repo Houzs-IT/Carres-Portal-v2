@@ -22,7 +22,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { getTableLayoutsSnapshot, subscribeTableLayouts } from "../../lib/tableLayouts"; // Carres
 import "../../carres/so-list.css"; // Carres: the list's table and badge look (owner 2026-11-23)
-import { blankDashes } from "../../carres/blank-dashes"; // Carres
 import { shippedProgressColumn, ShippedProgressPill } from "./so-list-shipped-column";
 import { SO_STATUS_TABS, statusFor, type StatusTab } from "./so-list-status";
 import { SoListStatusCell } from "./SoListStatusCell";
@@ -596,11 +595,11 @@ function DetailDrawer({
                     date; operators need Processing (processing_date, the one
                     true user date) and Delivery at a glance. Both already ride
                     the list payload (HEADER). */}
-                <MetaItem k="Processing" v={row.processing_date ? <CarresDate value={row.processing_date} /> : "—"} />
-                <MetaItem k="Delivery" v={row.customer_delivery_date ? <CarresDate value={row.customer_delivery_date} /> : "—"} />
+                <MetaItem k="Processing" v={row.processing_date ? <CarresDate value={row.processing_date} /> : "Not provided"} />
+                <MetaItem k="Delivery" v={row.customer_delivery_date ? <CarresDate value={row.customer_delivery_date} /> : "Not provided"} />
                 <MetaItem
                   k="Payment"
-                  v={row.payment_methods_summary || row.payment_method || "—"}
+                  v={row.payment_methods_summary || row.payment_method || "Not provided"}
                 />
               </dl>
 
@@ -1953,7 +1952,7 @@ export function MfgSalesOrdersListV2() {
         ]
       : []),
     ...soLineColumnList,
-  ]).map(blankDashes); // Carres: an empty cell stays blank (owner 2026-11-23)
+  ]); // An empty cell shows Houzs's own "—" (owner 21 Dec 2026)
 
   /* ── Column layouts ──────────────────────────────────────────────────────
      Houzs and 2990 run their sales desks off the SAME list page but read it for

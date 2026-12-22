@@ -1,0 +1,119 @@
+/* Carres only (not part of Houzs's code): the Carres look of EVERY list (owner 22 Dec 2026: "全部改到我们之前讲好的
+   format"). It was the Sales Orders list's own look (carres/so-list.css, owner 11-15 Dec 2026); it now lives on the
+   shared table itself: components/DataTable.tsx gives its root the class carres-list and components/FilterPills.tsx
+   gives the status tabs carres-tabs, so all pages that use them follow. Every colour is a theme token (dark mode). */
+
+
+/* Status badges: soft colours (the letters stay Houzs's own font, owner 2026-12-11). */
+.carres-list [data-badge-tone] {
+  border-radius: 999px;
+}
+
+.carres-list [data-badge-tone="success"] {
+  background: var(--hz-c-synced-bg);
+  color: var(--hz-c-synced);
+}
+
+.carres-list [data-badge-tone="warning"] {
+  background: var(--hz-c-warning-bg);
+  color: var(--hz-c-warning-text);
+}
+
+.carres-list [data-badge-tone="error"] {
+  background: var(--hz-c-err-bg);
+  color: var(--hz-c-err);
+}
+
+.carres-list [data-badge-tone="neutral"] {
+  background: rgb(var(--hz-ink-muted) / 0.12);
+  color: var(--hz-c-ink-secondary);
+}
+
+/* Status tabs (owner 2026-12-11): every tab shows; a tab with 0 orders is lighter (still clickable), and when the
+   tabs do not fit on one line they go on to a second line instead of being cut off. Letters stay Houzs's own font.
+   components/FilterPills.tsx gives each tab data-count. */
+.carres-list [data-count="0"]:not(.bg-primary) {
+  opacity: 0.5;
+}
+
+.carres-tabs div:has(> [data-count]), .carres-tabs:has(> [data-count]) {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
+/* The frozen Doc. No. cell paints its own background inline, so on this page the whole row, frozen cell included,
+   turns a very light blue under the pointer (owner 2026-12-11; lighter 14 Dec 2026). */
+.carres-list tbody > tr[data-rowkey]:hover > td {
+  background-color: color-mix(in srgb, var(--hz-c-primary-soft) 50%, var(--hz-c-surface)) !important;
+}
+
+/* Table toolbar order (owner 2026-12-14): Summary before the search box; then More Filters · Columns · Wrap · Export · Table / Cards.
+   components/DataTable.tsx names each button with data-tb; elsewhere the order is Houzs's own. */
+.carres-list [data-tb="filters"] > * { order: 2; }
+.carres-list [data-tb="columns"] > * { order: 3; }
+.carres-list [data-tb="wrap"] { order: 4; }
+.carres-list [data-tb="export"] { order: 5; }
+.carres-list [data-tb="view"] > * { order: 6; margin-left: 8px; }
+
+/* Clearer contrast (owner 2026-12-14): not everything one grey.
+   1 The header is grey (the theme's border grey) with black words, so it stands apart from the white rows; no blue.
+   2 Plain white rows (no faint zebra) with a slightly darker line between rows.
+   3 Doc. No. stays Houzs black (owner 2026-12-14); supporting facts are dark grey; MYR and UOM are light grey.
+   4 Toolbar buttons have darker words and borders.
+   The money still owed in BALANCE is red and bold (its render in MfgSalesOrdersListV2.tsx). */
+.carres-list thead th {
+  background-color: var(--hz-c-border) !important;
+  color: var(--hz-c-ink);
+  border-bottom-color: var(--hz-c-border-strong);
+}
+
+.carres-list {
+  --hz-dk-row-alt: var(--hz-c-surface);
+}
+
+.carres-list tbody > tr.bg-surface-dim\/35 {
+  background-color: var(--hz-c-surface);
+}
+
+.carres-list tbody > tr[data-rowkey] > td {
+  border-bottom-color: var(--hz-c-border);
+}
+
+.carres-list td[data-col-key="currency"],
+.carres-list td[data-col-key="currency"] span,
+.carres-list td[data-col-key="uom"],
+.carres-list td[data-col-key="uom"] span {
+  color: var(--hz-c-ink-muted);
+}
+
+.carres-list [data-tb]:not(.contents):not([aria-pressed="true"]):not(:hover),
+.carres-list [data-tb].contents > :not([aria-pressed="true"]):not(:hover) {
+  border-color: var(--hz-c-border-strong);
+  color: rgb(var(--hz-ink) / 0.85);
+}
+
+/* Every column left aligned, money too (owner 14 Dec 2026: her one rule for every list, over Houzs's right-aligned
+   money). Scoped to this page; components/DataTable.tsx still right-aligns money elsewhere. */
+.carres-list table th.text-right,
+.carres-list table td.text-right {
+  text-align: left !important;
+}
+
+/* An opened order and its items are one group (owner 14 Dec 2026, the Shopify / Stripe way): the order row stays white
+   with its words bold; its items sit on one light grey band, the only grey band on the page; one dark grey line runs
+   down the left of both. No frame, no blue. DataTable marks the opened row by its chevron's aria-expanded, and draws
+   the items in the <tr> right after it. */
+.carres-list tbody > tr[data-rowkey]:has(button[aria-expanded="true"]) > td {
+  font-weight: 600;
+  border-bottom-color: transparent;
+}
+
+.carres-list tbody > tr[data-rowkey]:has(button[aria-expanded="true"]) > td:first-child,
+.carres-list tbody > tr[data-rowkey]:has(button[aria-expanded="true"]) + tr > td {
+  border-left: 3px solid var(--hz-c-ink-secondary);
+}
+
+.carres-list tbody > tr[data-rowkey]:has(button[aria-expanded="true"]) + tr > td {
+  background-color: rgb(var(--hz-surface-dim));
+  border-bottom: 1px solid var(--hz-c-border-strong);
+}

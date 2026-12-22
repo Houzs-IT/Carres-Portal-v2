@@ -22,7 +22,8 @@ export function carresDateParts(v: string | null | undefined): { day: string; we
   }
   const day = new Date(Date.UTC(y, m, d));
   if (Number.isNaN(day.getTime())) return null;
-  return { day: `${d} ${MONTHS[m]}`, weekday: DAYS[day.getUTCDay()] };
+  const thisYear = new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCFullYear(); // another year shows its year
+  return { day: `${d} ${MONTHS[m]}${y === thisYear ? "" : ` ${y}`}`, weekday: DAYS[day.getUTCDay()] };
 }
 
 /** "28 Nov, Sat" as plain text, for places that only take a string. */
