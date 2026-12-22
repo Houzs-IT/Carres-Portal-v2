@@ -1,11 +1,17 @@
 /* Carres only: the Operations PIC on a Sales Order's own page (owner Jess, 21-22 Dec 2026). Shows who follows the
    order; the Owner (scm.ops_pic.manage, Handbook "Only Jess can change the PIC") gets Change, which asks for the new
    person and a short reason. Every change is kept in the order's PIC history (routes/ops-pic.ts). */
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { useOpsPicByDocs, useOpsPicMutations, useOpsPicSettings, OPS_PIC_LABEL } from "./opsPic";
 import { useStaffLookup } from "../hooks/useStaffLookup";
 
-export function OpsPicField({ docNo, frame }: {
+/** Renders nothing where no query client is mounted (some page tests render the order page bare). */
+export function OpsPicField(props: { docNo: string; frame: (label: string, value: ReactNode, muted: boolean) => ReactNode }) {
+  return useContext(QueryClientContext) ? <OpsPicFieldInner {...props} /> : null;
+}
+
+function OpsPicFieldInner({ docNo, frame }: {
   docNo: string;
   frame: (label: string, value: ReactNode, muted: boolean) => ReactNode;
 }) {

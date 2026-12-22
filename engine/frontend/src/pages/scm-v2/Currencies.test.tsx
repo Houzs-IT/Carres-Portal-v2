@@ -39,7 +39,7 @@ describe('the currency master', () => {
     expect(within(rowOf('USD')).getByText('Active')).toBeTruthy();
     expect(within(rowOf('EUR')).getByText('Not offered')).toBeTruthy();
     /* Updated is the row's own date, in the house format. */
-    expect(within(rowOf('USD')).getByText('2026/10/28')).toBeTruthy();
+    expect(within(rowOf('USD')).getByText('28 Oct, Wed')).toBeTruthy();
     /* No Edit button repeats the double-click. */
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });

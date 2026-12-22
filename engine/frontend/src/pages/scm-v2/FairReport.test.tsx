@@ -163,7 +163,7 @@ describe('the Sales report', () => {
     expect(screen.getByRole('heading', { name: 'Sales Orders' })).toBeTruthy();
     expect(screen.getByText('2 rows')).toBeTruthy();
     expect(within(rowOf('SO-1')).getByText('Below deposit')).toBeTruthy();
-    expect(within(rowOf('SO-1')).getByText('2026/07/04')).toBeTruthy();
+    expect(within(rowOf('SO-1')).getByText('4 Jul, Sat')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'SO-1' }));
     expect(params().get('so')).toBe('SO-1');

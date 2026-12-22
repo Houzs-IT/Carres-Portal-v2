@@ -191,7 +191,7 @@ describe('AR / AP aging — by invoice', () => {
     expect(order[0]!.compareDocumentPosition(order[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(order[1]!.compareDocumentPosition(order[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     /* Due 2026/07/20, as at 2026/09/30: 72 days, 61-90. */
-    expect(order[0]!.textContent).toContain('2026/07/20');
+    expect(order[0]!.textContent).toContain('20 Jul, Mon');
     expect(order[0]!.textContent).toContain('72');
     expect(within(order[0]!).getByText('61-90')).toBeTruthy();
     /* No due date: due on its date, 2026/08/10 — 51 days, 31-60. */
