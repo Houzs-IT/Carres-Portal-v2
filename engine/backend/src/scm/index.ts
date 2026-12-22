@@ -146,6 +146,7 @@ import { deliveryRateCards } from "./routes/delivery-rate-cards";
 import { deliveryPlaces } from "./routes/delivery-places";
 import { threeplDoCharges } from "./routes/threepl-do-charges";
 import { driverLeave } from "./routes/driver-leave";
+import { opsPic } from "./routes/ops-pic"; // Carres: Operations PIC (owner 22 Dec 2026)
 import { trips } from "./routes/trips";
 import { tripScanToken } from "./routes/trip-scan-token";
 import { dpOrders } from "./routes/dp-orders";
@@ -971,6 +972,7 @@ scm.route("/threepl-do-charges", threeplDoCharges);
 // the rest of the TMS fleet masters: read = view, record/delete = edit.
 scm.use("/driver-leave/*", scmAreaGuard("scm.transportation.drivers"));
 scm.route("/driver-leave", driverLeave);
+scm.route("/ops-pic", opsPic); // Carres: Operations PIC (owner 22 Dec 2026)
 // writeBypass: a driver's GPS ping (POST /trips/:id/location) only. A Driver /
 // Helper holds view, not edit, so every ping was refused; the handler admits a
 // bypassed caller only for a trip they are crewed on (lib/tripLocation.ts).

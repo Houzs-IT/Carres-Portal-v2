@@ -5,6 +5,7 @@ import { yymmFor } from '../../services/documentRefs';
 import { isSoLineOverDelivered } from '../lib/so-remaining-by-item';
 import { activeSoEditLease, soCallerUserId, soHeaderLeaseIntent, soLineWriteLeaseMatches, soEditLeaseExpiryIso, soEditLeaseRefusal, soEditLeaseTakeoverAllowed, type SoEditLeaseRow } from '../lib/so-edit-lease';
 import { Hono } from 'hono';
+import { stampNewOrderPic, OPS_PIC_MANAGE } from './ops-pic'; // Carres: Operations PIC
 import type { Context } from 'hono';
 import { z } from 'zod';
 import { createClient } from '@supabase/supabase-js';
@@ -4866,6 +4867,13 @@ async function createSalesOrderCore(c: SoCreateContext): Promise<SoCreateOutcome
     catch (e) { /* eslint-disable-next-line no-console */ console.error('[so-allocation] post-create failed:', e); }
   }
   lap('so-alloc');
+
+  /* Carres (owner 21-22 Dec 2026): the Operations PIC who follows this order (routes/ops-pic.ts). Never fails the Save. */
+  try {
+    const pick = (body as { operationsPicId?: unknown }).operationsPicId;
+    if (companyId != null) await stampNewOrderPic(sb, Number(companyId), docNo, dateOrNull((body as { customerDeliveryDate?: unknown }).customerDeliveryDate) ?? null,
+      typeof pick === 'string' && hasHouzsPerm(c, OPS_PIC_MANAGE) ? pick : null, (c.get('user') as { id?: string } | null)?.id ?? null);
+  } catch (e) { /* eslint-disable-next-line no-console */ console.error('[ops-pic] stamp failed:', e); }
 
   /* ERP -> AutoCount write-back. Queued, never pushed inline: the AutoCount
      host must not be able to fail a salesperson's Save. No-op while the flag is
