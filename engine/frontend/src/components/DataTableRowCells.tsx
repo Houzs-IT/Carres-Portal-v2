@@ -1,13 +1,36 @@
-import { Fragment, memo, type CSSProperties, type ReactNode } from "react";
+import { Fragment, cloneElement, isValidElement, memo, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { carresDateText } from "../carres/carresDate";
 import { cn } from "../lib/utils";
 import { parsePxWidth } from "./dataTableHelpers";
 import type { Column } from "./dataTableTypes";
 
 /* One mark for "nothing here" in every table (owner 2026-09-25): a cell that
    renders nothing reads as a dash, not as a blank a user might think failed. */
-/* Carres (owner, 23 Nov 2026; Constitution "no dash anywhere on a screen"): an empty cell stays blank. */
+/* Carres (owner 21 Dec 2026, "follow current"): an empty table cell shows Houzs's "—"; a record page says Not provided. */
 const showDash = (node: ReactNode): ReactNode =>
-  node == null || node === "" || node === false ? null : node;
+  node == null || node === "" || node === false ? "—" : carresDateCell(node);
+
+/* Carres (owner 9-22 Dec 2026, one date look on every list): a cell that shows only a date, "2026/08/16" or
+   "2026/08/16 14:30" (the shared fmtDate / fmtDateTime), shows "16 Aug, Sun" / "16 Aug, Sun 14:30" on screen.
+   Screen only: Export, filters, sorting and every other reader keep the column's own value. */
+const YMD = /^(\d{4})\/(\d{2})\/(\d{2})( \d{2}:\d{2})?$/;
+function carresDateString(v: string): string | null {
+  const m = YMD.exec(v.trim());
+  if (!m) return null;
+  const t = carresDateText(`${m[1]}-${m[2]}-${m[3]}`);
+  return t ? `${t}${m[4] ?? ""}` : null;
+}
+function carresDateCell(node: ReactNode): ReactNode {
+  if (typeof node === "string") return carresDateString(node) ?? node;
+  if (isValidElement(node)) {
+    const kids = (node.props as { children?: ReactNode }).children;
+    if (typeof kids === "string") {
+      const t = carresDateString(kids);
+      if (t) return cloneElement(node as ReactElement<{ children?: ReactNode }>, undefined, t);
+    }
+  }
+  return node;
+}
 
 /* SCROLL PERF (owner 2026-10-21 "滚动变顺" step 2): the DATA cells of one row.
    The <tr>, its selection checkbox, expand chevron, click/drag handlers and

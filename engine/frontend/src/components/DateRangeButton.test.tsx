@@ -28,7 +28,7 @@ const trigger = () => screen.getByRole('button', { name: /^Document dates:/ });
 describe('DateRangeButton — the button', () => {
   test('names the range with fmtDate and the preset it matches', () => {
     render(<Harness initial={{ from: '2025-11-03', to: '2026-11-03' }} />);
-    expect(trigger().textContent).toContain('3 Nov 2025, Mon – 3 Nov, Tue');
+    expect(trigger().textContent).toContain('2025/11/03 – 2026/11/03');
     expect(trigger().textContent).toContain('Last 12 months');
   });
 
@@ -39,7 +39,7 @@ describe('DateRangeButton — the button', () => {
 
   test('a single day, and every date', () => {
     const { unmount } = render(<Harness initial={{ from: '2026-10-05', to: '2026-10-05' }} />);
-    expect(trigger().textContent).toContain('5 Oct, Mon');
+    expect(trigger().textContent).toContain('2026/10/05');
     expect(trigger().textContent).not.toContain('–');
     unmount();
     render(<Harness initial={{ from: '', to: '' }} />);
@@ -75,16 +75,16 @@ describe('DateRangeButton — the popover', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Previous month' }));
     expect(within(dialog).getByText('October 2026')).toBeTruthy();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: '5 Oct, Mon' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '2026/10/05' }));
     // From moves to the 5th; To (the 3rd of November) is still after it, so it stays.
     expect(onChange).toHaveBeenLastCalledWith('2026-10-05', '2026-11-03');
     expect(within(dialog).getByRole('status').textContent).toContain('now pick the end date');
 
-    fireEvent.click(within(dialog).getByRole('button', { name: '12 Oct, Mon' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '2026/10/12' }));
     expect(onChange).toHaveBeenLastCalledWith('2026-10-05', '2026-10-12');
     expect(within(dialog).getByRole('status').textContent).toBe('8 days');
-    expect(within(dialog).getByRole('button', { name: '5 Oct, Mon' }).getAttribute('aria-pressed')).toBe('true');
-    expect(within(dialog).getByRole('button', { name: '12 Oct, Mon' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(dialog).getByRole('button', { name: '2026/10/05' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(dialog).getByRole('button', { name: '2026/10/12' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   test('a day before From restarts the range on that day', () => {
@@ -92,8 +92,8 @@ describe('DateRangeButton — the popover', () => {
     render(<Harness initial={{ from: '2026-11-02', to: '2026-11-03' }} onChange={onChange} />);
     fireEvent.click(trigger());
     const dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: '2 Nov, Mon' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: '1 Nov, Sun' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '2026/11/02' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '2026/11/01' }));
     expect(onChange).toHaveBeenLastCalledWith('2026-11-01', '2026-11-01');
   });
 

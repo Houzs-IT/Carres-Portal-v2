@@ -47,7 +47,7 @@ describe("a 3PL company on the Supplier Platform (owner, 19 Nov 2026)", () => {
       code: "X", description: "X", description2: null, qty: 1, uom: "UNIT", category: "mattress", variant: null, stock, poEta, poNos: null, incoming: [] });
     const job = (items: ReturnType<typeof item>[]) => ({ ...base, items });
     expect(stockBadge(job([item("READY"), item("READY")])).label).toBe("Ready to deliver");
-    expect(stockBadge(job([item("READY"), item("PENDING", "2026-11-25"), item("PARTIAL", "2026-11-28")])).label).toBe("Goods due 28 Nov, Sat");
+    expect(stockBadge(job([item("READY"), item("PENDING", "2026-11-25"), item("PARTIAL", "2026-11-28")])).label).toBe("Goods due 2026/11/28");
     expect(stockBadge(job([item("PENDING")])).label).toBe("Not in stock yet");
     expect(stockBadge(job([])).label).toBe("No goods listed");
   });
@@ -73,7 +73,7 @@ describe("a 3PL company on the Supplier Platform (owner, 19 Nov 2026)", () => {
       line("PENDING", [{ po: "CR-PO-2611-004", eta: "2026-11-24" }]),
       line("PENDING", [{ po: "CR-PO-2611-004", eta: "2026-11-24" }, { po: "CR-PO-9", eta: null }]),
     ] };
-    expect(incomingOf(j)).toBe("CR-PO-2611-004 ETA 24 Nov, Tue, CR-PO-9");
+    expect(incomingOf(j)).toBe("CR-PO-2611-004 ETA 2026/11/24, CR-PO-9");
     expect(incomingOf({ ...base, items: [line("READY", [{ po: "CR-PO-1", eta: "2026-11-01" }])] })).toBe("");
   });
 });
