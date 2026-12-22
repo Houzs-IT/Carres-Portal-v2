@@ -168,12 +168,14 @@ function dateParts(d: Date | string | number | null | undefined): DateParts | nu
  *  invalid-safe, idempotent. Display only — never feed this to a date input, an
  *  API or AutoCount. */
 export const fmtDate = (d: Date | string | number | null | undefined): string => {
+  if (typeof d === 'string' && CARRES_SHOWN.test(d.trim())) return d.trim(); // already shown once: unchanged
   const p = dateParts(d);
   return p === null ? DASH : carresDay(p);
 };
 
 /* Carres (owner 9-22 Dec 2026, one date look on every page): "21 Dec, Mon", the weekday always shown. A date in
    another year adds its year, "21 Dec 2025, Sun", so an old record is never read as this year's. */
+const CARRES_SHOWN = /^\d{1,2} [A-Z][a-z]{2}( \d{4})?, [A-Z][a-z]{2}( \d{2}:\d{2})?$/;
 const CARRES_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const CARRES_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function carresDay(p: { yyyy: string; mm: string; dd: string }): string {
@@ -186,6 +188,7 @@ function carresDay(p: { yyyy: string; mm: string; dd: string }): string {
 /** THE date+time format: "2026/08/16 14:30". 24-hour, no comma — the same
  *  numeric, unambiguous rule as {@link fmtDate}, one export further. */
 export const fmtDateTime = (d: Date | string | number | null | undefined): string => {
+  if (typeof d === 'string' && CARRES_SHOWN.test(d.trim())) return d.trim();
   const p = dateParts(d);
   return p === null ? DASH : `${carresDay(p)} ${p.hh}:${p.mi}`;
 };

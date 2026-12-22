@@ -48,9 +48,9 @@ afterEach(cleanup);
 
 describe("filter summary text", () => {
   it("spells out a date range, a preset, a number range and ticked values", () => {
-    expect(describeFilterValues(["\u0001dateRange:2026-11-06..2026-11-10"])).toBe("2026/11/06 – 2026/11/10");
-    expect(describeFilterValues(["\u0001dateRange:..2026-11-10"])).toBe("until 2026/11/10");
-    expect(describeFilterValues(["\u0001dateRange:2026-11-06.."])).toBe("from 2026/11/06");
+    expect(describeFilterValues(["\u0001dateRange:2026-11-06..2026-11-10"])).toBe("6 Nov, Fri – 10 Nov, Tue");
+    expect(describeFilterValues(["\u0001dateRange:..2026-11-10"])).toBe("until 10 Nov, Tue");
+    expect(describeFilterValues(["\u0001dateRange:2026-11-06.."])).toBe("from 6 Nov, Fri");
     expect(describeFilterValues(["\u0001preset:thisWeek"])).toBe("This Week");
     expect(describeFilterValues(["\u0001numRange:10.."])).toBe("at least 10");
     expect(describeFilterValues(["Open", "—"])).toBe("Open, (blank)");
@@ -69,7 +69,7 @@ describe("DataTable empty state when filters hide every row", () => {
     openWithFunnel("fe-funnel");
     render(<DataTable tableId="fe-funnel" columns={columns} rows={rows} getRowKey={(r) => r.id} emptyLabel="No orders need delivering in this view." />);
     const notice = await screen.findByTestId("filtered-empty");
-    expect(notice.textContent).toContain("3 rows hidden by your filters: Delivery Date (2026/11/06 – 2026/11/10).");
+    expect(notice.textContent).toContain("3 rows hidden by your filters: Delivery Date (6 Nov, Fri – 10 Nov, Tue).");
     expect(screen.queryByText("No orders need delivering in this view.")).toBeNull();
 
     fireEvent.click(within(notice).getByRole("button", { name: "Clear filters" }));
@@ -83,7 +83,7 @@ describe("DataTable empty state when filters hide every row", () => {
     openWithFunnel("fe-mobile");
     render(<DataTable tableId="fe-mobile" columns={columns} rows={rows} getRowKey={(r) => r.id} emptyLabel="Nothing here" />);
     const notice = await screen.findByTestId("filtered-empty");
-    expect(notice.textContent).toContain("3 rows hidden by your filters: Delivery Date (2026/11/06 – 2026/11/10).");
+    expect(notice.textContent).toContain("3 rows hidden by your filters: Delivery Date (6 Nov, Fri – 10 Nov, Tue).");
     expect(screen.queryByText("Nothing here")).toBeNull();
   });
 
