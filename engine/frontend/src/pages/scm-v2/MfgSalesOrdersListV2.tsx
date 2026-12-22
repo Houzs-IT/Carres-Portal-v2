@@ -85,6 +85,7 @@ import { PullToRefresh } from "../../components/PullToRefresh";
 import { ListErrorPanel, SearchPendingPanel, SearchProgress } from "../../components/SearchProgress";
 import { SearchScopeHint } from "../../components/SearchScopeHint";
 import { useStaffLookup } from "../../hooks/useStaffLookup";
+import { OPS_PIC_LABEL, useOpsPicByDocs } from "../../carres/opsPic"; // Carres
 import { useBranding } from "../../hooks/useBranding";
 import { getBrandingCompanyCode } from "../../lib/branding";
 import { brandingLabel, isPlaceholderBrandText } from "../../vendor/shared/so-branding-label";
@@ -1179,6 +1180,8 @@ export function MfgSalesOrdersListV2() {
   // rows are rendered verbatim — NO client re-filter / re-sort (that would be
   // wrong on a partial page).
   const { rows, mrp: mrpStatus } = useEnrichedSoListRows((data?.salesOrders ?? []) as SoRow[], !listLoading); // SHIPPED chips + stored placeholders; deferred MRP heals 4 fields a beat later
+  /* Carres (owner 21-22 Dec 2026): the Operations PIC of each order on the page (carres/opsPic.ts). */
+  const { data: opsPicByDoc } = useOpsPicByDocs(rows.map((r) => r.doc_no));
   const total = data?.total ?? 0;
   /* A deep-linked or stale ?page= past the filtered set's last page (page 70 of
      a 3-page filter) falls back to the last page once the real total is in. */
@@ -1526,6 +1529,20 @@ export function MfgSalesOrdersListV2() {
       render: (r) => (
         <span className="text-[13px] font-semibold text-ink">
           {r.debtor_name || "—"}
+        </span>
+      ),
+    },
+    /* Carres (owner 21-22 Dec 2026): the Operation person who follows the order, after the customer. */
+    {
+      key: "operations_pic",
+      group: "Basic",
+      label: OPS_PIC_LABEL,
+      width: "132px",
+      disableSort: true,
+      getValue: (r) => salespersonNameOf(null, opsPicByDoc?.[r.doc_no] ?? null, ""),
+      render: (r) => (
+        <span className="text-[12.5px] text-ink-secondary">
+          {salespersonNameOf(null, opsPicByDoc?.[r.doc_no] ?? null, "Not assigned")}
         </span>
       ),
     },
@@ -2003,7 +2020,8 @@ export function MfgSalesOrdersListV2() {
         hint: "AutoCount: SALES ORDER DETAILS-SALES",
         companyCode: "HOUZS",
         isDefault: !is2990,
-        columns: SO_AUTOCOUNT_KEYS,
+        /* Carres (owner 21-22 Dec 2026): Operations PIC right after the customer. */
+        columns: SO_AUTOCOUNT_KEYS.flatMap((k) => (k === "debtor_name" ? [k, "operations_pic"] : [k])),
       },
       { id: "so-autocount", label: "AutoCount: SALES ORDER DETAILS-SALES", hint: "One row per line in the Export", columns: SO_AUTOCOUNT_KEYS },
     ];

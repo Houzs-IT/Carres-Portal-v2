@@ -24,6 +24,7 @@ import { PosPinCard } from "./PosPinCard";
 import { FieldPinCard } from "./FieldPinCard";
 import { showsPosPinCard } from "./posPinEligibility";
 import type { TeamMember, Department, Position, Role } from "../../types";
+import { OpsPicHandoverCard, useOpsPicOpenCount } from "../../carres/OpsPicHandoverCard"; // Carres
 import { empCode, statusBadgeProps, divisionOf, roleOptions, Eyebrow, SegmentedTabs, FIELD_SELECT_CLS } from "./teamShared";
 import { isExternalPosition, EXTERNAL_POSITION_MESSAGE } from "../../lib/externalPosition";
 
@@ -143,6 +144,9 @@ export function TeamMemberProfile({
   const savedShowroomId =
     (scmStaff.data?.staff ?? []).find((r) => Number(r.userId) === Number(member.id))
       ?.showroomWarehouseId ?? "";
+  /* Carres (owner 21-22 Dec 2026): this member's scm.staff id, for the Operations PIC hand-over. */
+  const memberStaffId = (scmStaff.data?.staff ?? []).find((r) => Number(r.userId) === Number(member.id))?.id ?? null;
+  const { data: opsPicOpen } = useOpsPicOpenCount(memberStaffId);
   // null = untouched, so the field follows the saved value as soon as it loads.
   const [showroomDraft, setShowroomDraft] = useState<string | null>(null);
   const showroomId = showroomDraft ?? savedShowroomId;
@@ -342,6 +346,11 @@ export function TeamMemberProfile({
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Could not enable the account");
       }
+      return;
+    }
+    /* Carres (owner 21-22 Dec 2026): nobody leaves with orders still on their name. */
+    if (opsPicOpen) {
+      await dialog.confirm(`${member.name || member.email} still follows ${opsPicOpen} open ${opsPicOpen === 1 ? "order" : "orders"} as Operations PIC. Move them in Hand over orders first.`);
       return;
     }
     const reason = await dialog.prompt({
@@ -669,6 +678,9 @@ export function TeamMemberProfile({
               </div>
             </div>
           )}
+
+          {/* Carres (owner 21-22 Dec 2026): hand over the orders this member follows as Operations PIC. */}
+          {tab === "details" && <OpsPicHandoverCard staffId={memberStaffId} Eyebrow={Eyebrow} />}
 
           {tab === "details" && showPosPin && (
             <PosPinCard

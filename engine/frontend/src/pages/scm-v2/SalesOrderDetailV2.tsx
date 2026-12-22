@@ -121,6 +121,7 @@ import { companyUsesShowroomSale } from "../../carres/salePlace";
 import { soSaleTypeLabel } from "../../vendor/shared/so-sale-type";
 import { soStreetTail } from "../../vendor/scm/lib/order-address";
 import "../../carres/so-detail.css"; // Carres: order page section titles and line-items header (owner 2026-12-15)
+import { OpsPicField } from "../../carres/OpsPicField"; // Carres
 // ─── Row types (subset — see MfgSalesOrdersList.tsx for the full SoRow) ────
 
 type SoHeader = {
@@ -1391,6 +1392,8 @@ function SalesOrderDetailV2ReadOnly() {
                     !salesOrder.agent && !salesOrder.salesperson_id
                   }
                 />
+                {/* Carres (owner 21-22 Dec 2026): the Operation person who follows this order. */}
+                <OpsPicField docNo={salesOrder.doc_no} frame={(label, value, muted) => <Field label={label} value={value} muted={muted} />} />
                 {/* Who else may see and edit this order. Hidden from viewers
                     when it is shared with nobody; editable in place for
                     scm.so.attribute_other. */}
