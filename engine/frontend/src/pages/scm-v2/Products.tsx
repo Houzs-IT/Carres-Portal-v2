@@ -5,7 +5,7 @@
 //
 // Reskinned to the app design system (batch 3): the bespoke grey "framed
 // card" .page wrapper is gone — the page is full-bleed on the app background
-// and the header/tab rail ride the shared <PageHeader>. Buttons come from
+// and the header/tab rail ride the shared <PageHeader dense>. Buttons come from
 // ../../components/Button. Chrome is Tailwind design tokens (bg-surface,
 // border-border, text-ink, bg-primary…); the kept module.css holds only the
 // repeated CONTENT primitives (tables, drawers, modals, fields, maint rows).
@@ -160,8 +160,7 @@ export const Products = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Master data"
+      <PageHeader dense
         title="Products"
         actions={
           /* Tab rail — reskinned to the reference FilterPills slab (same seat

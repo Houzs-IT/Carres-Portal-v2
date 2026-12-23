@@ -264,13 +264,21 @@ opsPic.get('/by-docs', async (c) => {
   const co = requireActiveCompanyId(c);
   if (!co.ok) return c.json(co.refusal, 409);
   const docs = (c.req.query('docNos') ?? '').split(',').map((d) => d.trim()).filter(Boolean).slice(0, 500);
-  if (docs.length === 0) return c.json({ pic: {} });
+  if (docs.length === 0) return c.json({ pic: {}, names: {} });
   const { data, error } = await scopeToCompanyId(
     c.get('supabase').from('mfg_sales_orders').select('doc_no, operations_pic_id').in('doc_no', docs), co.companyId);
   if (error) return c.json({ error: 'load_failed', reason: error.message }, 500);
   const pic: Record<string, string | null> = {};
   for (const r of (data ?? []) as Row[]) pic[String(r.doc_no)] = (r.operations_pic_id as string | null) ?? null;
-  return c.json({ pic });
+  // Carres (owner 2026-12-23): the names too, so every page that follows a Sales Order (Delivery Orders,
+  // Invoices, Purchase Orders, Goods Received, Returns, Payments) shows the same person without its own lookup.
+  const ids = [...new Set(Object.values(pic).filter((v): v is string => !!v))];
+  const names: Record<string, string> = {};
+  if (ids.length > 0) {
+    const { data: staff } = await c.get('supabase').from('staff').select('id, name').in('id', ids);
+    for (const s of (staff ?? []) as Row[]) names[String(s.id)] = String(s.name ?? '');
+  }
+  return c.json({ pic, names });
 });
 
 // GET /ops-pic/history/:docNo — who followed this order, and when it changed.

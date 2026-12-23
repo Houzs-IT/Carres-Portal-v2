@@ -6,7 +6,7 @@
 //     ↔ THEIR `supplier_sku` (whatever the supplier calls it)
 //
 // UI: design-system reskin (2026-07-16) — full-bleed on the app background,
-// shared <PageHeader>, local <Button>, Ink & Petrol Tailwind tokens for the
+// shared <PageHeader dense>, local <Button>, Ink & Petrol Tailwind tokens for the
 // chips / search / banner / pagination. The right-side drawer + modal still
 // use the shared Suppliers.module.css content primitives (that module is
 // imported by ~20 scm-v2 pages, so its classes are deliberately left intact).
@@ -268,12 +268,8 @@ export const Suppliers = () => {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Purchasing"
+      <PageHeader dense
         title="Suppliers"
-        description={
-          isLoading ? 'Loading suppliers…' : `${total} supplier${total === 1 ? '' : 's'}`
-        }
         primaryAction={
           <div className="flex items-stretch gap-2">
             {selectedIds.size > 0 && (
@@ -343,6 +339,14 @@ export const Suppliers = () => {
             and silently hide matches on other pages. Column sort / filters /
             show-hide still operate on the loaded page. */}
         <DataGridCompat
+          pager={!searchTransition.resultsAreStale && <ListPager
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          noun="suppliers"
+          onPageChange={setPage}
+          onPageSizeChange={(n) => { setPageSize(n); setPage(0); }}
+        />} // Carres (owner 2026-12-23): pager on the count line inside the table box
           rows={searchTransition.resultsAreStale ? [] : rows}
           columns={columns}
           storageKey="dg-suppliers"
@@ -359,14 +363,6 @@ export const Suppliers = () => {
           selectable={{ selectedKeys: selectedIds, onToggle: toggle, onToggleAll: toggleAll }}
         />
 
-        {!searchTransition.resultsAreStale && <ListPager
-          page={page}
-          pageSize={pageSize}
-          total={total}
-          noun="suppliers"
-          onPageChange={setPage}
-          onPageSizeChange={(n) => { setPageSize(n); setPage(0); }}
-        />}
       </div>
 
       {creating && (

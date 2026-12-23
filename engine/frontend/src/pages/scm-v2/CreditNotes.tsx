@@ -312,8 +312,7 @@ export const CreditNotes = ({ side = 'AR' }: { side?: NoteSide }) => {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow={side === 'AP' ? 'Finance · Money out' : 'Finance · Money in'} title={page.title}
-        description={page.description}
+      <PageHeader dense title={page.title}
         actions={side === 'AP' && view !== 'debit' ? (
           <>
             <input ref={scanRef} type="file" multiple accept={PV_FILE_ACCEPT} style={{ display: 'none' }} aria-label="Supplier credit note pages"

@@ -85,6 +85,7 @@ import { VerificationOutcomeChips } from "../components/assr/VerificationOutcome
 import { DeliveryByCard } from "./ServiceCaseDeliveryBy";
 import { ExpandableText } from "../components/ExpandableText";
 import { StatCard } from "../components/StatCard";
+import { CarresSummary } from "../carres/summarySlot";
 import { useQuery } from "../hooks/useQuery";
 import { useSearchResultTransition } from "../hooks/useServerSearch";
 import { useToast } from "../hooks/useToast";
@@ -163,6 +164,8 @@ import {
 } from "../lib/assrProductCategories";
 import { todayMyt } from "../vendor/scm/lib/dates";
 import { FormTouchScope, useFormGuard } from "../hooks/useLeaveGuard";
+import { useOpsPicNames } from "../carres/opsPic";
+import { opsPicColumn, withOpsPicColumn } from "../carres/opsPicColumn";
 
 type StageFilter = "ALL" | AssrStage;
 
@@ -410,10 +413,8 @@ export function ServiceCases() {
   return (
     <div>
       {view !== "settings" && (
-        <PageHeader
-          eyebrow="Operations · Service"
+        <PageHeader dense
           title={VIEW_HEADER[view].title}
-          description={VIEW_HEADER[view].description}
           primaryAction={
             view === "cases" ? (
               <Button
@@ -589,7 +590,13 @@ function CasesView({
     setBulkSelected(next);
   }
 
-  const columns: Column<AssrCase>[] = [
+  // Carres (owner 2026-12-23): the Operations PIC of this row's Sales Order(s).
+
+  const soDocsOfRow = (r: AssrCase) => (r.doc_no ? [r.doc_no] : []);
+
+  const opsPicName = useOpsPicNames((list.data?.data ?? []).flatMap(soDocsOfRow));
+
+  const baseColumns: Column<AssrCase>[] = [
     {
       key: "_select",
       label: "",
@@ -961,6 +968,8 @@ function CasesView({
     ...STAGE_COLUMNS,
   ];
 
+  const columns = withOpsPicColumn(baseColumns, "doc_no", opsPicColumn(soDocsOfRow, opsPicName));
+
   return (
     <div>
       {creditorFilter && (
@@ -1309,7 +1318,7 @@ function StageStatStrip({
   return (
     <div className="mb-4 space-y-3">
       {/* Summary KPIs — Open / SLA Risk / Avg Resolution / Completed. */}
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard
           label="Open Cases"
           value={ready ? openCount.toLocaleString() : "—"}
@@ -1335,7 +1344,7 @@ function StageStatStrip({
           subtitle={sub("closed cases")}
           rail="bg-synced"
         />
-      </div>
+      </CarresSummary>
 
       {/* Stage funnel — click a stage to filter; click again (or All) to clear. */}
       <div className="rounded-xl border border-border bg-surface p-4 shadow-stone">

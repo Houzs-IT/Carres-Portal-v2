@@ -27,8 +27,6 @@ import {
   ChevronDown,
   Truck,
   Receipt,
-  LayoutGrid,
-  Table as TableIcon,
   X as XIcon,
   ExternalLink,
   Edit3,
@@ -42,6 +40,7 @@ import { PrintPreviewBatchModal, usePrintPreview } from "../../components/scm-v2
 import type { PdfAction } from "../../vendor/scm/lib/pdf-common";
 import { PageHeader } from "../../components/Layout";
 import { StatCard } from "../../components/StatCard";
+import { CarresSummary } from "../../carres/summarySlot";
 import { FilterPills } from "../../components/FilterPills";
 import { DataTable, type Column } from "../../components/DataTable";
 import {
@@ -84,6 +83,9 @@ import {
 import { fetchDeliveryReturnExportRows } from "../../vendor/scm/lib/return-list-export";
 import { returnGridColumns, type ReturnColumnValues } from "./return-list-line-columns";
 import { todayMyt } from "../../vendor/scm/lib/dates";
+import { ViewToggle } from "../../components/ListViewToggle";
+import { useOpsPicNames } from "../../carres/opsPic";
+import { opsPicColumn, withOpsPicColumn } from "../../carres/opsPicColumn";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 // Subset of the DR header (see DeliveryReturnsList.tsx for the full 40-field
@@ -269,39 +271,6 @@ function SplitDropdown({
   );
 }
 
-function ViewToggle({
-  value,
-  onChange,
-}: {
-  value: "table" | "cards";
-  onChange: (v: "table" | "cards") => void;
-}) {
-  const btn = (which: "table" | "cards", label: string, Icon: typeof TableIcon) => {
-    const active = value === which;
-    return (
-      <button
-        type="button"
-        onClick={() => onChange(which)}
-        aria-pressed={active}
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
-          active
-            ? "bg-primary text-white shadow-sm"
-            : "text-ink-secondary hover:bg-primary-soft hover:text-primary"
-        )}
-      >
-        <Icon size={13} />
-        {label}
-      </button>
-    );
-  };
-  return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-stone">
-      {btn("table", "Table", TableIcon)}
-      {btn("cards", "Cards", LayoutGrid)}
-    </div>
-  );
-}
 
 // ─── Cards grid (shared shape with DO V2 — DR shows reason + refund) ───────
 
@@ -1136,7 +1105,10 @@ export function DeliveryReturnsListV2() {
     exportValue: (r: DrRow) => senToRinggit(sen(r) ?? 0, 2),
     exportFormat: "money" as const,
   });
-  const columns: Column<DrRow, DrGridLine>[] = [
+  // Carres (owner 2026-12-23): the Operations PIC of this row's Sales Order(s).
+  const soDocsOfRow = (r: DrRow) => (r.so_doc_no ? [r.so_doc_no] : []);
+  const opsPicName = useOpsPicNames(filtered.flatMap(soDocsOfRow));
+  const baseColumns: Column<DrRow, DrGridLine>[] = [
     ...returnGridColumns<DrRow, DrGridLine>(DR_LINE_COLUMNS, columnValues, linesOfDr, "doc_no"),
     {
       key: "salesperson",
@@ -1438,6 +1410,7 @@ export function DeliveryReturnsListV2() {
         ] satisfies Column<DrRow, DrGridLine>[])
       : ([] satisfies Column<DrRow, DrGridLine>[])),
   ];
+  const columns = withOpsPicColumn(baseColumns, "so_doc_no", opsPicColumn(soDocsOfRow, opsPicName));
 
   const exportLines = {
     fetchRows: async () => deliveryReturnsInView(await fetchDeliveryReturnExportRows<DrRow>(), status, search),
@@ -1483,19 +1456,10 @@ export function DeliveryReturnsListV2() {
       {/* Desktop sticky page chrome — matches SO/DO/SI listing pattern. */}
       <div className="-mx-4 hidden pb-3 sm:-mx-6 md:block">
         <div className="px-4 sm:px-6">
-          <PageHeader
-            eyebrow="Supply Chain"
+          <PageHeader dense
             title="Delivery Returns"
-            description="Goods returned by customers — Pending to Refunded. Click any row for the quick view; open the full page to edit."
             primaryAction={
               <div className="flex items-stretch gap-2">
-                <Button
-                  variant="secondary"
-                  icon={<ArrowRightLeft size={14} />}
-                  onClick={goFromDo}
-                >
-                  {transferFromLabel('do')}
-                </Button>
                 <div className="flex items-stretch">
                   <Button
                     variant="primary"
@@ -1513,12 +1477,13 @@ export function DeliveryReturnsListV2() {
               </div>
             }
             secondaryActions={[
+              { label: transferFromLabel('do'), icon: ArrowRightLeft, onClick: goFromDo }, // Carres (owner 2026-12-23): same button style as the others
               { label: "Delivery Orders", icon: Truck, onClick: goDoList },
               { label: "Sales Invoices", icon: Receipt, onClick: goInvoiceList },
             ]}
           />
 
-          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
             <StatCard
               pending={statsPending} failed={statsFailed} onRetry={() => void refetch()}
               label="Total Returns"
@@ -1551,7 +1516,7 @@ export function DeliveryReturnsListV2() {
               tone="success"
               rail="bg-synced"
             />
-          </div>
+          </CarresSummary>
 
           <div className="flex flex-wrap items-center gap-3">
             <FilterPills
@@ -1560,7 +1525,7 @@ export function DeliveryReturnsListV2() {
               onChange={(v) => setStatusChip(v)}
             />
             <div className="flex-1" />
-            <ViewToggle value={view} onChange={setView} />
+            {view !== "table" && <ViewToggle value={view} onChange={setView} />}
           </div>
         </div>
       </div>
@@ -1631,6 +1596,7 @@ export function DeliveryReturnsListV2() {
               </div>
             )}
             <DataTable<DrRow, DrGridLine>
+              toolbarExtra={<ViewToggle value={view} onChange={setView} />} // Carres (owner 2026-12-23): Table / Cards in the table toolbar
               tableId="delivery-returns-v2"
               rows={filtered}
               loading={isLoading}

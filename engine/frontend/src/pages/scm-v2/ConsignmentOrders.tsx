@@ -66,6 +66,7 @@ import { useAuth } from '../../auth/AuthContext';
 import styles from './MfgSalesOrdersList.module.css';
 import { PageHeader } from '../../components/Layout';
 import { StatCard } from '../../components/StatCard';
+import { CarresSummary } from "../../carres/summarySlot";
 import soDetailStyles from './SalesOrderDetail.module.css';
 import { retryUnlessClientError } from '../../lib/retryPolicy';
 import { transferToColumnLabel } from "../../lib/convertScope";
@@ -1183,8 +1184,7 @@ export const ConsignmentOrders = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Supply Chain"
+      <PageHeader dense
         title={`Consignment Orders${outstandingOnly ? ' · Outstanding only' : ''}`}
         actions={
           <div style={{ display: 'inline-flex', gap: 'var(--space-2)' }}>
@@ -1231,7 +1231,7 @@ export const ConsignmentOrders = () => {
           white cards with colour rails + toned values). Same mapping as the
           SO strip: Total(primary rail, active) · Revenue(accent) ·
           Outstanding(err, error tone when due) · Paid(synced, success). */}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard
           pending={isLoading}
           label="Total Orders"
@@ -1263,7 +1263,7 @@ export const ConsignmentOrders = () => {
           tone={kpis.paid > 0 ? 'success' : 'default'}
           rail="bg-synced"
         />
-      </div>
+      </CarresSummary>
 
       {/* Page-level search — drives the SERVER query (the DataGrid's own search
           is hidden via `hideSearch` so it can't silently filter just the loaded
@@ -1293,6 +1293,14 @@ export const ConsignmentOrders = () => {
       />
 
       <DataGridCompat<SoRow>
+        pager={!searchTransition.resultsAreStale && <ListPager
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        noun="consignment orders"
+        onPageChange={setPage}
+        onPageSizeChange={(n) => { setPageSize(n); setPage(0); }}
+      />} // Carres (owner 2026-12-23): pager on the count line inside the table box
         rows={searchTransition.resultsAreStale ? [] : baseRows}
         columns={COLUMNS}
         storageKey={STORAGE_KEY}
@@ -1388,14 +1396,6 @@ export const ConsignmentOrders = () => {
         }}
       />
 
-      {!searchTransition.resultsAreStale && <ListPager
-        page={page}
-        pageSize={pageSize}
-        total={total}
-        noun="consignment orders"
-        onPageChange={setPage}
-        onPageSizeChange={(n) => { setPageSize(n); setPage(0); }}
-      />}
 
       <ConsignmentOrderDrawer
         row={selected}

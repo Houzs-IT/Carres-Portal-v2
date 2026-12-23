@@ -173,8 +173,7 @@ export const HrCommission = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="HR"
+      <PageHeader dense
         title="Commission"
         primaryAction={
           <div className="flex items-center gap-2">

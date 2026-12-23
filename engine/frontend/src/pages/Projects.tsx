@@ -58,6 +58,7 @@ import {
 } from "../components/DetailLayout";
 import { InlineEdit } from "../components/InlineEdit";
 import { StatCard } from "../components/StatCard";
+import { CarresSummary } from "../carres/summarySlot";
 import { DashboardGrid } from "../components/Dashboard";
 import { useQuery, type QueryState } from "../hooks/useQuery";
 import { useSearchResultTransition } from "../hooks/useServerSearch";
@@ -501,10 +502,8 @@ export function Projects() {
     );
     return (
       <div>
-        <PageHeader
-          eyebrow="Operations · Projects"
+        <PageHeader dense
           title="Fairs"
-          description="Pick a section — list, calendar, finances or maintenance."
         />
         <HubGrid
           cards={hubCards.map((c) => ({
@@ -1276,10 +1275,8 @@ function ProjectsListView() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Operations · Projects"
+      <PageHeader dense
         title="Fair List"
-        description="Exhibitions and solo events — lifecycle, checklist, logistics, finance"
         secondaryActions={
           can("projects.manage")
             ? [
@@ -1304,7 +1301,7 @@ function ProjectsListView() {
           filter toolbar are hidden while it is active. */}
       {listMode !== "reminder" && (
       <>
-      <DashboardGrid cols={3}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard
           label="Live Now"
           value={summaryUnknown ? "—" : String(summary.data!.live_count)}
@@ -1322,7 +1319,7 @@ function ProjectsListView() {
           subtitle="Checklist items past due"
           tone={!summaryUnknown && summary.data!.overdue_tasks > 0 ? "error" : "default"}
         />
-      </DashboardGrid>
+      </CarresSummary>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         {restrictedCohort ? (
@@ -1775,8 +1772,7 @@ function ProjectsFinancesView() {
   // P&L by month / quarter / year is the trend on Project Overview.
   return (
     <div>
-      <PageHeader eyebrow="Operations · Fairs · Fair Overview" title="Fair Overview"
-        description="Sales, costs and profit of every event in the period — from the keyed books, or from the Sales Orders until an event is settled." />
+      <PageHeader dense title="Fair Overview" />
       <ProjectOverviewPage />
     </div>
   );

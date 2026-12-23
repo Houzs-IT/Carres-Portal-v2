@@ -53,6 +53,8 @@ export type GridContextMenuItem = {
 };
 
 export type DataGridCompatProps<T> = {
+  /** Carres (owner 2026-12-23): the page's ListPager, on the count line inside the table box. */
+  pager?: ReactNode;
   rows: T[];
   columns: GridColumn<T>[];
   /** The DataGrid's storageKey. Becomes the table id, and its saved layouts
@@ -232,6 +234,7 @@ export function DataGridCompat<T>({
   onRowReorder,
   cellRangeSum,
   fitToWidth,
+  pager,
 }: DataGridCompatProps<T>) {
   const tableColumns = useMemo(() => columns.map(gridColumnToTableColumn), [columns]);
   const layoutSeeds = useMemo(
@@ -257,6 +260,7 @@ export function DataGridCompat<T>({
       fitToWidth={fitToWidth}
       onFilteredRowsChange={onFilteredRowsChange}
       toolbarExtra={toolbar}
+      pager={pager}
       clientSearch={
         hideSearch || embedded ? undefined : { placeholder: searchPlaceholder, loadedLimit: loadedSearchLimit }
       }

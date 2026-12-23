@@ -398,8 +398,7 @@ export const PurchaseConsignmentReceives = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Procurement"
+      <PageHeader dense
         title="Purchase Consignment Receives"
         actions={
           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>

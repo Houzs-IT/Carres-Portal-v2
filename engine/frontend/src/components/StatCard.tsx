@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
+import { useSummaryRow } from "../carres/summarySlot";
 
 interface Props {
   label: string;
@@ -47,6 +48,45 @@ interface Props {
 export function StatCard({ label, value, subtitle, tone = "default", onClick, active, rail, pending, failed, onRetry }: Props) {
   const Tag = onClick ? "button" : "div";
   const unknown = pending || failed;
+  // Carres (owner 2026-12-23): inside the Summary panel a card is one line — label left, figure right.
+  const asRow = useSummaryRow();
+  if (asRow) {
+    return (
+      <Tag
+        onClick={onClick}
+        type={onClick ? "button" : undefined}
+        aria-pressed={onClick ? !!active : undefined}
+        title={typeof subtitle === "string" ? subtitle : undefined}
+        className={cn(
+          "flex min-h-8 w-full items-center justify-between gap-3 border-b border-border py-1.5 text-left last:border-b-0",
+          onClick && "cursor-pointer rounded-sm hover:bg-primary-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+          active && "bg-primary-soft",
+        )}
+      >
+        <span className={cn("text-[13px] text-ink-secondary", active && "font-semibold text-primary")}>{label}</span>
+        <span
+          className={cn(
+            "whitespace-nowrap text-[13px] font-semibold tabular-nums",
+            unknown && "text-ink-muted",
+            !unknown && tone === "default" && "text-ink",
+            !unknown && tone === "success" && "text-synced",
+            !unknown && tone === "warning" && "text-warning-text",
+            !unknown && tone === "error" && "text-err",
+          )}
+          aria-busy={(pending && !failed) || undefined}
+          data-pending={pending && !failed ? "true" : undefined}
+          data-failed={failed ? "true" : undefined}
+        >
+          {failed ? (
+            onRetry ? (
+              <span role="button" tabIndex={0} className="cursor-pointer text-err underline" onClick={(e) => { e.stopPropagation(); onRetry(); }}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onRetry(); } }}>Retry</span>
+            ) : <span title="Couldn't load">&mdash;</span>
+          ) : pending ? <span title="Not loaded yet">&mdash;</span> : value}
+        </span>
+      </Tag>
+    );
+  }
   return (
     <Tag
       onClick={onClick}

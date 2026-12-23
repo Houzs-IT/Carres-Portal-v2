@@ -27,8 +27,8 @@ import {
 import { Button } from '../../components/Button';
 import { PageHeader } from '../../components/Layout';
 import { StatCard } from '../../components/StatCard';
+import { CarresSummary } from "../../carres/summarySlot";
 import { SearchProgress } from '../../components/SearchProgress';
-import { SearchScopeHint } from '../../components/SearchScopeHint';
 import { useDebouncedSearchTerm, useSearchResultTransition } from '../../hooks/useServerSearch';
 import { adjustmentReasonLabel, fmtSen, fmtDate, fmtDateTime, fmtQty, formatVariantKey } from '@2990s/shared';
 import { DataTable, type Column } from '../../components/DataTable';
@@ -153,8 +153,7 @@ export const Inventory = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Stock"
+      <PageHeader dense
         title="Inventory"
         /* Owner 2026-07-24 (ask B) — the default brochure h1 (28px) read too big
            and, with the tab rail in the actions slot, pushed the header into
@@ -298,7 +297,7 @@ const AnalyticsTab = ({ warehouseId }: { warehouseId: string | null }) => {
       </div>
 
       {/* KPI cards — shared <StatCard> */}
-      <div className={STAT_GRID}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard label="Inventory Value" value={fmtRm(data.totalValueSen)} />
         <StatCard label="Distinct SKUs in stock" value={fmtQty(data.distinctSkus)} />
         <StatCard label="Stock Turn (annualised)" value={turns > 0 ? `${turns.toFixed(1)}×` : '—'} />
@@ -306,7 +305,7 @@ const AnalyticsTab = ({ warehouseId }: { warehouseId: string | null }) => {
           label="Days of Stock on Hand"
           value={data.turnover.daysOnHand != null ? `${Math.round(data.turnover.daysOnHand)}d` : '—'}
         />
-      </div>
+      </CarresSummary>
 
       {/* Stock aging — batch 2: DataTable, aging-bucket order preserved (the
           buckets arrive youngest→oldest from the server; keep insertion order,
@@ -338,7 +337,7 @@ const AnalyticsTab = ({ warehouseId }: { warehouseId: string | null }) => {
 
       {/* ABC classification */}
       <p className={styles.eyebrow}>ABC Classification — by sales value over the window</p>
-      <div className={STAT_GRID}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         {(['A', 'B', 'C'] as const).map((cls) => (
           <StatCard
             key={cls}
@@ -347,7 +346,7 @@ const AnalyticsTab = ({ warehouseId }: { warehouseId: string | null }) => {
             subtitle={`${fmtRm(data.abc.summary[cls].valueSen)} on hand`}
           />
         ))}
-      </div>
+      </CarresSummary>
 
       {/* Dead stock — batch 2: DataTable. */}
       <p className={styles.eyebrow}>Dead Stock — has stock, no sale in {days} days</p>
@@ -436,12 +435,12 @@ const BalancesTab = ({
 
   return (
     <AsOfSection asOf={asOf} onChange={setAsOf} category={category} search={search}>
-      <div className={STAT_GRID}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard label="Own Stock Qty" value={fmtQty(stats.ownQty)} pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} />
         <StatCard label="Consignment Qty" value={fmtQty(stats.heldQty)} pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} />
         <StatCard label="Inventory Value" value={fmtRm(stats.totalValue)} pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} />
         <StatCard label="Consignment Value" value={fmtRm(stats.heldValue)} pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} />
-      </div>
+      </CarresSummary>
 
       {/* Dead-stock view — SKUs with Spare (surplus) stock beyond all demand.
           Make-to-order (SOFA/BEDFRAME) rows are the abnormal ones (red badge). */}
@@ -461,13 +460,6 @@ const BalancesTab = ({
         {isLoading || searching ? 'Loading…' : `${visibleRows.length} SKU rows · click a row for the per-warehouse breakdown · chevron for SOs, POs and variants`}
       </p>
       <SearchProgress active={searching} label={search.trim() ? searchTransition.statusText : 'Loading inventory…'} />
-      <SearchScopeHint
-        scope="server"
-        searching={searching}
-        countPending={isLoading || Boolean(error) || resultsAreStale}
-        resultCount={visibleRows.length}
-        term={search}
-      />
 
       {error && !isLoading && (
         <div className={BANNER_ERR}>
@@ -946,11 +938,11 @@ const BatchesTab = ({
         {q ? ` · ${batches.length.toLocaleString()} matches` : ''}
       </p>
 
-      <div className={STAT_GRID_3}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard label="Open Batches" value={stats.batchCount} />
         <StatCard label="Modules On Hand" value={fmtQty(stats.totalQty)} />
         <StatCard label="Distinct SKUs" value={stats.skuCount} />
-      </div>
+      </CarresSummary>
 
       <p className={styles.eyebrow}>
         {isLoading ? 'Loading…' : `${batches.length} open batch${batches.length === 1 ? '' : 'es'} · click a row to see component SKUs`}
@@ -1195,17 +1187,17 @@ const ReservationsTab = ({
         ))}
       </div>
 
-      <div className={STAT_GRID_3}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard label="Assigned to SO (MRP)" value={fmtQty(stats.assignedQty)} pending={isLoading} />
-        <StatCard label="Free (no order)" value={fmtQty(stats.freeQty)} pending={isLoading} />
+        <StatCard label="Ready Stock" value={fmtQty(stats.freeQty)} pending={isLoading} />
         <StatCard label="Dead-stock candidate" value={fmtQty(stats.deadQty)} pending={isLoading} />
-      </div>
+      </CarresSummary>
 
       <div className={styles.warehouseChips} style={{ marginTop: 'var(--space-3)' }}>
         {([
           { value: 'all' as const, label: 'All' },
           { value: 'ASSIGNED' as const, label: 'Assigned' },
-          { value: 'FREE' as const, label: 'Free (no order)' },
+          { value: 'FREE' as const, label: 'Ready Stock' },
           { value: 'DEAD' as const, label: 'Dead stock' },
         ]).map((f) => (
           <button key={f.value} type="button" className={styles.chip}
@@ -1767,7 +1759,7 @@ export const CogsTab = ({
 
   return (
     <>
-      <div className={STAT_GRID_3}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard
           label="Total COGS"
           value={fmtRm(totalCogs)}
@@ -1780,7 +1772,7 @@ export const CogsTab = ({
           failed={isError}
           onRetry={() => void refetch()}
         />
-      </div>
+      </CarresSummary>
 
       <p className={styles.eyebrow} style={isError ? { color: 'var(--c-festive-b, #B8331F)' } : undefined}>
         {isLoading ? 'Loading…'

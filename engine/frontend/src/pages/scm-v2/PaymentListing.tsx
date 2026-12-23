@@ -134,7 +134,7 @@ export const PaymentListing = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Finance · Money out" title="Payment listing" />
+      <PageHeader dense title="Payment listing" />
       <section className={css.card}>
         <div className={css.cardTop} style={{ flexWrap: 'wrap', gap: 'var(--space-3)', alignItems: 'flex-end' }}>
           <label className={styles.field} style={{ minWidth: 150 }}>

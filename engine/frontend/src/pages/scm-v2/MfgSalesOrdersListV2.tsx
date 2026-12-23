@@ -42,8 +42,6 @@ import {
   PanelLeftOpen,
   ScanLine,
   Wrench,
-  LayoutGrid,
-  Table as TableIcon,
   X as XIcon,
   ExternalLink,
   Edit3,
@@ -83,7 +81,6 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { PullToRefresh } from "../../components/PullToRefresh";
 import { ListErrorPanel, SearchPendingPanel, SearchProgress } from "../../components/SearchProgress";
-import { SearchScopeHint } from "../../components/SearchScopeHint";
 import { useStaffLookup } from "../../hooks/useStaffLookup";
 import { OPS_PIC_LABEL, useOpsPicByDocs } from "../../carres/opsPic"; // Carres
 import { useBranding } from "../../hooks/useBranding";
@@ -122,6 +119,7 @@ import { formatPhone } from "@2990s/shared/phone";
 import { customerRefOf } from '../../lib/customer-ref';
 import { soStreetTail } from '../../vendor/scm/lib/order-address';
 import { todayMyt } from "../../vendor/scm/lib/dates";
+import { ViewToggle } from "../../components/ListViewToggle";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 // Minimal row shape the listing needs. The full SoRow (in MfgSalesOrdersList
@@ -354,46 +352,6 @@ function SplitDropdown({
 
 // ─── Table / Cards view toggle ──────────────────────────────────────────────
 
-function ViewToggle({
-  value,
-  onChange,
-  compact = false,
-}: {
-  value: "table" | "cards";
-  onChange: (v: "table" | "cards") => void;
-  /** Carres (owner 2026-12-11): icons only (the name shows on hover), for the table's own toolbar. */
-  compact?: boolean;
-}) {
-  const btn = (which: "table" | "cards", label: string, Icon: typeof TableIcon) => {
-    const active = value === which;
-    return (
-      <button
-        type="button"
-        onClick={() => onChange(which)}
-        aria-pressed={active}
-        aria-label={label}
-        title={compact ? label : undefined}
-        className={cn(
-          compact
-            ? "inline-flex h-6 w-7 items-center justify-center rounded transition-colors"
-            : "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
-          active
-            ? "bg-primary text-white shadow-sm"
-            : "text-ink-secondary hover:bg-primary-soft hover:text-primary"
-        )}
-      >
-        <Icon size={13} />
-        {!compact && label}
-      </button>
-    );
-  };
-  return (
-    <div className={cn("inline-flex items-center gap-0.5 rounded-md border border-border bg-surface", compact ? "h-11 p-0.5 sm:h-8" : "p-1 shadow-stone")}>
-      {btn("table", "Table", TableIcon)}
-      {btn("cards", "Cards", LayoutGrid)}
-    </div>
-  );
-}
 
 // ─── Cards grid ─────────────────────────────────────────────────────────────
 
@@ -2211,7 +2169,6 @@ export function MfgSalesOrdersListV2() {
           label={searchTransition.statusText}
           className="mt-1.5"
         />
-        <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={total} term={search} className="mt-1" />
       </div>
 
       {/* Mobile filter row — desktop pills live inside the sticky chrome above. */}
@@ -2393,7 +2350,6 @@ export function MfgSalesOrdersListV2() {
                 className="h-9 max-w-[320px] flex-1 rounded-md border border-border bg-surface px-3.5 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
               <SearchProgress active={searchTransition.isSearching} label="Searching…" />
-              <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={total} term={search} />
               {filtersActive && (
                 <button
                   type="button"

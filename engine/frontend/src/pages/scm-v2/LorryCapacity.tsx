@@ -16,7 +16,7 @@
 // the queried range). Range + fleet live in the URL (useSearchParams) so a
 // link / refresh keeps the view.
 //
-// Style: app design system (2026-07-16 reskin) — shared <PageHeader>, <StatCard>
+// Style: app design system (2026-07-16 reskin) — shared <PageHeader dense>, <StatCard>
 // KPI tiles and Tailwind "Ink & Petrol" tokens; only the dense metric table
 // keeps a CSS module. Utilisation is tinted (low → red-ish, healthy → green-ish),
 // like Houzs. Money is integer cents from the API → fmtSen for the RM display.
@@ -32,6 +32,7 @@ import { useSearchParams } from 'react-router-dom';
 import { fmtSen, fmtDate } from '@2990s/shared';
 import { PageHeader } from '../../components/Layout';
 import { StatCard } from '../../components/StatCard';
+import { CarresSummary } from "../../carres/summarySlot";
 import { DataTable, type Column } from '../../components/DataTable';
 import { cn } from '../../lib/utils';
 import {
@@ -291,7 +292,7 @@ export const LorryCapacity = ({ period, overviewLorries }: { period: { from: str
 
 
       {/* Summary metric tiles */}
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard label="Lorries" value={numOrDash(totals.lorries)} />
         <StatCard label="Total Trips" value={tripsText(totals.total_trips)} />
         <StatCard label="Available Days" value={numOrDash(totals.available_days)} />
@@ -300,7 +301,7 @@ export const LorryCapacity = ({ period, overviewLorries }: { period: { from: str
         <StatCard label="Delivery Revenue" value={centiOrDash(totals.delivery_revenue_sen)} />
         <StatCard label="Revenue/Order" value={centiOrDash(totals.revenue_per_order_sen)} />
         <StatCard label="Revenue/Trip" value={centiOrDash(totals.revenue_per_trip_sen)} />
-      </div>
+      </CarresSummary>
 
       {/* Running cost is never shown as a number that is too small: the server says why it is missing. */}
       {data?.km_incomplete && (

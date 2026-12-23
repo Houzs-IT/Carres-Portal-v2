@@ -13,8 +13,6 @@ import {
   ChevronDown,
   Users,
   Package,
-  LayoutGrid,
-  Table as TableIcon,
   X as XIcon,
   ExternalLink,
   Edit3,
@@ -31,6 +29,7 @@ import type { PdfAction } from "../../vendor/scm/lib/pdf-common";
 import { PageHeader } from "../../components/Layout";
 import { MrpAsOf } from "../../components/MrpAsOf";
 import { StatCard } from "../../components/StatCard";
+import { CarresSummary } from "../../carres/summarySlot";
 import { FilterPills } from "../../components/FilterPills";
 import { DataTable, type Column } from "../../components/DataTable";
 import {
@@ -49,7 +48,6 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { PullToRefresh } from "../../components/PullToRefresh";
 import { ListErrorPanel, SearchPendingPanel, SearchProgress } from "../../components/SearchProgress";
-import { SearchScopeHint } from "../../components/SearchScopeHint";
 import { useDebouncedSearchTerm, useSearchResultTransition } from "../../hooks/useServerSearch";
 import { useSuppliers } from "../../vendor/scm/lib/suppliers-queries";
 import { useServerColumnFunnels, funnelValues } from "../../hooks/useServerColumnFunnels";
@@ -84,6 +82,7 @@ import { purchaseInvoicePrintChain } from "../../lib/printChain";
 import { OVERDUE_CLASS, isPastDue } from "../../lib/tableHighlight";
 import { todayMyt } from "../../vendor/scm/lib/dates";
 import { supplierEmailList } from "../../vendor/shared/supplier-emails";
+import { ViewToggle } from "../../components/ListViewToggle";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -223,39 +222,6 @@ function SplitDropdown({
   );
 }
 
-function ViewToggle({
-  value,
-  onChange,
-}: {
-  value: "table" | "cards";
-  onChange: (v: "table" | "cards") => void;
-}) {
-  const btn = (which: "table" | "cards", label: string, Icon: typeof TableIcon) => {
-    const active = value === which;
-    return (
-      <button
-        type="button"
-        onClick={() => onChange(which)}
-        aria-pressed={active}
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
-          active
-            ? "bg-primary text-white shadow-sm"
-            : "text-ink-secondary hover:bg-primary-soft hover:text-primary"
-        )}
-      >
-        <Icon size={13} />
-        {label}
-      </button>
-    );
-  };
-  return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-stone">
-      {btn("table", "Table", TableIcon)}
-      {btn("cards", "Cards", LayoutGrid)}
-    </div>
-  );
-}
 
 // ─── Cards grid ────────────────────────────────────────────────────────────
 
@@ -1216,15 +1182,10 @@ export function PurchaseInvoicesListV2() {
         </div>
 
         <div className="hidden md:block">
-          <PageHeader
-            eyebrow="Procurement"
+          <PageHeader dense
             title="Purchase Invoices"
-            description="Every invoice raised by a supplier — Draft through Paid. Click any row for the quick view; open the full page to edit or record a payment."
             primaryAction={
               <div className="flex items-stretch gap-2">
-                <Button variant="secondary" icon={<ArrowRightLeft size={14} />} onClick={goFromGrn}>
-                  {transferFromLabel('grn')}
-                </Button>
                 <div className="flex items-stretch">
                   <Button variant="primary" icon={<Plus size={14} />} onClick={goNewPi} className="rounded-r-none">
                     New Purchase Invoice
@@ -1234,6 +1195,7 @@ export function PurchaseInvoicesListV2() {
               </div>
             }
             secondaryActions={[
+              { label: transferFromLabel('grn'), icon: ArrowRightLeft, onClick: goFromGrn }, // Carres (owner 2026-12-23): same button style as the others
               { label: "Scan Invoice", icon: ScanLine, onClick: () => setShowScan(true) },
               { label: "Goods Received", icon: Package, onClick: goGrns },
               { label: "Suppliers", icon: Users, onClick: goSuppliers },
@@ -1243,7 +1205,7 @@ export function PurchaseInvoicesListV2() {
 
         <MrpAsOf status={mrpStatus} className="mb-2" />
 
-        <div className="mb-5 hidden grid-cols-2 gap-3 md:grid lg:grid-cols-4">
+        <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
           {/* Every tile describes the rows ON SCREEN and says so while a column
               funnel narrows them (owner 2026-08-13). The count tile switches
               SOURCE, not just wording: `total` is the server's full match count
@@ -1282,7 +1244,7 @@ export function PurchaseInvoicesListV2() {
             tone="success"
             rail="bg-synced"
           />
-        </div>
+        </CarresSummary>
 
         <div className="sticky top-0 z-10 -mx-4 mb-3 bg-bg/95 px-4 py-2 backdrop-blur-sm md:hidden">
           <input
@@ -1293,7 +1255,6 @@ export function PurchaseInvoicesListV2() {
             className="h-10 w-full rounded-lg border border-border bg-surface px-3.5 text-[14px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
           <SearchProgress active={searchTransition.isSearching} label={searchTransition.statusText} className="mt-1.5" />
-          <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={total} term={search} className="mt-1" />
         </div>
 
         <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -1304,7 +1265,7 @@ export function PurchaseInvoicesListV2() {
           />
           <div className="flex-1" />
           <div className="hidden md:block">
-            <ViewToggle value={view} onChange={setView} />
+            {view !== "table" && <ViewToggle value={view} onChange={setView} />}
           </div>
         </div>
 
@@ -1360,6 +1321,14 @@ export function PurchaseInvoicesListV2() {
                 </div>
               )}
               <DataTable<PiRow, PiListLine>
+                toolbarExtra={<ViewToggle value={view} onChange={setView} />} // Carres (owner 2026-12-23): Table / Cards in the table toolbar
+                pager={!searchTransition.resultsAreStale && <ListPager
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPageParam}
+                onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
+              />} // Carres (owner 2026-12-23): pager on the count line inside the table box
                 tableId="purchase-invoices-v2"
                 rows={rows}
                 /* Feeds the stat strip so the tiles describe what is on screen. */
@@ -1408,13 +1377,6 @@ export function PurchaseInvoicesListV2() {
                   label: "Reset layout",
                 }}
               />
-              {!searchTransition.resultsAreStale && <ListPager
-                page={page}
-                pageSize={pageSize}
-                total={total}
-                onPageChange={setPageParam}
-                onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
-              />}
             </>
           ) : (
             <>
@@ -1428,7 +1390,6 @@ export function PurchaseInvoicesListV2() {
                     className="h-9 max-w-[320px] flex-1 rounded-md border border-border bg-surface px-3.5 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />
                   <SearchProgress active={searchTransition.isSearching} />
-                  <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={total} term={search} />
                   {filtersActive && (
                     <button type="button" onClick={resetLayout} className="text-[12px] font-semibold text-primary hover:underline">
                       Reset layout

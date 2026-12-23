@@ -13,8 +13,6 @@ import {
   ChevronDown,
   Users,
   Package,
-  LayoutGrid,
-  Table as TableIcon,
   X as XIcon,
   ExternalLink,
   Edit3,
@@ -26,6 +24,7 @@ import { PrintPreviewBatchModal, usePrintPreview } from "../../components/scm-v2
 import type { PdfAction } from "../../vendor/scm/lib/pdf-common";
 import { PageHeader } from "../../components/Layout";
 import { StatCard } from "../../components/StatCard";
+import { CarresSummary } from "../../carres/summarySlot";
 import { FilterPills } from "../../components/FilterPills";
 import { DataTable } from "../../components/DataTable";
 import {
@@ -67,6 +66,7 @@ import { fetchPurchaseReturnExportRows } from "../../vendor/scm/lib/return-list-
 import { returnGridColumns, type ReturnColumnValues } from "./return-list-line-columns";
 import { todayMyt } from "../../vendor/scm/lib/dates";
 import { supplierEmailList } from "../../vendor/shared/supplier-emails";
+import { ViewToggle } from "../../components/ListViewToggle";
 
 type PrRow = {
   id: string;
@@ -194,31 +194,6 @@ function SplitDropdown({ onDuplicate }: { onDuplicate: () => void }) {
   );
 }
 
-function ViewToggle({ value, onChange }: { value: "table" | "cards"; onChange: (v: "table" | "cards") => void }) {
-  const btn = (which: "table" | "cards", label: string, Icon: typeof TableIcon) => {
-    const active = value === which;
-    return (
-      <button
-        type="button"
-        onClick={() => onChange(which)}
-        aria-pressed={active}
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
-          active ? "bg-primary text-white shadow-sm" : "text-ink-secondary hover:bg-primary-soft hover:text-primary"
-        )}
-      >
-        <Icon size={13} />
-        {label}
-      </button>
-    );
-  };
-  return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-stone">
-      {btn("table", "Table", TableIcon)}
-      {btn("cards", "Cards", LayoutGrid)}
-    </div>
-  );
-}
 
 function CardsGrid({ rows, onOpen }: { rows: PrRow[]; onOpen: (r: PrRow) => void }) {
   if (rows.length === 0) {
@@ -821,10 +796,8 @@ export function PurchaseReturnsListV2() {
         </div>
 
         <div className="hidden md:block">
-          <PageHeader
-            eyebrow="Procurement"
+          <PageHeader dense
             title="Purchase Returns"
-            description="Goods returned to suppliers — Draft through Completed. Click any row for the quick view; open the full page to edit."
             primaryAction={
               <div className="flex items-stretch">
                 <Button variant="primary" icon={<Plus size={14} />} onClick={goNewPr} className="rounded-r-none">
@@ -840,12 +813,12 @@ export function PurchaseReturnsListV2() {
           />
         </div>
 
-        <div className="mb-5 hidden grid-cols-2 gap-3 md:grid lg:grid-cols-4">
+        <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
           <StatCard pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} label="Total Returns" value={stats.total.toLocaleString("en-MY")} subtitle="Scoped to current filter" rail="bg-primary" active />
           <StatCard pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} label="Credit Value" value={fmtRm(stats.credit)} subtitle="Money owed back to us" tone="success" rail="bg-synced" />
           <StatCard pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} label="Pending" value={fmtRm(stats.pending)} subtitle="Draft + Posted · awaiting credit note" tone="warning" rail="bg-accent-bright" />
           <StatCard pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} label="Settled" value={fmtRm(stats.settled)} subtitle="Completed · loop closed" rail="bg-accent" />
-        </div>
+        </CarresSummary>
 
         <div className="sticky top-0 z-10 -mx-4 mb-3 bg-bg/95 px-4 py-2 backdrop-blur-sm md:hidden">
           <input
@@ -861,7 +834,7 @@ export function PurchaseReturnsListV2() {
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <FilterPills options={statusPillOptions} value={status} onChange={(v) => setStatusChip(v)} />
           <div className="flex-1" />
-          <div className="hidden md:block"><ViewToggle value={view} onChange={setView} /></div>
+          <div className="hidden md:block">{view !== "table" && <ViewToggle value={view} onChange={setView} />}</div>
         </div>
 
         <div className="md:hidden">
@@ -907,6 +880,7 @@ export function PurchaseReturnsListV2() {
                 </div>
               )}
               <DataTable<PrRow, PrGridLine>
+                toolbarExtra={<ViewToggle value={view} onChange={setView} />} // Carres (owner 2026-12-23): Table / Cards in the table toolbar
                 tableId="purchase-returns-v2"
                 rows={filtered}
                 loading={isLoading}

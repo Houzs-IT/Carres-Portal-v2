@@ -265,7 +265,7 @@ export const UnmatchedPayments = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Finance · bank & cards" title="Payments not matched yet" />
+      <PageHeader dense title="Payments not matched yet" />
       <div className={top.top}>
         <div className={top.headRow}>
           <span style={softText}>Dated from</span>

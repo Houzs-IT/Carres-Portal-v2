@@ -39,6 +39,7 @@ import { BrandingPill, badgeFor } from '../../vendor/scm/lib/category-badges';
 import styles from './MfgSalesOrdersList.module.css';
 import { PageHeader } from '../../components/Layout';
 import { StatCard } from '../../components/StatCard';
+import { CarresSummary } from "../../carres/summarySlot";
 import { FilterPills } from '../../components/FilterPills';
 import soDetailStyles from './SalesOrderDetail.module.css';
 import { cancelledDocNoClass, cancelledRowClass } from '../../lib/scm';
@@ -667,8 +668,7 @@ export const ConsignmentReturns = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Supply Chain"
+      <PageHeader dense
         title="Consignment Returns"
         actions={
           <div style={{ display: 'inline-flex', gap: 'var(--space-2)' }}>
@@ -690,7 +690,7 @@ export const ConsignmentReturns = () => {
       {/* SO StatCard family (owner 2026-07-26). Cost / Margin cards stay CUT
           for a non-finance viewer (off, not hidden); the server also omits
           costSen / marginSen for such a caller. */}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard pending={isLoading} label="Total Returns" value={fmtQty(total)} subtitle="All matching returns" rail="bg-primary" active />
         <StatCard pending={isLoading} label="Returned Value" value={fmtSen(kpis.revenue)} subtitle="All matching returns" rail="bg-accent" />
         {canFinance && (
@@ -706,7 +706,7 @@ export const ConsignmentReturns = () => {
             rail={kpis.margin > 0 ? 'bg-synced' : kpis.margin < 0 ? 'bg-err' : 'bg-border-strong'}
           />
         )}
-      </div>
+      </CarresSummary>
 
       {/* Status chips + page-level search. Both drive the SERVER query (the
           DataGrid's own search is hidden via `hideSearch` so it can't silently
@@ -738,6 +738,14 @@ export const ConsignmentReturns = () => {
       </div>
 
       <DataGridCompat<CrnRow>
+        pager={!searchTransition.resultsAreStale && <ListPager
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        noun="returns"
+        onPageChange={setPage}
+        onPageSizeChange={(n) => { setPageSize(n); setPage(0); }}
+      />} // Carres (owner 2026-12-23): pager on the count line inside the table box
         rows={searchTransition.resultsAreStale ? [] : rows}
         columns={COLUMNS}
         storageKey={STORAGE_KEY}
@@ -783,14 +791,6 @@ export const ConsignmentReturns = () => {
         }}
       />
 
-      {!searchTransition.resultsAreStale && <ListPager
-        page={page}
-        pageSize={pageSize}
-        total={total}
-        noun="returns"
-        onPageChange={setPage}
-        onPageSizeChange={(n) => { setPageSize(n); setPage(0); }}
-      />}
 
       <ConsignmentReturnDrawer
         row={selected}

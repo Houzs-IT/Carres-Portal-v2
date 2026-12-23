@@ -18,8 +18,6 @@ import {
   ChevronDown,
   Wrench,
   Truck,
-  LayoutGrid,
-  Table as TableIcon,
   X as XIcon,
   ExternalLink,
   Edit3,
@@ -33,6 +31,7 @@ import { fetchSiExportRows, type SiListLine } from "../../vendor/scm/lib/si-list
 import { siGridColumns } from "./si-list-columns";
 import { PageHeader } from "../../components/Layout";
 import { StatCard } from "../../components/StatCard";
+import { CarresSummary } from "../../carres/summarySlot";
 import { FilterPills } from "../../components/FilterPills";
 import { DataTable, type Column } from "../../components/DataTable";
 import {
@@ -50,7 +49,6 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { PullToRefresh } from "../../components/PullToRefresh";
 import { ListErrorPanel, SearchPendingPanel, SearchProgress } from "../../components/SearchProgress";
-import { SearchScopeHint } from "../../components/SearchScopeHint";
 import { useStaffLookup } from "../../hooks/useStaffLookup";
 import { useBranding } from "../../hooks/useBranding";
 import { shortCompanyName } from "../../lib/branding";
@@ -81,6 +79,9 @@ import { salesInvoicePrintChain } from "../../lib/printChain";
 import { customerRefOf } from '../../lib/customer-ref';
 import { OVERDUE_CLASS, isPastDue } from '../../lib/tableHighlight';
 import { todayMyt } from "../../vendor/scm/lib/dates";
+import { ViewToggle } from "../../components/ListViewToggle";
+import { useOpsPicNames } from "../../carres/opsPic";
+import { opsPicColumn, withOpsPicColumn } from "../../carres/opsPicColumn";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 // Subset of the full SiRow (see SalesInvoicesList.tsx for the 40-field shape).
@@ -287,39 +288,6 @@ function SplitDropdown({
   );
 }
 
-function ViewToggle({
-  value,
-  onChange,
-}: {
-  value: "table" | "cards";
-  onChange: (v: "table" | "cards") => void;
-}) {
-  const btn = (which: "table" | "cards", label: string, Icon: typeof TableIcon) => {
-    const active = value === which;
-    return (
-      <button
-        type="button"
-        onClick={() => onChange(which)}
-        aria-pressed={active}
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
-          active
-            ? "bg-primary text-white shadow-sm"
-            : "text-ink-secondary hover:bg-primary-soft hover:text-primary"
-        )}
-      >
-        <Icon size={13} />
-        {label}
-      </button>
-    );
-  };
-  return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-stone">
-      {btn("table", "Table", TableIcon)}
-      {btn("cards", "Cards", LayoutGrid)}
-    </div>
-  );
-}
 
 // ─── Cards grid ─────────────────────────────────────────────────────────────
 
@@ -1684,7 +1652,10 @@ export function SalesInvoicesListV2() {
   ];
 
   // AutoCount's Detail Listing columns lead, in its order (si-list-columns.tsx).
-  const columns = siGridColumns<SiRow>(erpColumns);
+  // Carres (owner 2026-12-23): the Operations PIC of the invoice's Sales Order.
+  const soDocsOfRow = (r: SiRow) => (r.so_doc_no ? [r.so_doc_no] : []);
+  const opsPicName = useOpsPicNames(rows.flatMap(soDocsOfRow));
+  const columns = withOpsPicColumn(siGridColumns<SiRow>(erpColumns), "so_doc_no", opsPicColumn<SiRow, SiListLine>(soDocsOfRow, opsPicName));
 
   const statusPillOptions: Array<{ value: StatusTab; label: string }> = [
     { value: "all", label: `All · ${counts.all}` },
@@ -1721,23 +1692,14 @@ export function SalesInvoicesListV2() {
       {/* Desktop sticky page chrome — matches SO/DO listing pattern. */}
       <div className="-mx-4 hidden pb-3 sm:-mx-6 md:block">
         <div className="px-4 sm:px-6">
-          <PageHeader
-            eyebrow="Supply Chain"
+          <PageHeader dense
             title="Sales Invoices"
-            description={`Every ${shortCompanyName(branding.companyName)} sales invoice — Sent to Paid. Click any row for the quick view; open the full page to edit or record a payment.`}
             primaryAction={
               /* Export lines is a READ under the caller's sales scope, so a
                  reader without write access gets it too. */
               <div className="flex items-stretch gap-2">
                 {canWriteSi ? (
                   <>
-                    <Button
-                      variant="secondary"
-                      icon={<ArrowRightLeft size={14} />}
-                      onClick={goFromDo}
-                    >
-                      {transferFromLabel('do')}
-                    </Button>
                     <div className="flex items-stretch">
                       <Button
                         variant="primary"
@@ -1756,12 +1718,13 @@ export function SalesInvoicesListV2() {
               </div>
             }
             secondaryActions={[
+              ...(canWriteSi ? [{ label: transferFromLabel('do'), icon: ArrowRightLeft, onClick: goFromDo }] : []), // Carres (owner 2026-12-23): same button style as the others
               { label: "Delivery Orders", icon: Truck, onClick: goDoList },
               { label: "Outstanding Ledger", icon: Wrench, onClick: goOutstanding },
             ]}
           />
 
-          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
             {/* Every tile describes the rows ON SCREEN and says so while a
                 column funnel narrows them (owner 2026-08-13). The count tile
                 switches SOURCE, not just wording: `total` is the server's full
@@ -1798,7 +1761,7 @@ export function SalesInvoicesListV2() {
               tone="success"
               rail="bg-synced"
             />
-          </div>
+          </CarresSummary>
 
           <div className="flex flex-wrap items-center gap-3">
             <FilterPills
@@ -1807,7 +1770,7 @@ export function SalesInvoicesListV2() {
               onChange={(v) => setStatusChip(v)}
             />
             <div className="flex-1" />
-            <ViewToggle value={view} onChange={setView} />
+            {view !== "table" && <ViewToggle value={view} onChange={setView} />}
           </div>
         </div>
       </div>
@@ -1821,7 +1784,6 @@ export function SalesInvoicesListV2() {
           className="h-10 w-full rounded-lg border border-border bg-surface px-3.5 text-[14px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
         <SearchProgress active={searchTransition.isSearching} label={searchTransition.statusText} className="mt-1.5" />
-        <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={total} term={search} className="mt-1" />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3 md:hidden">
@@ -1879,6 +1841,14 @@ export function SalesInvoicesListV2() {
               </div>
             )}
             <DataTable<SiRow, SiListLine>
+              toolbarExtra={<ViewToggle value={view} onChange={setView} />} // Carres (owner 2026-12-23): Table / Cards in the table toolbar
+              pager={!searchTransition.resultsAreStale && <ListPager
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPageParam}
+              onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
+            />} // Carres (owner 2026-12-23): pager on the count line inside the table box
               tableId="sales-invoices-v2"
               rows={rows}
               /* Feeds the stat strip so the tiles describe what is on screen. */
@@ -1927,13 +1897,6 @@ export function SalesInvoicesListV2() {
                 label: "Reset layout",
               }}
             />
-            {!searchTransition.resultsAreStale && <ListPager
-              page={page}
-              pageSize={pageSize}
-              total={total}
-              onPageChange={setPageParam}
-              onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
-            />}
           </>
         ) : (
           <>
@@ -1947,7 +1910,6 @@ export function SalesInvoicesListV2() {
                   className="h-9 max-w-[320px] flex-1 rounded-md border border-border bg-surface px-3.5 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
                 <SearchProgress active={searchTransition.isSearching} />
-                <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={total} term={search} />
                 {filtersActive && (
                   <button
                     type="button"

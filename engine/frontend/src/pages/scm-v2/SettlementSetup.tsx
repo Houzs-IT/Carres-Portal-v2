@@ -69,10 +69,8 @@ export const SettlementSetup = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Finance · Setup"
+      <PageHeader dense
         title="Recon setup"
-        description="Merchants, banks, statements and voucher numbers"
         actions={(
           <Button variant="secondary" size="sm" onClick={() => navigate('/scm/merchant-recon')}>
             <ArrowLeft {...ICON} /> Merchant reports

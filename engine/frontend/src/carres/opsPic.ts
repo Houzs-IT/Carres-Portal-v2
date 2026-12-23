@@ -23,14 +23,36 @@ export const useOpsPicSettings = () => useQuery({
   staleTime: 60_000,
 });
 
-/** Each order's Operations PIC (staff id), for the orders on the page. */
-export const useOpsPicByDocs = (docNos: string[]) => useQuery({
+type ByDocs = { pic: Record<string, string | null>; names: Record<string, string> };
+const byDocsQuery = (docNos: string[]) => ({
   queryKey: ["ops-pic-by-docs", docNos.join(",")],
-  queryFn: () => authedFetch<{ pic: Record<string, string | null> }>(
-    `/ops-pic/by-docs?docNos=${encodeURIComponent(docNos.join(","))}`).then((r) => r.pic ?? {}),
+  queryFn: () => authedFetch<Partial<ByDocs>>(
+    `/ops-pic/by-docs?docNos=${encodeURIComponent(docNos.join(","))}`).then((r): ByDocs => ({ pic: r.pic ?? {}, names: r.names ?? {} })),
   enabled: docNos.length > 0,
   staleTime: 30_000,
 });
+
+/** Each order's Operations PIC (staff id), for the orders on the page. */
+export const useOpsPicByDocs = (docNos: string[]) => {
+  const q = useQuery(byDocsQuery(docNos));
+  return { ...q, data: q.data?.pic };
+};
+
+/** Carres (owner 2026-12-23): the Operations PIC NAME for each Sales Order number, so every page that follows
+ *  a Sales Order (Delivery Orders, Invoices, Purchase Orders, Goods Received, Returns, Payments) reads the one
+ *  record on the order. Returns "" while unknown or when the order has none. */
+export function useOpsPicNames(soDocNos: string[]): (soDocNo: string) => string {
+  const docs = [...new Set(soDocNos.filter(Boolean))].sort().slice(0, 500);
+  const { data } = useQuery(byDocsQuery(docs));
+  return (doc: string) => {
+    const id = data?.pic[doc];
+    return id ? data?.names[id] ?? "" : "";
+  };
+}
+
+/** The names of one row's Sales Orders' Operations PICs, each once ("Alia, Yi Jun"). */
+export const opsPicNamesOf = (soDocNos: string[], nameOf: (soDocNo: string) => string): string =>
+  [...new Set(soDocNos.map(nameOf).filter(Boolean))].join(", ");
 
 /** Who a new order will go to, so the New Sales Order form shows the same person the save stamps. */
 export const useOpsPicSuggest = (custEta: string | null) => useQuery({

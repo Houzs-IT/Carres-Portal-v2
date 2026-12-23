@@ -74,7 +74,7 @@ export const BankRecon = () => {
   });
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Finance · Bank & cards" title="Bank statements" />
+      <PageHeader dense title="Bank statements" />
       <div className={look.row}>
         {/* Public Bank's IBG advice is uploaded on Merchant reports only (owner
             2026-09-12: bank statement reconciliation 的 payment advice 拿掉;

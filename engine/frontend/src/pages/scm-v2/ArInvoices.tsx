@@ -362,7 +362,7 @@ export const ArInvoices = ({ docKind }: { docKind?: 'DN' } = {}) => {
   return (
     <div className={ui.page}>
       {!debitNotes && (
-        <PageHeader eyebrow="Finance · Money in" title="Invoices"
+        <PageHeader dense title="Invoices"
           actions={(
             <span className={ui.topRow}>
               {canCreate && <button type="button" className={`${ui.btn} ${ui.btnPrimary}`} onClick={() => openForm('new')}><Plus size={14} /> New debtor bill</button>}

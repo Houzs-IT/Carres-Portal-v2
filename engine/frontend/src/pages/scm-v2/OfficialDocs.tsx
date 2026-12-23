@@ -113,7 +113,7 @@ export const OfficialDocs = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Finance · Money out" title="Official invoices owed" />
+      <PageHeader dense title="Official invoices owed" />
       <section className={css.card}>
         <div className={css.cardTop}>
           <Views label="Official invoices" options={views} value={view} onChange={setView} />

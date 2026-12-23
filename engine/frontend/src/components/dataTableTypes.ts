@@ -288,6 +288,8 @@ export interface DataTableProps<T, L = never> {
   /** Carres (owner 2026-12-11): a bar inside the table's own box, under the rows (it stays in view while the
    *  rows scroll), e.g. the page's count line and pager. */
   bottomBar?: React.ReactNode;
+  /** Carres (owner 2026-12-23): the page's ListPager, drawn on the count line inside the table box (right side). */
+  pager?: React.ReactNode;
   /** Reports the per-column funnel state (the same `{ colKey: [values] }` the
    *  grid persists and applies) whenever it changes, so a server-paged list can
    *  push the SERVER-FILTERABLE columns into its list query and paginate over the

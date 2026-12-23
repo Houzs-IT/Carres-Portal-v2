@@ -24,6 +24,7 @@ import {
 import { Button } from "../../components/Button";
 import { PageHeader } from "../../components/Layout";
 import { StatCard } from "../../components/StatCard";
+import { CarresSummary } from "../../carres/summarySlot";
 import { Badge } from "../../components/Badge";
 import { DataTable, type Column } from "../../components/DataTable";
 import { useSetBreadcrumbs } from "../../hooks/useBreadcrumbs";
@@ -275,10 +276,8 @@ export function StockAdjustments() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Inventory"
+      <PageHeader dense
         title="Stock Adjustments"
-        description="Manual stock corrections across every warehouse — damage, recounts, transfers and supplier returns, fully audit-logged."
         primaryAction={
           <Button
             variant="primary"
@@ -291,7 +290,7 @@ export function StockAdjustments() {
       />
 
       {/* KPI strip — Adjustments 30d · Net qty delta · Damage/loss · Supplier returns */}
-      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard
           label="Adjustments · 30d"
           value={String(stats.count30d)}
@@ -319,7 +318,7 @@ export function StockAdjustments() {
           value={String(stats.returns)}
           subtitle="pending QC"
         />
-      </div>
+      </CarresSummary>
 
       {/* Warehouse filter — compact pills, wrap onto multiple rows if needed.
           Each pill: coloured tone dot · name/sub stack · count badge. Active

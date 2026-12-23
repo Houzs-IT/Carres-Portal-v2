@@ -45,6 +45,7 @@ import {
 } from './stockMovementFilter';
 import { PageHeader } from '../../components/Layout';
 import { StatCard } from '../../components/StatCard';
+import { CarresSummary } from "../../carres/summarySlot";
 import styles from './Inventory.module.css';
 import chrome from './SalesOrderDetail.module.css';
 
@@ -331,7 +332,7 @@ export const StockCard = () => {
         description={`${productName ?? 'No movements yet for this SKU.'}${scopedTo ? ` · scoped to ${scopedTo}` : ''}`}
       />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard label="Current Qty" value={fmtQty(totalQty)} />
         <StatCard label="Warehouses" value={warehouseCount} />
         <StatCard
@@ -346,7 +347,7 @@ export const StockCard = () => {
             ? `Consignment (not owned) · ${fmtQty(bd.consignmentQty)} units`
             : 'FIFO, consignment excluded'}
         />
-      </div>
+      </CarresSummary>
 
       {/* ── Warehouse filter pills (All-mode only — once a warehouse is
               picked, the per-warehouse breakdown card is hidden and the
