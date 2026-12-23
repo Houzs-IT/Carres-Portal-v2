@@ -1506,7 +1506,7 @@ export function PurchaseOrdersListV2() {
           />
         </div>
 
-        <MrpAsOf status={mrpStatus} className="mb-2" />
+        {view !== "table" && <MrpAsOf status={mrpStatus} className="mb-2" />}
 
         {/* Stat strip */}
         <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
@@ -1642,6 +1642,7 @@ export function PurchaseOrdersListV2() {
               )}
               <DataTable<PoGridRow, PoListLine>
                 toolbarExtra={<ViewToggle value={view} onChange={setView} />} // Carres (owner 2026-12-23): Table / Cards in the table toolbar
+                toolbarNote={<MrpAsOf status={mrpStatus} />} // Carres (owner 2026-12-23): MRP time beside the search, as on Sales Orders
                 pager={!searchTransition.resultsAreStale && <ListPager
                 page={page}
                 pageSize={pageSize}

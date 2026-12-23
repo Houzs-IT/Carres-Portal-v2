@@ -1017,7 +1017,7 @@ export function GoodsReceivedListV2() {
           />
         </div>
 
-        <MrpAsOf status={mrpStatus} className="mb-2" />
+        {view !== "table" && <MrpAsOf status={mrpStatus} className="mb-2" />}
 
         <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
           <StatCard pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} label="Total GRNs" value={total.toLocaleString("en-MY")} subtitle="All matching GRNs" rail="bg-primary" active />
@@ -1096,6 +1096,7 @@ export function GoodsReceivedListV2() {
               )}
               <DataTable<GrnRow, GrnListLine>
                 toolbarExtra={<ViewToggle value={view} onChange={setView} />} // Carres (owner 2026-12-23): Table / Cards in the table toolbar
+                toolbarNote={<MrpAsOf status={mrpStatus} />} // Carres (owner 2026-12-23): MRP time beside the search, as on Sales Orders
                 pager={!searchTransition.resultsAreStale && <ListPager
                 page={page}
                 pageSize={pageSize}
