@@ -618,8 +618,8 @@ describe("DataTable server search feedback", () => {
         search={{ value: "", onChange: vi.fn(), scope: "server", totalRecords: 200 }}
       />,
     );
-    expect(screen.getByText(/Searches across all pages you can access/)).toBeTruthy();
-    expect(screen.getByText(/200 records/)).toBeTruthy();
+    // Carres (owner 2026-12-23): a full (server) search needs no line under the box.
+    expect(screen.queryByText(/Searches across all pages/)).toBeNull();
 
     rerender(
       <DataTable
@@ -650,7 +650,7 @@ describe("DataTable server search feedback", () => {
         }}
       />,
     );
-    expect(screen.getByText("Searches across all pages you can access")).toBeTruthy();
+    expect(screen.queryByText(/Searches across all pages/)).toBeNull();
     expect(screen.queryByText(/200 matches/)).toBeNull();
   });
 
@@ -672,7 +672,7 @@ describe("DataTable server search feedback", () => {
         }}
       />,
     );
-    expect(screen.getByText("Searches across all pages you can access")).toBeTruthy();
+    expect(screen.queryByText(/Searches across all pages/)).toBeNull();
     expect(screen.queryByText(/0 records/)).toBeNull();
   });
 });

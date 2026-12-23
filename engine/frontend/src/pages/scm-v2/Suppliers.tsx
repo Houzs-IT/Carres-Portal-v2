@@ -293,24 +293,6 @@ export const Suppliers = () => {
             onChange={(v) => setStatus(v as typeof STATUS_CHIPS[number]['value'])}
           />
 
-          <div className="relative min-w-[240px] flex-1">
-            <Search
-              size={16}
-              strokeWidth={1.75}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
-            />
-            <input
-              type="search"
-              className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
-              placeholder="Search by code / name / contact…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <SearchProgress
-              active={searchTransition.isSearching}
-              className="absolute right-3 top-1/2 -translate-y-1/2 bg-surface pl-2"
-            />
-          </div>
         </div>
 
         {/* Supply Category filter — same FilterPills slab, rendered from the
@@ -339,6 +321,26 @@ export const Suppliers = () => {
             and silently hide matches on other pages. Column sort / filters /
             show-hide still operate on the loaded page. */}
         <DataGridCompat
+          toolbarLead={ // Carres (owner 2026-12-23): the search sits in the table toolbar
+          <div className="relative w-72">
+            <Search
+              size={16}
+              strokeWidth={1.75}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
+            />
+            <input
+              type="search"
+              className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
+              placeholder="Search by code / name / contact…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <SearchProgress
+              active={searchTransition.isSearching}
+              className="absolute right-3 top-1/2 -translate-y-1/2 bg-surface pl-2"
+            />
+          </div>
+          }
           pager={!searchTransition.resultsAreStale && <ListPager
           page={page}
           pageSize={pageSize}

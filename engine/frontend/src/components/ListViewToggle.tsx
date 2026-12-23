@@ -31,9 +31,12 @@ export function ViewToggle({
     );
   };
   return (
-    <div data-tb="view" className="inline-flex h-11 items-center gap-0.5 rounded-md border border-border bg-surface p-0.5 sm:h-8">
-      {btn("table", "Table", TableIcon)}
-      {btn("cards", "Cards", LayoutGrid)}
-    </div>
+    /* data-tb="view": last in a list table's toolbar (carres/list.css). */
+    <span data-tb="view" className="contents">
+      <div className="inline-flex h-11 items-center gap-0.5 rounded-md border border-border bg-surface p-0.5 sm:h-8">
+        {btn("table", "Table", TableIcon)}
+        {btn("cards", "Cards", LayoutGrid)}
+      </div>
+    </span>
   );
 }

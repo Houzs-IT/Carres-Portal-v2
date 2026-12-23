@@ -2281,7 +2281,7 @@ export function MfgSalesOrdersListV2() {
                 {/* Carres (owner 2026-12-14): toolbar order, set in carres/so-list.css by data-tb:
                     More Filters · Columns · Wrap · Export · Table / Cards. Summary sits before the search box. */}
                 <span data-tb="filters" className="contents"><SoListFilterBar q={debouncedSearch} /></span>
-                <span data-tb="view" className="contents"><ViewToggle value={view} onChange={setView} compact /></span>
+                <ViewToggle value={view} onChange={setView} />
               </>
             } // Carres
             documentLabel="Sales Orders"

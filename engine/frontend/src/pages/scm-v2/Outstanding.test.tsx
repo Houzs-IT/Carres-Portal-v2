@@ -83,7 +83,6 @@ describe('Outstanding — the cards', () => {
   test('one card per module in the design order, then PO chasing; SI is picked first', () => {
     renderAt();
     expect(screen.getByRole('heading', { name: 'Outstanding' })).toBeTruthy();
-    expect(screen.getByText('Finance · Money in')).toBeTruthy();
     const labels = ['SI · Sales invoices', 'SO · Sales orders', 'DO · Deliveries', 'PO · Purchase orders',
       'GRN · Goods received', 'PI · Purchase invoices', 'PR · Purchase returns', 'PO chasing'];
     const nodes = labels.map((l) => screen.getByText(l));

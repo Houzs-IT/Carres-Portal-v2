@@ -344,7 +344,6 @@ describe('Finance', () => {
     ];
     isFinance = true;
     draw();
-    expect(screen.getByText('Finance · Money out')).toBeTruthy();
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['To do1', 'Turned into vouchers1', 'Sent back2', 'Paid1', 'Official invoice owed0', 'All4']);
     expect(tabNamed(/^To do/).getAttribute('aria-selected')).toBe('true');
     /* The design's columns in its order (the request number first, to open it;

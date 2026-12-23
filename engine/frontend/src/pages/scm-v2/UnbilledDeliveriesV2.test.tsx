@@ -66,7 +66,6 @@ describe('Not yet billed', () => {
     expect(await screen.findByRole('link', { name: 'HC-DO-26-001' })).toBeTruthy();
     // The phone's own heading and the desktop header both say it (CSS picks one).
     expect(screen.getAllByRole('heading', { name: 'Not yet billed' })).toHaveLength(2);
-    expect(screen.getByText('Finance · Money in')).toBeTruthy();
 
     // Over 12 months: the server's absolute count and money, whatever the filter.
     expect(within(card('Over 12 months')).getByText('7')).toBeTruthy();

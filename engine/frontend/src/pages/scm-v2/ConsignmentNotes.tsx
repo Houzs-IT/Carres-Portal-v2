@@ -726,6 +726,11 @@ export const ConsignmentNotes = () => {
           value={statusChip}
           onChange={(v) => setStatusChip(v)}
         />
+      </div>
+
+      <DataGridCompat<CnRow>
+
+        toolbarLead={ // Carres (owner 2026-12-23): the search sits in the table toolbar
         <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
           <Search size={14} strokeWidth={1.75} style={{ position: 'absolute', left: 10, color: 'var(--fg-muted)' }} />
           <input
@@ -741,9 +746,8 @@ export const ConsignmentNotes = () => {
           />
           <SearchProgress active={searchTransition.isSearching} className="ml-2" />
         </div>
-      </div>
 
-      <DataGridCompat<CnRow>
+        }
         pager={!searchTransition.resultsAreStale && <ListPager
         page={page}
         pageSize={pageSize}

@@ -56,14 +56,18 @@ export function StatCard({ label, value, subtitle, tone = "default", onClick, ac
         onClick={onClick}
         type={onClick ? "button" : undefined}
         aria-pressed={onClick ? !!active : undefined}
-        title={typeof subtitle === "string" ? subtitle : undefined}
         className={cn(
           "flex min-h-8 w-full items-center justify-between gap-3 border-b border-border py-1.5 text-left last:border-b-0",
           onClick && "cursor-pointer rounded-sm hover:bg-primary-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
           active && "bg-primary-soft",
         )}
       >
-        <span className={cn("text-[13px] text-ink-secondary", active && "font-semibold text-primary")}>{label}</span>
+        <span className="min-w-0">
+          <span className={cn("block text-[13px] text-ink-secondary", active && "font-semibold text-primary")}>{label}</span>
+          {subtitle && !failed && (
+            <span className="block text-[11px] leading-tight text-ink-muted">{pending ? "Loading…" : subtitle}</span>
+          )}
+        </span>
         <span
           className={cn(
             "whitespace-nowrap text-[13px] font-semibold tabular-nums",

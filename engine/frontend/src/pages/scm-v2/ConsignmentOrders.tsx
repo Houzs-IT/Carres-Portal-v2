@@ -1268,6 +1268,18 @@ export const ConsignmentOrders = () => {
       {/* Page-level search — drives the SERVER query (the DataGrid's own search
           is hidden via `hideSearch` so it can't silently filter just the loaded
           page). Searches CO no + customer name server-side. */}
+
+      <ListingPickerDialog
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onChoose={onPickListing}
+        detailListingAvailable={true}
+        initial={outstandingOnly ? 'outstanding-listing' : 'listing'}
+      />
+
+      <DataGridCompat<SoRow>
+
+        toolbarLead={ // Carres (owner 2026-12-23): the search sits in the table toolbar
       <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', width: 'fit-content' }}>
         <Search size={14} strokeWidth={1.75} style={{ position: 'absolute', left: 10, color: 'var(--fg-muted)' }} />
         <input
@@ -1284,15 +1296,7 @@ export const ConsignmentOrders = () => {
         <SearchProgress active={searchTransition.isSearching} className="ml-2" />
       </div>
 
-      <ListingPickerDialog
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        onChoose={onPickListing}
-        detailListingAvailable={true}
-        initial={outstandingOnly ? 'outstanding-listing' : 'listing'}
-      />
-
-      <DataGridCompat<SoRow>
+        }
         pager={!searchTransition.resultsAreStale && <ListPager
         page={page}
         pageSize={pageSize}

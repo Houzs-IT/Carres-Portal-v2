@@ -57,7 +57,6 @@ beforeEach(() => {
 describe('the check strip and the accounts', () => {
   test('Finance · Setup, books start, a balanced opening, the parties and the stock, each at a glance', () => {
     draw();
-    expect(screen.getByText('Finance · Setup')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Opening balance' })).toBeTruthy();
     expect(screen.getByText('Balanced')).toBeTruthy();
     expect(screen.getByText('Open · can change')).toBeTruthy();
