@@ -26,6 +26,7 @@ Sales Orders list as the Orders work view (no new page, no new pill)
 14. No Stock No: follow Houzs quantity stock.
 15. Logistic is read-only on the list, from Delivery Planning (transport company, lorry, date); assignment stays on Delivery Planning; NETS will use the same page later.
 16. An order without a Processing Date never takes stock; stock goes to the earliest Cust. ETA with a Processing Date (Houzs allocator already does this — verified 24 Dec 2026 on CR-GRN-2612-001 → CR-SO-2610-039).
+17. Who gets arriving stock (Jess, 24 Dec 2026, chose 1): the system gives it automatically, as Houzs does today (earliest Cust. ETA with a Processing Date first). Staff may still move stock between orders; every move is recorded. This replaces the Google Sheet rule "the system only suggests, staff decide" for the Portal.
 
 ## Sales Order label correction · owner3Nov2026
 
