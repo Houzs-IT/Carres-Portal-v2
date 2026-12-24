@@ -120,6 +120,7 @@ import { customerRefOf } from '../../lib/customer-ref';
 import { soStreetTail } from '../../vendor/scm/lib/order-address';
 import { todayMyt } from "../../vendor/scm/lib/dates";
 import { ViewToggle } from "../../components/ListViewToggle";
+import { MetaItem, SectionHeading, RowKV } from "../../carres/quickParts"; // Carres: one quick-view look on every list (owner 2026-12-24)
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 // Minimal row shape the listing needs. The full SoRow (in MfgSalesOrdersList
@@ -776,41 +777,8 @@ function LocationText({ row, className, emptyText }: { row: SoRow; className?: s
   );
 }
 
-function MetaItem({ k, v, mono }: { k: string; v: ReactNode; mono?: boolean }) {
-  return (
-    <div className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-3">
-      <dt className="text-[12.5px] text-ink-muted">{k}</dt>
-      <dd
-        className={cn(
-          "min-w-0 text-[13px]",
-          v === "—" ? "text-ink-muted" : "font-medium text-ink",
-          mono && v !== "—" && "font-mono"
-        )}
-      >
-        {v === "—" ? "Not provided" : v}
-      </dd>
-    </div>
-  );
-}
 
-function SectionHeading({ children }: { children: ReactNode }) {
-  return (
-    <div className="mb-2.5 mt-6 text-[14px] font-semibold text-ink">
-      {children}
-    </div>
-  );
-}
 
-function RowKV({ k, v }: { k: string; v: ReactNode }) {
-  return (
-    <div className="flex items-baseline gap-3 px-4 py-1 last:pb-3.5">
-      <span className="w-[96px] shrink-0 text-[12.5px] text-ink-muted">{k}</span>
-      <span className={cn("flex-1 text-[13px] leading-relaxed", v === "—" ? "text-ink-muted" : "font-medium text-ink")}>
-        {v === "—" ? "Not provided" : v}
-      </span>
-    </div>
-  );
-}
 
 function TotalRow({
   k,

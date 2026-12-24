@@ -67,6 +67,7 @@ import { returnGridColumns, type ReturnColumnValues } from "./return-list-line-c
 import { todayMyt } from "../../vendor/scm/lib/dates";
 import { supplierEmailList } from "../../vendor/shared/supplier-emails";
 import { ViewToggle } from "../../components/ListViewToggle";
+import { MetaItem, SectionHeading, RowKV } from "../../carres/quickParts"; // Carres: one quick-view look on every list (owner 2026-12-24)
 
 type PrRow = {
   id: string;
@@ -310,7 +311,7 @@ function DetailDrawer({
                 </div>
               )}
 
-              <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-surface-2 px-4 py-4">
+              <dl className="mt-5 grid grid-cols-1 gap-y-1.5 rounded-lg border border-border bg-surface px-4 py-3.5" /* Carres: as the Sales Orders quick view */>
                 <MetaItem k={transferFromColumnLabel('grn')} v={sourceOf(row)} mono />
                 <MetaItem k="Return date" v={fmtDate(row.return_date)} />
                 <MetaItem k="Supplier code" v={supplierCodeOf(row)} mono />
@@ -426,27 +427,8 @@ function DetailDrawer({
   );
 }
 
-function MetaItem({ k, v, mono }: { k: string; v: ReactNode; mono?: boolean }) {
-  return (
-    <div>
-      <dt className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">{k}</dt>
-      <dd className={cn("mt-0.5 text-[13px] font-semibold text-ink", mono && "font-mono")}>{v}</dd>
-    </div>
-  );
-}
 
-function SectionHeading({ children }: { children: ReactNode }) {
-  return <div className="mb-2.5 mt-6 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">{children}</div>;
-}
 
-function RowKV({ k, v }: { k: string; v: ReactNode }) {
-  return (
-    <div className="flex items-start gap-3 border-b border-border-subtle px-4 py-2.5 last:border-b-0">
-      <span className="w-20 shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">{k}</span>
-      <span className="flex-1 text-[13px] font-semibold leading-relaxed text-ink">{v}</span>
-    </div>
-  );
-}
 
 function TotalRow({ k, v, strong, tone }: { k: string; v: string; strong?: boolean; tone?: "success" }) {
   return (

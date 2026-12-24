@@ -38,11 +38,6 @@
   display: none;
 }
 
-.carres-so-detail [data-badge-tone] {
-  text-transform: none;
-  letter-spacing: 0;
-}
-
 .carres-so-detail [data-stock-pill] {
   text-transform: lowercase;
   letter-spacing: 0;
