@@ -211,10 +211,10 @@ describe('the header and the shared pieces', () => {
   };
 
   test('“Finance · Reports” over the report’s name; a report sets its grey line and puts its buttons in the header', async () => {
-    at('/reports/fair-report', <ReportShell report="fair" actions={<button type="button">Up front</button>}><Body text="2026/10/01 – 2026/10/29" /></ReportShell>);
+    at('/reports/fair-report', <ReportShell report="fair" actions={<button type="button">Up front</button>}><Body text="1 Oct, Thu – 29 Oct, Thu" /></ReportShell>);
     expect(screen.getByText('Finance · Reports')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sales report');
-    await waitFor(() => expect(screen.getByText('2026/10/01 – 2026/10/29')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('1 Oct, Thu – 29 Oct, Thu')).toBeTruthy());
     const header = screen.getByRole('heading', { level: 1 }).closest('.sticky') as HTMLElement;
     expect(within(header).getByRole('button', { name: 'Up front' })).toBeTruthy();
     await waitFor(() => expect(within(header).getByRole('button', { name: 'Mine' })).toBeTruthy());
@@ -246,7 +246,7 @@ describe('the header and the shared pieces', () => {
   test('a part in place of the report (the Layout editor) sets the report and its header buttons aside until it closes', async () => {
     const Report = ({ editing }: { editing: boolean }) => (
       <>
-        <Body text="2026/10/01 – 2026/10/29" />
+        <Body text="1 Oct, Thu – 29 Oct, Thu" />
         <p>the statement</p>
         {editing && <InPlaceOfReport><section aria-label="Layout · P&L">the editor</section></InPlaceOfReport>}
       </>
@@ -317,7 +317,7 @@ describe('the shared date range', () => {
 
   test('a preset writes the address and is remembered for the next report', () => {
     at('/scm/accounting?tab=pnl&from=2026-09-01&to=2026-09-30', <><FinanceDateRange /><Show /></>);
-    const trigger = screen.getByRole('button', { name: /^Report dates: 2026\/09\/01 – 2026\/09\/30/ });
+    const trigger = screen.getByRole('button', { name: /^Report dates: 1 Sep, Tue – 30 Sep, Wed/ });
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('button', { name: 'Last year' }));
     expect(screen.getByLabelText('address').textContent).toMatch(/^\/scm\/accounting\?tab=pnl&from=\d{4}-01-01&to=\d{4}-12-31$/);

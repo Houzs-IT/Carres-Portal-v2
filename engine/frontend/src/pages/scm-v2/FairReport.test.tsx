@@ -190,7 +190,7 @@ describe('the Sales report', () => {
     expect(tiles().textContent).toContain('Net profit1,220.0034.9% net margin · after 330.00 overhead');
     const kl = rowOf('KL Fair');
     expect(within(kl).getByText('MID VALLEY')).toBeTruthy();
-    expect(within(kl).getByText('2026/07/03 – 2026/07/06')).toBeTruthy();
+    expect(within(kl).getByText('3 Jul, Fri – 6 Jul, Mon')).toBeTruthy();
     expect(within(kl).getByText('330.00')).toBeTruthy();
     expect(within(kl).getByText('28.0%')).toBeTruthy();
     /* A fair with no card shows a dash for its overhead, and says so below. */
@@ -202,7 +202,7 @@ describe('the Sales report', () => {
     fireEvent.click(screen.getByRole('button', { name: 'KL Fair' }));
     expect(params().get('project')).toBe('1');
     expect(screen.getByRole('heading', { name: 'P&L · KL Fair' })).toBeTruthy();
-    expect(screen.getByText('2026/07/03 – 2026/07/06 · 2 orders')).toBeTruthy();
+    expect(screen.getByText('3 Jul, Fri – 6 Jul, Mon · 2 orders')).toBeTruthy();
     expect(tiles().textContent).toContain('Overhead330.00Transport 5% + merchandise 2% + commission 15% · boost');
     expect(tiles().textContent).toContain('Net profit420.0028.0% net margin');
     expect(within(rowOf('SO-1')).getByText('SI')).toBeTruthy();
@@ -216,9 +216,9 @@ describe('the Sales report', () => {
 
   test('a fair with no order in the dates names its own dates and offers them', () => {
     draw('from=2026-07-01&to=2026-07-31&stage=pnl&project=4');
-    expect(screen.getByRole('status').textContent).toContain('No order of Johor Fair falls in July 2026. The fair ran 2026/06/01 – 2026/06/05.');
+    expect(screen.getByRole('status').textContent).toContain('No order of Johor Fair falls in July 2026. The fair ran 1 Jun, Mon – 5 Jun, Fri.');
     expect(screen.queryByRole('group', { name: 'Sales report figures' })).toBeNull();
-    expect(screen.getByText('2026/06/01 – 2026/06/05 · 0 orders')).toBeTruthy();
+    expect(screen.getByText('1 Jun, Mon – 5 Jun, Fri · 0 orders')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Use the fair’s dates' }));
     expect(params().get('from')).toBe('2026-06-01');
     expect(params().get('to')).toBe('2026-06-05');

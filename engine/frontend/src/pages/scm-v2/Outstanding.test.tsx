@@ -191,7 +191,7 @@ describe('Outstanding — the view lives in the URL', () => {
     expect(screen.getByText('Purchase invoices')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Completed' }).getAttribute('aria-pressed')).toBe('true');
     expect(lastRowsCall()).toEqual({ module: 'pi', opts: { mode: 'completed', from: '2026-01-01', to: '2026-03-31' } });
-    expect(rangeButton().textContent).toContain('2026/01/01 – 2026/03/31');
+    expect(rangeButton().textContent).toContain('1 Jan, Thu – 31 Mar, Tue');
     expect(screen.getByText('Nothing completed in these dates.')).toBeTruthy();
   });
 

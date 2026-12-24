@@ -28,7 +28,7 @@ import type {
   CommissionAdjustment, CommissionBasis, CommissionChange, CommissionChangedOrder, CommissionDeferredIn, CommissionEarlierOrder,
   CommissionFairRow, CommissionManualLine, CommissionMarkedOrder, CommissionMarkInfo, CommissionMonthAdjustment, CommissionSoRow, EventCommission,
 } from '../../vendor/scm/lib/event-queries';
-import { fmtDateOrDash, fmtDayMonthRange } from '../../vendor/shared/format';
+import { fmtDateData, fmtDayMonthRange } from '../../vendor/shared/format';
 import { AMOUNT_COLUMN, sheetText, type ReportSheet, type SheetColumn, type SheetRow, type SheetTable, type SheetValue } from '../../vendor/scm/lib/report-sheet';
 
 export const myt = (): string => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
@@ -584,4 +584,5 @@ export const fairSortKey = (f: CommissionFairRow): string => {
 };
 
 /** "2026/10/02" for a day; a dash for none. */
-export const dayText = (d: string | null | undefined): string => fmtDateOrDash(d ?? null);
+/** A date in the CSV: numeric, year-first (a file keeps the data shape; the screen reads "2 Oct, Fri"). */
+export const dayText = (d: string | null | undefined): string => fmtDateData(d ?? null);

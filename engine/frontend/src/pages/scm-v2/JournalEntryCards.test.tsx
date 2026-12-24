@@ -70,7 +70,7 @@ describe('an entry opened', () => {
     expect(first.title).toBe('Open in General ledger');
     const second = screen.getByText('410-0010').closest('button') as HTMLElement;
     expect(within(second).getByText('SALARY PAYABLE')).toBeTruthy();
-    expect(screen.getAllByText('2026/06/30')).toHaveLength(1);
+    expect(screen.getAllByText('30 Jun, Tue')).toHaveLength(1);
     expect(screen.getByText("Salary - Jun'26")).toBeTruthy();
     expect(screen.getByText('Posted')).toBeTruthy();
     expect(screen.getByText('2990-JE-2606-0163')).toBeTruthy();

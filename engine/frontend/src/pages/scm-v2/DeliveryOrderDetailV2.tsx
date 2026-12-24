@@ -104,6 +104,7 @@ import { DocumentHistoryDrawer } from "./DocumentHistoryDrawer";
 import { isFocLine } from '../../vendor/scm/lib/foc-line';
 import { CollectedOnOrderCard } from "../../vendor/scm/components/CollectedOnOrderCard";
 import { shortRackLabels } from "../../vendor/scm/lib/rack-label";
+import { Field, AsideCard, KeyDateRow } from "../../carres/detailParts"; // Carres: one record look on every page (owner 2026-12-24)
 // ─── Header + item shapes (subset — full 40-field row lives in the list V2) ─
 
 type DoLifecycle = "shipped" | "invoiced" | "returned";
@@ -323,49 +324,9 @@ const shipTo = (h: DoHeader): string[] =>
 
 // ─── Field cell ────────────────────────────────────────────────────────────
 
-function Field({
-  label,
-  value,
-  muted,
-  mono,
-  accent,
-}: {
-  label: string;
-  value: ReactNode;
-  muted?: boolean;
-  mono?: boolean;
-  accent?: boolean;
-}) {
-  return (
-    <div>
-      <div className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {label}
-      </div>
-      <div
-        className={cn(
-          "mt-1 text-[14px] font-semibold leading-snug",
-          muted ? "text-ink-muted" : accent ? "text-accent-ink" : "text-ink",
-          mono && "font-mono"
-        )}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}
 
 // ─── Aside primitives ──────────────────────────────────────────────────────
 
-function AsideCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-stone">
-      <div className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">
-        {title}
-      </div>
-      {children}
-    </div>
-  );
-}
 
 // ─── Totals · Margin card — REMOVED (owner 2026-07-17) ─────────────────────
 // The Revenue / Cost / Margin / Margin% aside card is gone from the DO document
@@ -460,21 +421,6 @@ function SourceRackCard({
   );
 }
 
-function KeyDateRow({ k, v, muted }: { k: string; v: string; muted?: boolean }) {
-  return (
-    <div className="flex items-center justify-between border-b border-border-subtle py-2 last:border-b-0">
-      <span className="text-[12.5px] text-ink-muted">{k}</span>
-      <span
-        className={cn(
-          "text-[13px] font-semibold",
-          muted ? "text-ink-muted" : "text-ink"
-        )}
-      >
-        {v}
-      </span>
-    </div>
-  );
-}
 
 function PersonRow({
   initials,
@@ -558,11 +504,11 @@ function DeliveryStatusCard({
   const eff = effectiveOf(header);
   const t = EFFECTIVE_TONE[eff];
   return (
-    <div className="rounded-lg bg-sidebar px-5 py-5 text-sidebar-ink shadow-stone">
-      <div className="font-mono text-[10px] font-semibold uppercase tracking-brand text-sidebar-ink-muted">
+    <div className="rounded-lg border border-border bg-surface p-4 text-ink shadow-stone">
+      <div className="text-[14px] font-semibold text-ink">
         Delivery status
       </div>
-      <div className="mt-2 font-display text-[22px] font-bold leading-tight tracking-tight text-white">
+      <div className="mt-2 font-display text-[22px] font-bold leading-tight tracking-tight text-ink">
         {t.label}
       </div>
       <div className="mt-2.5 flex items-center gap-2">
@@ -575,10 +521,10 @@ function DeliveryStatusCard({
                 ? "bg-accent-bright"
                 : t.tone === "error"
                   ? "bg-err"
-                  : "bg-sidebar-ink-muted"
+                  : "bg-ink-muted"
           )}
         />
-        <span className="text-[12.5px] text-sidebar-ink-muted">
+        <span className="text-[12.5px] text-ink-muted">
           {header.customer_delivery_date
             ? `Scheduled ${fmtDate(header.customer_delivery_date)}`
             : header.expected_delivery_at
@@ -587,16 +533,16 @@ function DeliveryStatusCard({
         </span>
       </div>
 
-      <div className="mt-4 space-y-2.5 border-t border-white/10 pt-4">
+      <div className="mt-4 space-y-2.5 border-t border-border pt-4">
         <div className="flex items-center justify-between">
-          <span className="text-[12.5px] text-sidebar-ink-muted">Total items</span>
-          <span className="font-money text-[14px] font-bold text-white">
+          <span className="text-[12.5px] text-ink-muted">Total items</span>
+          <span className="font-money text-[14px] font-bold text-ink">
             {totalQty}
           </span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-[12.5px] text-sidebar-ink-muted">Warehouse</span>
-          <span className="text-[13px] font-semibold text-sidebar-ink">
+          <span className="text-[12.5px] text-ink-muted">Warehouse</span>
+          <span className="text-[13px] font-semibold text-ink">
             {shipFrom || "—"}
           </span>
         </div>
@@ -613,7 +559,7 @@ function DriverSubCard({ header }: { header: DoHeader }) {
       <div className="mb-3 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-secondary">
         Driver
       </div>
-      <div className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
         <Field label="Driver name" value={header.driver_name || "Unassigned"} muted={!header.driver_name} />
         <Field label="IC number" value={header.driver_ic || "—"} mono={!!header.driver_ic} muted={!header.driver_ic} />
         <Field
@@ -1321,7 +1267,7 @@ export function DeliveryOrderDetailV2() {
           <DetailMain>
             {/* Customer info — Customer SO No. first, per design */}
             <Section title="Customer info">
-              <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
                 <Field
                   label="Customer SO No."
                   value={soOf(deliveryOrder)}
@@ -1440,7 +1386,7 @@ export function DeliveryOrderDetailV2() {
 
             {/* Delivery info (with embedded Driver sub-card) */}
             <Section title="Delivery info">
-              <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
                 <Field label="DO date" value={fmtDate(deliveryOrder.do_date)} />
                 <Field
                   label="Expected delivery"

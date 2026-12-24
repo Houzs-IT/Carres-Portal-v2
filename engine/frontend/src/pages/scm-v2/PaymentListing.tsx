@@ -21,7 +21,7 @@ import { DateField } from '../../vendor/scm/components/DateField';
 import { useAccounts } from '../../vendor/scm/lib/accounting-queries';
 import { todayMyt } from '../../vendor/scm/lib/dates';
 import { usePaymentListing, type PaymentListingRow, type PaymentListingStage } from '../../vendor/scm/lib/payment-voucher-queries';
-import { fmtDate, fmtMoneySen, fmtSenPlain } from '../../vendor/shared/format';
+import { fmtDate, fmtDateData, fmtMoneySen, fmtSenPlain } from '../../vendor/shared/format';
 import { FinanceDocLink, financeDocHref } from './finance/FinanceDocLink';
 import { Tag } from './MoneyOutErpParts';
 import styles from './SalesOrderDetail.module.css';
@@ -49,7 +49,7 @@ const payeeOf = (r: PaymentListingRow): string => r.payee_name || r.supplier?.na
 export function listingSubtitle(f: { from: string; to: string; stages: PaymentListingStage[]; payee: string; payFrom: string }): string {
   const words = f.stages.map(stageWord);
   return [
-    `Vouchers dated ${f.from ? `${fmtDate(f.from)} to ${fmtDate(f.to)}` : `up to ${fmtDate(f.to)}`}, at ${words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0] ?? 'no stage'}.`,
+    `Vouchers dated ${f.from ? `${fmtDateData(f.from)} to ${fmtDateData(f.to)}` : `up to ${fmtDateData(f.to)}`}, at ${words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0] ?? 'no stage'}.`,
     f.payee.trim() ? `Payee: ${f.payee.trim()}.` : '',
     f.payFrom ? `Pay from: ${f.payFrom}.` : '',
     'All amounts in RM; a voucher in another currency shows its own amount under the ringgit.',

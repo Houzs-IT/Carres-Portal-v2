@@ -60,6 +60,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { canPostGoodsReceipts } from "../../auth/salesAccess";
 import { supplierEmailList } from "../../vendor/shared/supplier-emails";
 import { FlowDocFilesCard } from "../../vendor/scm/components/FlowDocFilesCard";
+import { Field, AsideCard, KeyDateRow } from "../../carres/detailParts"; // Carres: one record look on every page (owner 2026-12-24)
 type GrnStatus = "DRAFT" | "POSTED" | "CANCELLED" | string;
 
 type GrnHeader = HoldFields & {
@@ -187,33 +188,8 @@ const receivedOf = (items: GrnItem[]) => {
   return { orderedQty, receivedQty };
 };
 
-function Field({ label, value, span = 1, muted, mono }: { label: string; value: ReactNode; span?: 1 | 2 | 3 | 4; muted?: boolean; mono?: boolean }) {
-  const spanCls = span === 1 ? "" : span === 2 ? "sm:col-span-2" : span === 3 ? "sm:col-span-3" : "sm:col-span-4";
-  return (
-    <div className={spanCls}>
-      <div className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">{label}</div>
-      <div className={cn("mt-1 text-[14px] font-semibold leading-snug", muted ? "text-ink-muted" : "text-ink", mono && "font-mono")}>{value}</div>
-    </div>
-  );
-}
 
-function AsideCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-stone">
-      <div className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">{title}</div>
-      {children}
-    </div>
-  );
-}
 
-function KeyDateRow({ k, v, muted }: { k: string; v: string; muted?: boolean }) {
-  return (
-    <div className="flex items-center justify-between border-b border-border-subtle py-2 last:border-b-0">
-      <span className="text-[12.5px] text-ink-muted">{k}</span>
-      <span className={cn("text-[13px] font-semibold", muted ? "text-ink-muted" : "text-ink")}>{v}</span>
-    </div>
-  );
-}
 
 function PersonRow({ initials, name, role, tone = "accent" }: { initials: string; name: string; role: string; tone?: "accent" | "neutral" }) {
   return (
@@ -239,19 +215,19 @@ function ReceivedHeroCard({ header, items }: { header: GrnHeader; items: GrnItem
   const isForeign = String(header.currency ?? "MYR").toUpperCase() !== "MYR";
   const rate = resolveFxRate(header.exchange_rate);
   return (
-    <div className="rounded-lg bg-sidebar px-5 py-5 text-sidebar-ink shadow-stone">
-      <div className="font-mono text-[10px] font-semibold uppercase tracking-brand text-sidebar-ink-muted">
+    <div className="rounded-lg border border-border bg-surface p-4 text-ink shadow-stone">
+      <div className="text-[14px] font-semibold text-ink">
         Received value
       </div>
       <div className={cn("mt-1.5 font-money text-[28px] font-bold leading-none tracking-tight", isPosted ? "text-synced" : "text-white")}>
         {fmtMoney(total, header.currency)}
       </div>
       <div className="mt-3 flex items-center gap-2">
-        <span className={cn("h-2 w-2 rounded-full", t.tone === "success" ? "bg-synced" : t.tone === "warning" ? "bg-accent-bright" : t.tone === "error" ? "bg-err" : "bg-sidebar-ink-muted")} />
-        <span className="text-[12.5px] text-sidebar-ink-muted">{t.blurb}</span>
+        <span className={cn("h-2 w-2 rounded-full", t.tone === "success" ? "bg-synced" : t.tone === "warning" ? "bg-accent-bright" : t.tone === "error" ? "bg-err" : "bg-ink-muted")} />
+        <span className="text-[12.5px] text-ink-muted">{t.blurb}</span>
       </div>
 
-      <div className="mt-4 space-y-2 border-t border-white/10 pt-4">
+      <div className="mt-4 space-y-2 border-t border-border pt-4">
         <HeroLine k="Qty received" v={String(receivedQty)} />
         <HeroLine k="Qty on PO" v={String(orderedQty)} />
         <HeroLine k="Total value" v={fmtMoney(total, header.currency)} strong />
@@ -264,9 +240,9 @@ function ReceivedHeroCard({ header, items }: { header: GrnHeader; items: GrnItem
       </div>
 
       {header.warehouse_code && (
-        <div className="mt-4 border-t border-white/10 pt-4">
-          <div className="text-[12.5px] text-sidebar-ink-muted">Received into</div>
-          <div className="mt-1 text-[13px] font-semibold text-sidebar-ink">{header.warehouse_code}</div>
+        <div className="mt-4 border-t border-border pt-4">
+          <div className="text-[12.5px] text-ink-muted">Received into</div>
+          <div className="mt-1 text-[13px] font-semibold text-ink">{header.warehouse_code}</div>
         </div>
       )}
     </div>
@@ -276,8 +252,8 @@ function ReceivedHeroCard({ header, items }: { header: GrnHeader; items: GrnItem
 function HeroLine({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   return (
     <div className="flex items-center justify-between">
-      <span className={cn("text-[12.5px] text-sidebar-ink-muted", strong && "font-semibold text-white")}>{k}</span>
-      <span className={cn("font-money text-[13px] font-semibold text-sidebar-ink", strong && "text-[16px] font-bold text-accent-bright")}>{v}</span>
+      <span className={cn("text-[12.5px] text-ink-muted", strong && "font-semibold text-ink")}>{k}</span>
+      <span className={cn("font-money text-[13px] font-semibold text-ink", strong && "text-[15px] font-bold text-ink")}>{v}</span>
     </div>
   );
 }
@@ -749,7 +725,7 @@ function GoodsReceivedDetailV2ReadOnly() {
         <DetailGrid>
           <DetailMain>
             <Section title="Supplier">
-              <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
                 <Field label="Supplier" value={supplierNameOf(grn)} />
                 <Field label="Supplier code" value={supplierCodeOf(grn)} mono />
                 <Field label="Contact" value={grn.supplier?.contact_person || "—"} muted={!grn.supplier?.contact_person} />
@@ -760,7 +736,7 @@ function GoodsReceivedDetailV2ReadOnly() {
             </Section>
 
             <Section title="Receipt info">
-              <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-4">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
                 <Field label="Received at" value={fmtDate(grn.received_at)} />
                 <Field label={transferFromColumnLabel('po')} value={poOf(grn)} mono={poOf(grn) !== "—"} muted={poOf(grn) === "—"} />
                 <Field label="Delivery note" value={grn.delivery_note_ref || "—"} muted={!grn.delivery_note_ref} mono={!!grn.delivery_note_ref} />

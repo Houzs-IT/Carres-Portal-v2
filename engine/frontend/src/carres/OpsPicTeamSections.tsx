@@ -5,6 +5,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useOpsPicMutations, useOpsPicSettings } from "./opsPic";
 import { carresDateText } from "./carresDate";
+import { DateField } from "../vendor/scm/components/DateField";
 
 const input = "w-full rounded-md border border-border bg-surface px-2 py-1.5 text-[13px] text-ink outline-none focus:border-primary disabled:bg-surface-dim";
 const th = "border-b border-border-strong bg-border px-2 py-1.5 text-left text-[12px] font-semibold text-ink";
@@ -83,7 +84,7 @@ export function OpsPicTeamSections({ Section }: { Section: (p: { title: string; 
         {edit && (
           <div className="mt-2 flex items-center gap-2">
             {personSelect(leaveWho || null, (id) => setLeaveWho(id ?? ""))}
-            <input className={input} type="date" value={leaveDay} onChange={(e) => setLeaveDay(e.target.value)} />
+            <DateField value={leaveDay} onChange={setLeaveDay} aria-label="Leave date" />
             <button type="button" className="h-8 shrink-0 rounded-md border border-border px-3 text-[12.5px] disabled:opacity-50"
               disabled={!leaveWho || !leaveDay || m.addLeave.isPending}
               onClick={() => m.addLeave.mutate({ staffId: leaveWho, date: leaveDay }, { onSuccess: () => setLeaveDay("") })}>

@@ -76,7 +76,7 @@ describe('the Collection tab', () => {
     expect(within(total).getByText('10,000.00')).toBeTruthy();
     expect(within(total).getByText('55.0%')).toBeTruthy();
     const tiles = screen.getByRole('group', { name: 'Collection figures' });
-    expect(tiles.textContent).toContain('Orders3Opened 2026/07/01 – 2026/07/31');
+    expect(tiles.textContent).toContain('Orders3Opened 1 Jul, Wed – 31 Jul, Fri');
     expect(tiles.textContent).toContain('Deposit collected5,500.0055.0% of order value');
     expect(tiles.textContent).toContain('Below 50%1orders under the line');
   });
@@ -86,7 +86,7 @@ describe('the Collection tab', () => {
     fireEvent.click(screen.getByLabelText('Show the orders of Scarlett Chong Kar Yin'));
     expect(screen.getByText('SO-1').getAttribute('href')).toBe('/scm/sales-orders/SO-1');
     expect(screen.getByText('SO-2')).toBeTruthy();
-    expect(rowOf(/^SO-1/).textContent).toContain('Ah Meng · 2026/07/02 · confirmed');
+    expect(rowOf(/^SO-1/).textContent).toContain('Ah Meng · 2 Jul, Thu · confirmed');
     fireEvent.click(screen.getByRole('button', { name: 'Only below 50%' }));
     expect(screen.getByText('SO-1')).toBeTruthy();
     expect(screen.queryByText('SO-2')).toBeNull();

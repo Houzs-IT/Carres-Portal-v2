@@ -68,6 +68,7 @@ import { useSetBreadcrumbs } from "../../hooks/useBreadcrumbs";
 import { PrintPreviewModal, usePrintPreview } from "../../components/scm-v2/PrintPreviewModal";
 import type { PdfAction } from "../../vendor/scm/lib/pdf-common";
 import { cn } from "../../lib/utils";
+import { AsideCard } from "../../carres/detailParts"; // Carres: one record look on every page (owner 2026-12-24)
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -113,16 +114,6 @@ const HERO_DOT: Record<StatusTone, string> = {
   neutral: "bg-sidebar-ink-muted",
 };
 
-function AsideCard({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-stone">
-      <div className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">
-        {title}
-      </div>
-      {children}
-    </div>
-  );
-}
 
 function RevisionHero({
   status,
@@ -142,8 +133,8 @@ function RevisionHero({
   const rejected = status === "REJECTED";
 
   return (
-    <div className="rounded-lg bg-sidebar px-5 py-5 text-sidebar-ink shadow-stone">
-      <div className="font-mono text-[10px] font-semibold uppercase tracking-brand text-sidebar-ink-muted">
+    <div className="rounded-lg border border-border bg-surface p-4 text-ink shadow-stone">
+      <div className="text-[14px] font-semibold text-ink">
         Revision status
       </div>
       <div className="mt-1.5 flex items-center gap-2.5">
@@ -153,7 +144,7 @@ function RevisionHero({
         </span>
       </div>
       {amendmentNo && (
-        <div className="mt-1 font-mono text-[12px] text-sidebar-ink-muted">
+        <div className="mt-1 font-mono text-[12px] text-ink-muted">
           {amendmentNo}
         </div>
       )}
@@ -168,7 +159,7 @@ function RevisionHero({
           {rejectionReason && (
             <div className="mt-1.5 font-normal text-err/90">"{rejectionReason}"</div>
           )}
-          <div className="mt-1.5 font-normal text-sidebar-ink-muted">
+          <div className="mt-1.5 font-normal text-ink-muted">
             This Purchase Order is free again — a corrected amendment can be raised on it.
           </div>
         </div>
@@ -193,7 +184,7 @@ function RevisionHero({
                         ? "bg-accent-bright text-sidebar"
                         : isCurrent
                           ? "bg-surface text-sidebar ring-2 ring-accent-bright ring-offset-2 ring-offset-sidebar"
-                          : "bg-white/15 text-sidebar-ink-muted"
+                          : "bg-white/15 text-ink-muted"
                     )}
                   >
                     {isDone ? <CheckCircle2 size={12} /> : i + 1}
@@ -208,7 +199,7 @@ function RevisionHero({
                 <span
                   className={cn(
                     "mt-1.5 text-[9.5px] font-semibold uppercase tracking-wider",
-                    isDone || isCurrent ? "text-sidebar-ink" : "text-sidebar-ink-muted"
+                    isDone || isCurrent ? "text-ink" : "text-ink-muted"
                   )}
                 >
                   {s.label}
@@ -220,9 +211,9 @@ function RevisionHero({
       )}
 
       {typeof poRevision === "number" && (
-        <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
-          <span className="text-[12.5px] text-sidebar-ink-muted">PO revision</span>
-          <span className="font-money text-[13px] font-semibold text-sidebar-ink">
+        <div className="mt-5 flex items-center justify-between border-t border-border pt-4">
+          <span className="text-[12.5px] text-ink-muted">PO revision</span>
+          <span className="font-money text-[13px] font-semibold text-ink">
             r{poRevision}
           </span>
         </div>

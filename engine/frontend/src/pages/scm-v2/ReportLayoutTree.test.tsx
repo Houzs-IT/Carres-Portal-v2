@@ -68,7 +68,7 @@ describe('the tree', () => {
     expect(within(drill).getByText('2990-HPV-2608-017')).toBeTruthy();
     /* The redesign's head (batch 6 §4.1): the account and the period, then the
        ledger one click away — opened from a report, so in the report list. */
-    expect(within(drill).getByText(/2026\/08\/01 – 2026\/08\/31/)).toBeTruthy();
+    expect(within(drill).getByText(/1 Aug, Sat – 31 Aug, Mon/)).toBeTruthy();
     expect((within(drill).getByRole('link', { name: /Open in General ledger/ }) as HTMLAnchorElement).getAttribute('href')).toBe('/scm/accounting?tab=gl&accounts=900-A001&from=2026-08-01&to=2026-08-31&in=reports');
     /* The debit and credit totals stand under the lines. */
     expect(drill.textContent).toContain('1,200.00');

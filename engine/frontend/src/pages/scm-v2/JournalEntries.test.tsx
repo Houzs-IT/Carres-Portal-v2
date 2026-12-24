@@ -114,7 +114,7 @@ describe('the page', () => {
     const rows = rowsOf(g);
     expect(rows).toHaveLength(3);
     const headRow = rows[0]!;
-    expect(headRow.textContent).toContain('2026/08/10');
+    expect(headRow.textContent).toContain('10 Aug, Mon');
     expect(headRow.textContent).toContain('2990-JE-2608-0002');
     expect(headRow.textContent).toContain('Bank');
     expect(headRow.textContent).toContain('2990-HPV-2608-017');

@@ -91,7 +91,7 @@ describe('the Merchant charges tab', () => {
     draw();
     fireEvent.click(screen.getByLabelText('Show the reports of PBB for 2026-06'));
     expect(screen.getByText('2990HOMESB_CSV_20260606.csv')).toBeTruthy();
-    expect(rowOf(/2990HOMESB_CSV_20260606\.csv/).textContent).toContain('swiped 2026/06/05 – 2026/06/06');
+    expect(rowOf(/2990HOMESB_CSV_20260606\.csv/).textContent).toContain('swiped 5 Jun, Fri – 6 Jun, Sat');
     expect(screen.getByText('2990HOMESB_CSV_20260620.csv')).toBeTruthy();
     expect(screen.queryByText('2990HOMESB_CSV_20260712.csv')).toBeNull();   // July's, not opened
   });
@@ -165,7 +165,7 @@ describe('the Cash and Online rows', () => {
     expect(within(cash).getAllByText('0.0%')).toHaveLength(2);
     fireEvent.click(screen.getByLabelText('Show the payments of Cash for 2026-06'));
     expect(screen.getByText('2990-SO-2606-001')).toBeTruthy();
-    expect(screen.getByText(/2026\/06\/03/)).toBeTruthy();
+    expect(screen.getByText(/3 Jun, Wed/)).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Show the payments of Online for 2026-06'));
     expect(screen.getByText(/DuitNow/)).toBeTruthy();
   });

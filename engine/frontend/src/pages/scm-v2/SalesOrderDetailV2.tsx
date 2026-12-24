@@ -122,6 +122,7 @@ import { soSaleTypeLabel } from "../../vendor/shared/so-sale-type";
 import { soStreetTail } from "../../vendor/scm/lib/order-address";
 import "../../carres/so-detail.css"; // Carres: order page section titles and line-items header (owner 2026-12-15)
 import { OpsPicField } from "../../carres/OpsPicField"; // Carres
+import { Field, AsideCard, KeyDateRow } from "../../carres/detailParts"; // Carres: one record look on every page (owner 2026-12-24)
 // ─── Row types (subset — see MfgSalesOrdersList.tsx for the full SoRow) ────
 
 type SoHeader = {
@@ -350,65 +351,10 @@ const initialsOf = (name: string | null | undefined): string => {
 
 // ─── Field cell ────────────────────────────────────────────────────────────
 
-function Field({
-  label,
-  value,
-  span = 1,
-  muted,
-  mono,
-}: {
-  label: string;
-  value: ReactNode;
-  span?: 1 | 2 | 3 | 4;
-  muted?: boolean;
-  mono?: boolean;
-}) {
-  const spanCls = span === 1 ? "" : span === 2 ? "sm:col-span-2" : span === 3 ? "sm:col-span-3" : "sm:col-span-4";
-  return (
-    /* Owner 2026-12-15: an empty fact reads "Not provided" in light grey, never a bare dash. */
-    <div className={cn("grid grid-cols-[120px_minmax(0,1fr)] items-baseline gap-3", spanCls)}>
-      <div className="text-[12.5px] text-ink-muted">{label}</div>
-      <div
-        className={cn(
-          "min-w-0 text-[13.5px] leading-snug",
-          muted || value === "—" ? "text-ink-muted" : "font-medium text-ink",
-          mono && value !== "—" && "font-mono"
-        )}
-      >
-        {value === "—" ? "Not provided" : value}
-      </div>
-    </div>
-  );
-}
 
 // ─── Sub-primitives for the aside cards ────────────────────────────────────
 
-function AsideCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-stone">
-      <div className="mb-3 text-[14px] font-semibold text-ink">
-        {title}
-      </div>
-      {children}
-    </div>
-  );
-}
 
-function KeyDateRow({ k, v, muted }: { k: string; v: string; muted?: boolean }) {
-  return (
-    <div className="flex items-center justify-between py-1">
-      <span className="text-[12.5px] text-ink-muted">{k}</span>
-      <span
-        className={cn(
-          "text-[13px] font-semibold",
-          muted ? "text-ink-muted" : "text-ink"
-        )}
-      >
-        {v}
-      </span>
-    </div>
-  );
-}
 
 function PersonRow({
   initials,

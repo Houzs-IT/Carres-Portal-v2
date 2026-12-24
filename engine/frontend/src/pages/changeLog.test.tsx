@@ -168,7 +168,7 @@ describe("the desktop page", () => {
 
   it("prints Malaysia local time, not UTC", async () => {
     await mountDesktop(payload());
-    expect(await screen.findByText(/2026\/09\/08 14:00/)).toBeTruthy();
+    expect(await screen.findByText(/8 Sep, Tue 14:00/)).toBeTruthy();
   });
 
   it("says a load failure out loud rather than rendering an empty table", async () => {

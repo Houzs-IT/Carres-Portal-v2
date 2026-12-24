@@ -69,7 +69,7 @@ describe('performanceSheet', () => {
 
   it('the notes say where each side came from and what the rate replaced', () => {
     const notes = performanceNotes(r);
-    expect(notes[0]).toContain('sales orders dated 2026/07/01 to 2026/07/31');
+    expect(notes[0]).toContain('sales orders dated 1 Jul, Wed to 31 Jul, Fri');
     expect(notes[0]).toContain('4 orders, 3 of them not yet delivered');
     expect(notes[1]).toContain('16.00% of sales excluding service / transport income (3,500.00), in place of account 900-O001 OPERATIING EXPENSE');
     expect(notes[1]).toContain('the 2,435.50 booked on that account in the period is left out. Other income and every other expense are as booked');

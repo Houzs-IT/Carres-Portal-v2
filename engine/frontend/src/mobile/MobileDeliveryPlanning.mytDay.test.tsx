@@ -50,7 +50,7 @@ describe("run-sheet judges the day and the clock by Malaysia time", () => {
     orders = [stop("A1", null)];
     mount();
     await screen.findByText(/Cust A1/);
-    expect(screen.getByText(/Monday · 2026\/11\/16/)).toBeTruthy();
+    expect(screen.getByText(/Monday · 16 Nov, Mon/)).toBeTruthy();
     expect(screen.queryByText(/Sunday/)).toBeNull();
   });
 

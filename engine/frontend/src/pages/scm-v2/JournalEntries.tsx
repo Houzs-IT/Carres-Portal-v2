@@ -33,7 +33,7 @@ import { fmtLedger, fmtSide, journalLabel, type LedgerJournal } from '../../vend
 import { exportFileName } from '../../vendor/scm/lib/report-sheet';
 import { triggerDownload } from '../../vendor/scm/lib/fabric-csv';
 import { guardFormula } from '../../lib/csv';
-import { fmtDate } from '../../vendor/shared/format';
+import { fmtDate, fmtDateData } from '../../vendor/shared/format';
 import { SearchScopeHint } from '../../components/SearchScopeHint';
 import { AccountCell, jeStatus, jeStatusTag, toneClass } from './JournalEntryCards';
 import { useColumnWidths, type ColumnWidthSpec } from './finance/useColumnWidths';
@@ -74,7 +74,7 @@ export const isContra = (r: Pick<JournalEntryGrouped, 'source_type'>): boolean =
 
 /** What the search box reads of an entry: its head, its references, its accounts and parties. */
 const haystack = (r: JournalEntryGrouped, nameOf: (code: string) => string): string =>
-  [r.je_no, r.entry_date, fmtDate(r.entry_date), r.source_type, sourceLabel(r.source_type), r.doc ?? '', r.doc2 ?? '', r.narration ?? '', r.who ?? '', journalWord(r.journal_class), jeStatus(r),
+  [r.je_no, r.entry_date, fmtDateData(r.entry_date), r.source_type, sourceLabel(r.source_type), r.doc ?? '', r.doc2 ?? '', r.narration ?? '', r.who ?? '', journalWord(r.journal_class), jeStatus(r),
     ...r.lines.flatMap((l) => [l.account_code, nameOf(l.account_code), l.party_name ?? '', l.notes ?? ''])]
     .join(' ').toLowerCase();
 
@@ -109,7 +109,7 @@ const csvCell = (raw: string): string => {
 export function journalCsv(rows: JournalEntryGrouped[], nameOf: (code: string) => string): string {
   const out: string[][] = [[...JOURNAL_COLUMNS, 'Account', 'Account name', 'Party', 'Note', 'Line debit', 'Line credit']];
   for (const r of rows) {
-    const headCells = [fmtDate(r.entry_date), r.je_no, journalWord(r.journal_class), r.doc ?? '', r.doc2 ?? '', r.narration ?? '', fmtLedger(r.total_debit_sen), fmtLedger(r.total_credit_sen), isContra(r) ? `${jeStatus(r)} contra` : jeStatus(r)];
+    const headCells = [fmtDateData(r.entry_date), r.je_no, journalWord(r.journal_class), r.doc ?? '', r.doc2 ?? '', r.narration ?? '', fmtLedger(r.total_debit_sen), fmtLedger(r.total_credit_sen), isContra(r) ? `${jeStatus(r)} contra` : jeStatus(r)];
     if (r.lines.length === 0) { out.push([...headCells, '', '', '', '', '', '']); continue; }
     for (const l of r.lines) out.push([...headCells, l.account_code, nameOf(l.account_code), l.party_name ?? '', l.notes ?? '', fmtSide(l.debit_sen), fmtSide(l.credit_sen)]);
   }
