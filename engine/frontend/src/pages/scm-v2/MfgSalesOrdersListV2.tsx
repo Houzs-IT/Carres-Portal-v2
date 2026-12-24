@@ -1804,7 +1804,10 @@ export function MfgSalesOrdersListV2() {
         const late = !!(next?.date && eta && next.date.slice(0, 10) > eta.slice(0, 10));
         return (
           <span className="block">
-            <StockRemarkPill remark={r.stock_remark} />
+            {r.stock_remark ? <StockRemarkPill remark={r.stock_remark} />
+              : soProblemText(r.lines, null) !== "" || (r.lines ?? []).some((l) => (l.remaining_qty ?? 1) > 0 && (l.stock_status ?? "").toUpperCase() !== "READY")
+                ? <span className="text-[12.5px] text-[var(--danger,#c62828)]">Not Ready</span>
+                : <span className="text-[12.5px] text-ink-secondary">—</span>}
             {next && (
               <span className="block text-[11.5px] text-ink-secondary">
                 {next.po}{next.date ? <> · <span className={late ? "text-[var(--danger,#c62828)]" : undefined}><CarresDate value={next.date} /></span></> : null}
@@ -1843,10 +1846,10 @@ export function MfgSalesOrdersListV2() {
       getValue: (r) => soEffectiveEta(planningByDoc[r.doc_no], r.customer_delivery_date) ?? "",
       lineValue: (_r, l) => l.delivery_date, // the file: the line's own date, else the order's
       render: (r) => {
+        /* Carres (owner 5–6 Dec 2026): the date stays black — no red "late" date in the work view. */
         const eta = soEffectiveEta(planningByDoc[r.doc_no], r.customer_delivery_date);
-        const late = isPastDue(eta, soAwaitingDelivery(r));
         return (
-          <span className={cn("text-[12.5px]", late ? OVERDUE_CLASS : "text-ink-secondary")} title={late ? "Delivery date passed, not delivered yet" : undefined}>
+          <span className="text-[12.5px] text-ink-secondary">
             <CarresDate value={eta} />
           </span>
         );
@@ -1878,7 +1881,7 @@ export function MfgSalesOrdersListV2() {
       key: "delivery_location",
       group: "Logistics",
       label: "Delivery Location",
-      width: "170px",
+      width: "230px", // owner: text is never cut
       disableSort: true,
       getValue: (r) => carresRegionOf(planningByDoc[r.doc_no], r.customer_state),
       exportValue: (r) => [r.city, r.customer_state].filter(Boolean).join(", "),
