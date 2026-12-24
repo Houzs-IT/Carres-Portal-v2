@@ -83,7 +83,7 @@ import { PullToRefresh } from "../../components/PullToRefresh";
 import { ListErrorPanel, SearchPendingPanel, SearchProgress } from "../../components/SearchProgress";
 import { useStaffLookup } from "../../hooks/useStaffLookup";
 import { OPS_PIC_LABEL, useOpsPicByDocs } from "../../carres/opsPic"; // Carres
-import { useSoPlanningByDoc, carresRegionOf, soEffectiveEta, soProblemText, splitCarresNote } from "../../carres/soWorkView"; // Carres
+import { useSoPlanningByDoc, carresRegionOf, soEffectiveEta, soProblemText, splitCarresNote, soNextSupply } from "../../carres/soWorkView"; // Carres
 import { useBranding } from "../../hooks/useBranding";
 import { getBrandingCompanyCode } from "../../lib/branding";
 import { brandingLabel, isPlaceholderBrandText } from "../../vendor/shared/so-branding-label";
@@ -1789,14 +1789,30 @@ export function MfgSalesOrdersListV2() {
     {
       key: "stock_status",
       group: "Logistics",
-      label: "Stock Status",
-      width: "170px",
+      label: "Stock", // Carres Orders-tab word (owner 24 Dec 2026)
+      width: "190px",
       defaultHidden: true,
       disableSort: true,                       // client-side; sortValue orders it
       getValue: (r) => r.stock_remark ?? "",   // raw remark for CSV + the funnel
       lineValue: (_r, l) => l.stock_status,
       sortValue: (r) => stockRemarkSortScore(r.stock_remark),  // fullest first
-      render: (r) => <StockRemarkPill remark={r.stock_remark} />,  // was grey text
+      /* Carres (owner 24 Dec 2026): under the pill, the next supply for what is not ready —
+         PO and its date, red only when it lands after Cust. ETA. */
+      render: (r) => {
+        const next = soNextSupply(r.lines);
+        const eta = soEffectiveEta(planningByDoc[r.doc_no], r.customer_delivery_date);
+        const late = !!(next?.date && eta && next.date.slice(0, 10) > eta.slice(0, 10));
+        return (
+          <span className="block">
+            <StockRemarkPill remark={r.stock_remark} />
+            {next && (
+              <span className="block text-[11.5px] text-ink-secondary">
+                {next.po}{next.date ? <> · <span className={late ? "text-[var(--danger,#c62828)]" : undefined}><CarresDate value={next.date} /></span></> : null}
+              </span>
+            )}
+          </span>
+        );
+      },
     },
     shippedProgressColumn<SoRow>(),
     {
@@ -1817,7 +1833,7 @@ export function MfgSalesOrdersListV2() {
     {
       key: "customer_delivery_date",
       group: "Logistics",
-      label: SO_LABELS.deliveryDate,
+      label: "Cust. ETA", // Carres Orders-tab word (owner 24 Dec 2026)
       width: "160px",
       defaultHidden: true,
       disableSort: true,
@@ -2016,7 +2032,7 @@ export function MfgSalesOrdersListV2() {
         companyCode: "HOUZS",
         isDefault: !is2990,
         /* Carres (owner 24 Dec 2026): the Orders-tab columns, longest text last. */
-        columns: ["operations_pic", "reference", "debtor_name", "customer_delivery_date", "delivery_location", "stock_status", "po_doc_no", "logistic", "balance", "problem", "note"],
+        columns: ["operations_pic", "reference", "debtor_name", "customer_delivery_date", "delivery_location", "stock_status", "logistic", "note", "problem"],
       },
       { id: "so-autocount", label: "AutoCount: SALES ORDER DETAILS-SALES", hint: "One row per line in the Export", columns: SO_AUTOCOUNT_KEYS },
     ];

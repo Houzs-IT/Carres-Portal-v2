@@ -80,3 +80,14 @@ export function splitCarresNote(note: string | null | undefined): { customer: st
   out.other = rest.join(" ");
   return out;
 }
+
+/** The earliest PO still to land for a line that is not ready: shown under the Stock pill. */
+export function soNextSupply(lines: readonly ProblemLine[] | undefined): { po: string; date: string | null } | null {
+  let best: { po: string; date: string | null } | null = null;
+  for (const l of lines ?? []) {
+    if ((l.remaining_qty ?? 1) <= 0 || (l.stock_status ?? "").toUpperCase() === "READY" || !(l.po_nos ?? []).length) continue;
+    const cand = { po: l.po_nos[0]!, date: l.po_delivery_date ?? null };
+    if (!best || (cand.date ?? "9999") < (best.date ?? "9999")) best = cand;
+  }
+  return best;
+}
