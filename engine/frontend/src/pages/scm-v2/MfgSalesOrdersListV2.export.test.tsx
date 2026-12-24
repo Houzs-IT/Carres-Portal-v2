@@ -118,8 +118,13 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const exportNow = async (url: string) => {
+const exportNow = async (url: string, layout?: RegExp) => {
   mount(url);
+  if (layout) {
+    fireEvent.click(screen.getByTitle(/^Columns —/));
+    fireEvent.click(screen.getByRole("button", { name: /^Layout/ }));
+    fireEvent.click(screen.getByRole("option", { name: layout }));
+  }
   fireEvent.click(screen.getByRole("button", { name: "Export" }));
   await waitFor(() => expect(h.written).toHaveLength(1));
   const [header, ...body] = h.aoa as [string[], ...unknown[][]];
@@ -132,12 +137,17 @@ const exportNow = async (url: string) => {
 };
 
 describe("Sales Orders list: the ONE Export", () => {
+  /* Carres (owner 24 Dec 2026): the default Carres Layout is the Orders-tab work view; the Export writes it. */
+  it("the default layout exports the Orders-tab columns", async () => {
+    const { header } = await exportNow("/scm/sales-orders");
+    expect(header.slice(0, 4)).toEqual(["Doc. No.", "Operations PIC", "Ref.", "Debtor Name"]);
+    expect(header).toEqual(expect.arrayContaining(["Delivery Location", "Logistic", "Problem", "Note"]));
+  });
+
   it("writes AutoCount's SALES ORDER DETAILS-SALES columns, one row per line of every order the server holds", async () => {
-    const { header, body, cell } = await exportNow("/scm/sales-orders");
+    const { header, body, cell } = await exportNow("/scm/sales-orders", /AutoCount: SALES ORDER/);
     /* Doc. No. is pinned first on the grid; the rest in AutoCount's order. */
-    /* Carres (owner 21-22 Dec 2026): Operations PIC sits right after the customer on the Carres Layout. */
-    expect(header).toEqual(["Doc. No.", ...SO_DEFAULT_COLUMNS.filter((c) => c !== "Doc. No.")
-      .flatMap((c) => (c === "Debtor Name" ? [c, "Operations PIC"] : [c]))]);
+    expect(header).toEqual(["Doc. No.", ...SO_DEFAULT_COLUMNS.filter((c) => c !== "Doc. No.")]);
     expect(body).toHaveLength(6);
     expect(cell(body[0]!, "Doc. No.")).toBe("SO-013001");
     expect(cell(body[0]!, "Agent")).toBe("NICO TAN");
@@ -161,7 +171,7 @@ describe("Sales Orders list: the ONE Export", () => {
       ],
       total: 3, lineCount: 6, next: null,
     }));
-    const { body, cell } = await exportNow("/scm/sales-orders");
+    const { body, cell } = await exportNow("/scm/sales-orders", /AutoCount: SALES ORDER/);
     expect(cell(body[0]!, "Sales Exemption Expiry Date")).toBe("2026-08-20");
     expect(cell(body[2]!, "Sales Exemption Expiry Date")).toBe("2026-12-31");
     expect(cell(body[4]!, "Sales Exemption Expiry Date")).toBe("2026-10-23");

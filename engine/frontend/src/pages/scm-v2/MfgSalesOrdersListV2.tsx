@@ -83,6 +83,7 @@ import { PullToRefresh } from "../../components/PullToRefresh";
 import { ListErrorPanel, SearchPendingPanel, SearchProgress } from "../../components/SearchProgress";
 import { useStaffLookup } from "../../hooks/useStaffLookup";
 import { OPS_PIC_LABEL, useOpsPicByDocs } from "../../carres/opsPic"; // Carres
+import { useSoPlanningByDoc, carresRegionOf, soEffectiveEta, soProblemText, splitCarresNote } from "../../carres/soWorkView"; // Carres
 import { useBranding } from "../../hooks/useBranding";
 import { getBrandingCompanyCode } from "../../lib/branding";
 import { brandingLabel, isPlaceholderBrandText } from "../../vendor/shared/so-branding-label";
@@ -1105,7 +1106,15 @@ export function MfgSalesOrdersListV2() {
   // The server already filtered (status + search) and sorted this page; the
   // rows are rendered verbatim — NO client re-filter / re-sort (that would be
   // wrong on a partial page).
-  const { rows, mrp: mrpStatus } = useEnrichedSoListRows((data?.salesOrders ?? []) as SoRow[], !listLoading); // SHIPPED chips + stored placeholders; deferred MRP heals 4 fields a beat later
+  const { rows: enrichedRows, mrp: mrpStatus } = useEnrichedSoListRows((data?.salesOrders ?? []) as SoRow[], !listLoading);
+  /* Carres (owner 24 Dec 2026): Outstation first, then Klang Valley, each by Cust. ETA (the date the customer
+     now wants, from Delivery Planning) — one stable re-order of the page the server already sorted. */
+  const planningByDoc = useSoPlanningByDoc();
+  const rows = useMemo(() => {
+    const keyed = enrichedRows.map((r, i) => ({ r, i, out: carresRegionOf(planningByDoc[r.doc_no], r.customer_state) === "Outstation" ? 0 : 1, eta: soEffectiveEta(planningByDoc[r.doc_no], r.customer_delivery_date) ?? "9999" }));
+    keyed.sort((a, b) => a.out - b.out || (a.eta < b.eta ? -1 : a.eta > b.eta ? 1 : a.i - b.i));
+    return keyed.map((k) => k.r);
+  }, [enrichedRows, planningByDoc]); // SHIPPED chips + stored placeholders; deferred MRP heals 4 fields a beat later
   /* Carres (owner 21-22 Dec 2026): the Operations PIC of each order on the page (carres/opsPic.ts). */
   const { data: opsPicByDoc } = useOpsPicByDocs(rows.map((r) => r.doc_no));
   const total = data?.total ?? 0;
@@ -1179,7 +1188,8 @@ export function MfgSalesOrdersListV2() {
   const setSortAndReset = (
     s: { key: string; dir: "asc" | "desc" } | null
   ) => {
-    setSort(s ? `${SORT_COL_MAP[s.key] ?? s.key}:${s.dir}` : undefined);
+    /* Carres (owner 24 Dec 2026): with no header sort chosen, the most urgent delivery comes first. */
+    setSort(s ? `${SORT_COL_MAP[s.key] ?? s.key}:${s.dir}` : "customer_delivery_date:asc");
     if (!sortSyncedRef.current) {
       sortSyncedRef.current = true;
       // First (mount) report: the restored sort is now in state, so release the
@@ -1812,13 +1822,16 @@ export function MfgSalesOrdersListV2() {
       defaultHidden: true,
       disableSort: true,
       exportFormat: "date",
-      getValue: (r) => r.customer_delivery_date ?? "",
+      /* Carres (owner 24 Dec 2026): the date the customer NOW wants — Delivery Planning's amended date, else the
+         order's own. The earlier date stays in the order's History. */
+      getValue: (r) => soEffectiveEta(planningByDoc[r.doc_no], r.customer_delivery_date) ?? "",
       lineValue: (_r, l) => l.delivery_date, // the file: the line's own date, else the order's
       render: (r) => {
-        const late = isPastDue(r.customer_delivery_date, soAwaitingDelivery(r));
+        const eta = soEffectiveEta(planningByDoc[r.doc_no], r.customer_delivery_date);
+        const late = isPastDue(eta, soAwaitingDelivery(r));
         return (
           <span className={cn("text-[12.5px]", late ? OVERDUE_CLASS : "text-ink-secondary")} title={late ? "Delivery date passed, not delivered yet" : undefined}>
-            <CarresDate value={r.customer_delivery_date} />
+            <CarresDate value={eta} />
           </span>
         );
       },
@@ -1831,9 +1844,65 @@ export function MfgSalesOrdersListV2() {
       defaultHidden: true,
       disableSort: true,
       getValue: (r) => r.note ?? "",
-      render: (r) => (
-        <span className="text-[12.5px] text-ink-secondary">{r.note || "—"}</span>
-      ),
+      /* Carres (owner 24 Dec 2026): the Note carries "Customer:" and "Carres:" — one line each. */
+      render: (r) => {
+        const n = splitCarresNote(r.note);
+        if (!n.customer && !n.carres && !n.other) return <span className="text-[12.5px] text-ink-secondary">—</span>;
+        return (
+          <span className="block whitespace-normal text-[12.5px] leading-snug text-ink-secondary">
+            {n.customer && <span className="block">Customer: {n.customer}</span>}
+            {n.carres && <span className="block">Carres: {n.carres}</span>}
+            {n.other && <span className="block">{n.other}</span>}
+          </span>
+        );
+      },
+    },
+    /* Carres (owner 24 Dec 2026) — the Orders-tab columns, read from what Houzs already keeps. */
+    {
+      key: "delivery_location",
+      group: "Logistics",
+      label: "Delivery Location",
+      width: "170px",
+      disableSort: true,
+      getValue: (r) => carresRegionOf(planningByDoc[r.doc_no], r.customer_state),
+      exportValue: (r) => [r.city, r.customer_state].filter(Boolean).join(", "),
+      render: (r) => {
+        const out = carresRegionOf(planningByDoc[r.doc_no], r.customer_state) === "Outstation";
+        const text = [r.city, r.customer_state].filter(Boolean).join(", ") || "—";
+        return <span className={cn("text-[12.5px] text-ink-secondary", out && "rounded-sm bg-[#fde7cf] px-1")}>{text}</span>;
+      },
+    },
+    {
+      key: "logistic",
+      group: "Logistics",
+      label: "Logistic",
+      width: "180px",
+      disableSort: true,
+      getValue: (r) => {
+        const p = planningByDoc[r.doc_no];
+        return p?.lorryPlate ? [p.lorryPlate, p.tripDate].filter(Boolean).join(" ") : "";
+      },
+      render: (r) => {
+        const p = planningByDoc[r.doc_no];
+        if (!p?.lorryPlate) return <span className="text-[12.5px] text-ink-secondary">No lorry yet</span>;
+        return (
+          <span className="text-[12.5px] text-ink-secondary">
+            {p.lorryPlate}{p.tripDate ? <> · <CarresDate value={p.tripDate} /></> : null}
+          </span>
+        );
+      },
+    },
+    {
+      key: "problem",
+      group: "Logistics",
+      label: "Problem",
+      width: "170px",
+      disableSort: true,
+      getValue: (r) => soProblemText(r.lines, soEffectiveEta(planningByDoc[r.doc_no], r.customer_delivery_date)),
+      render: (r) => {
+        const t = soProblemText(r.lines, soEffectiveEta(planningByDoc[r.doc_no], r.customer_delivery_date));
+        return t ? <span className="text-[12.5px] text-[var(--danger,#c62828)]">{t}</span> : <span className="text-[12.5px] text-ink-secondary">—</span>;
+      },
     },
     {
       key: "customer_type",
@@ -1943,11 +2012,11 @@ export function MfgSalesOrdersListV2() {
       {
         id: "so-houzs",
         label: "Carres Layout",
-        hint: "AutoCount: SALES ORDER DETAILS-SALES",
+        hint: "Same order as the Orders tab",
         companyCode: "HOUZS",
         isDefault: !is2990,
-        /* Carres (owner 21-22 Dec 2026): Operations PIC right after the customer. */
-        columns: SO_AUTOCOUNT_KEYS.flatMap((k) => (k === "debtor_name" ? [k, "operations_pic"] : [k])),
+        /* Carres (owner 24 Dec 2026): the Orders-tab columns, longest text last. */
+        columns: ["operations_pic", "reference", "debtor_name", "customer_delivery_date", "delivery_location", "stock_status", "po_doc_no", "logistic", "balance", "problem", "note"],
       },
       { id: "so-autocount", label: "AutoCount: SALES ORDER DETAILS-SALES", hint: "One row per line in the Export", columns: SO_AUTOCOUNT_KEYS },
     ];
@@ -2279,6 +2348,8 @@ export function MfgSalesOrdersListV2() {
             exportName="sales-orders"
             serverSort
             onSortChange={setSortAndReset}
+            /* Carres (owner 24 Dec 2026): Outstation, then Klang Valley. */
+            groupBy={{ key: "delivery_location" }}
             onColFiltersChange={onColFiltersChange}
             emptyLabel={
               filtersActive
