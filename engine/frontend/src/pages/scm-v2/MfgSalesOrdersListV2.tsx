@@ -1137,7 +1137,15 @@ export function MfgSalesOrdersListV2() {
   }, [data, isPlaceholderData, page, total, pageSize]);
   // Status tab counts come from the server over the FULL scoped set (not the
   // page), so the pills stay correct while paging / searching.
-  const counts: Record<string, number> = data?.statusCounts ?? { all: 0 };
+  /* Carres: the hidden no-Processing-Date orders still count on their own tabs (Draft, Submitted), so those pills
+     are read from one tiny unfiltered call; only All shows the Operations count. */
+  const opsHidesUnprocessed = listFilters !== soFilters;
+  const { data: unfilteredCounts } = useMfgSalesOrdersPaged({
+    page: 1, pageSize: 1, status, q: debouncedSearch, filters: soFilters, enabled: opsHidesUnprocessed, ...serverFunnels,
+  });
+  const counts: Record<string, number> = opsHidesUnprocessed && unfilteredCounts?.statusCounts && data?.statusCounts
+    ? { ...unfilteredCounts.statusCounts, all: data.statusCounts.all ?? 0 }
+    : data?.statusCounts ?? { all: 0 };
 
   // KPI money stats — the backend paginated contract returns `aggregates` with
   // FULL-SET revenue/outstanding/paid sums (computed server-side over the same
