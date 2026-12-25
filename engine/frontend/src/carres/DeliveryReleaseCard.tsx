@@ -5,9 +5,10 @@
 import { useState } from 'react';
 import { useDeliveryPlanning } from '../vendor/scm/lib/delivery-planning-queries';
 import {
-  orderStorageFee, releaseProblems, rm, useCarresDeliverySettings, useDeliveryRelease, useRecordDeliveryRelease,
+  orderStorageFee, releaseProblems, useCarresDeliverySettings, useDeliveryRelease, useRecordDeliveryRelease,
 } from './deliveryRules';
 import { carresDateText } from './carresDate';
+import { AsideCard, KeyDateRow } from './detailParts';
 
 type DoLike = {
   so_doc_no: string | null; status: string | null; address1: string | null; address2: string | null;
@@ -15,6 +16,8 @@ type DoLike = {
 };
 type ItemLike = { item_group?: string | null };
 
+/** "RM 57.14", as the Order total card writes money. */
+const money = (sen: number) => `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const todayMyt = () => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
 
 /** What blocks this Delivery Order's hand-over, plus the facts behind it. */
@@ -45,23 +48,19 @@ export function DeliveryReleaseCard({ h, r }: { h: DoLike; r: ReturnType<typeof 
   if (!h.so_doc_no || r.loading) return null;
   const done = ['DELIVERED', 'SIGNED', 'INVOICED', 'CANCELLED'].includes((h.status ?? '').toUpperCase());
   return (
-    <section className="rounded-lg border border-border bg-surface p-3">
-      <div className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-ink">Release for delivery</div>
+    <AsideCard title="Release for delivery">
       {!r.row && <div className="text-[12.5px] text-ink-muted">Not on Delivery Planning.</div>}
       {r.row && (
-        <div className="flex flex-col gap-1 text-[12.5px] text-ink">
-          <div className="flex justify-between"><span className="text-ink-muted">Balance</span><span>{rm(Math.max(0, r.balanceSen))}</span></div>
-          <div className="flex justify-between">
-            <span className="text-ink-muted">Storage fee</span>
-            <span>{r.fee.sen > 0 ? `${rm(r.fee.sen)} · ${r.fee.chargeDays} days` : 'None'}</span>
-          </div>
-          {r.day1 && <div className="flex justify-between"><span className="text-ink-muted">Storage Day 1</span><span>{carresDateText(r.day1)}</span></div>}
+        <div className="flex flex-col text-[12.5px] text-ink">
+          <KeyDateRow k="Balance" v={money(Math.max(0, r.balanceSen))} danger={r.balanceSen > 0 && !r.release} />
+          <KeyDateRow k="Storage fee" v={r.fee.sen > 0 ? `${money(r.fee.sen)} · ${r.fee.chargeDays} days` : 'None'} muted={r.fee.sen === 0} />
+          {r.day1 && <KeyDateRow k="Storage Day 1" v={carresDateText(r.day1)} />}
           {!done && (r.problems.length === 0
             ? <div className="mt-1 font-semibold text-[var(--success,#2f7d4f)]">Ready to hand to logistics</div>
-            : <div className="mt-1 font-semibold text-[var(--danger,#c62828)]">{r.problems.join(' · ')}</div>)}
+            : <div className="mt-1 font-semibold text-err">{r.problems.join(' · ')}</div>)}
           {r.release && (
             <div className="mt-1 text-ink-muted">
-              Released by {r.release.released_by ? 'COO' : '—'} on {carresDateText(r.release.released_at.slice(0, 10))} with {rm(r.release.balance_sen)} unpaid: {r.release.reason}
+              Released by the COO on {carresDateText(r.release.released_at.slice(0, 10))} with {money(r.release.balance_sen)} unpaid: {r.release.reason}
             </div>
           )}
           {!done && r.canRelease && !r.release && r.balanceSen > 0 && (
@@ -73,7 +72,7 @@ export function DeliveryReleaseCard({ h, r }: { h: DoLike; r: ReturnType<typeof 
                 onClick={() => record.mutate({ reason: reason.trim(), balanceSen: r.balanceSen })}>
                 Release with balance not paid
               </button>
-              {record.isError && <span className="text-[var(--danger,#c62828)]">Not saved. Try again.</span>}
+              {record.isError && <span className="text-err">Not saved. Try again.</span>}
             </div>
           )}
           {r.notLive && !done && r.balanceSen > 0 && (
@@ -81,6 +80,6 @@ export function DeliveryReleaseCard({ h, r }: { h: DoLike; r: ReturnType<typeof 
           )}
         </div>
       )}
-    </section>
+    </AsideCard>
   );
 }

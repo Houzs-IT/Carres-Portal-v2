@@ -42,8 +42,8 @@ export function DeliverySettingsSection() {
       )}
 
       <div className={bar}>Payment</div>
-      <table className="w-full border-collapse">
-        <thead><tr><th className={th}>Setting</th><th className={th}>Days</th><th className={th}>What it does</th></tr></thead>
+      <table className="w-full table-fixed border-collapse">
+        <thead><tr><th className={`${th} w-[180px]`}>Setting</th><th className={`${th} w-[140px]`}>Days</th><th className={th}>What it does</th></tr></thead>
         <tbody>
           {field('Pay before', s.payBeforeDays, (v) => set({ payBeforeDays: num(v, 0, 30) }),
             'Balance must be paid this many days before Cust. ETA. After that the order shows "Balance not paid".')}
@@ -52,15 +52,15 @@ export function DeliverySettingsSection() {
       <div className="mt-1 text-[11.5px] text-ink-muted">Only the {s.releaseApprover} can let an order go with a balance not paid. The reason is kept on the order.</div>
 
       <div className={bar}>Storage</div>
-      <table className="w-full border-collapse">
-        <thead><tr><th className={th}>Setting</th><th className={th}>Days</th><th className={th}>What it does</th></tr></thead>
+      <table className="w-full table-fixed border-collapse">
+        <thead><tr><th className={`${th} w-[180px]`}>Setting</th><th className={`${th} w-[140px]`}>Days</th><th className={th}>What it does</th></tr></thead>
         <tbody>
           {field('Free days', s.freeDays, (v) => set({ freeDays: num(v, 0, 365) }), 'Day 1 is the first Cust. ETA. These days are free.')}
           {field('Waived days', s.waiverDays, (v) => set({ waiverDays: num(v, 0, 365) }), 'The next days are not charged.')}
         </tbody>
       </table>
-      <table className="mt-2 w-full border-collapse">
-        <thead><tr><th className={th}>Product</th><th className={th}>RM</th><th className={th}>For every … days</th></tr></thead>
+      <table className="mt-2 w-full table-fixed border-collapse">
+        <thead><tr><th className={`${th} w-[180px]`}>Product</th><th className={`${th} w-[140px]`}>RM</th><th className={th}>For every … days</th></tr></thead>
         <tbody>
           {GROUPS.map(([g, label]) => (
             <tr key={g}>
@@ -76,10 +76,10 @@ export function DeliverySettingsSection() {
       <div className="mt-1 text-[11.5px] text-ink-muted">
         Example: Sofa, Day 1 = 1 Oct, delivered 25 Oct = 4 days charged = RM57.14. One charge per product per order.
       </div>
-      <table className="mt-2 w-full border-collapse">
+      <table className="mt-2 w-full table-fixed border-collapse">
         <tbody>
           <tr>
-            <td className={td}>Extend choices (days)</td>
+            <td className={`${td} w-[180px]`}>Extend choices (days)</td>
             <td className={td}>
               <input className="w-48 rounded-md border border-border bg-surface px-2 py-1.5 text-left text-[13px] text-ink outline-none focus:border-primary disabled:bg-surface-dim"
                 disabled={!edit} value={s.extendChoices.join(', ')}
@@ -90,7 +90,7 @@ export function DeliverySettingsSection() {
       </table>
 
       <div className={bar}>Partner pickup days</div>
-      <table className="w-full border-collapse">
+      <table className="w-full table-fixed border-collapse">
         <thead><tr><th className={th}>Partner</th>{DAYS.map((d) => <th key={d} className={th}>{d}</th>)}{edit && <th className={th} />}</tr></thead>
         <tbody>
           {Object.entries(s.partnerPickupDays).map(([p, days]) => (
