@@ -28,6 +28,7 @@ import { Button } from '../../components/Button';
 import { PageHeader } from '../../components/Layout';
 import { StatCard } from '../../components/StatCard';
 import { CarresSummary } from "../../carres/summarySlot";
+import { useSoPlanningByDoc } from "../../carres/soWorkView"; // Carres
 import { SearchProgress } from '../../components/SearchProgress';
 import { useDebouncedSearchTerm, useSearchResultTransition } from '../../hooks/useServerSearch';
 import { adjustmentReasonLabel, fmtSen, fmtDate, fmtDateTime, fmtQty, formatVariantKey } from '@2990s/shared';
@@ -1107,6 +1108,36 @@ const renderAssignedFor = (r: InventoryReservation) => {
    candidate, emphasised (red) for make-to-order SOFA/BEDFRAME where free stock is
    abnormal, soft (amber) for make-to-stock (MATTRESS) where it is normal.
    Consignment lots (held, not owned) never read as dead stock. */
+/* Carres (owner 25 Dec 2026) — one plain stock status per lot, so the page reads like the KLG Stock sheet.
+   Order of truth: (1) allocation data missing -> "Not checked" (never call it Ready Stock); (2) a showroom /
+   display / service / other warehouse is "Not for sale"; (3) a READY reservation (reserved_by) is "Kept for SO",
+   and "Protected" when that order already has a lorry in Delivery Planning; (4) MRP floating assignment only is
+   "Planned for SO"; (5) the rest is "Ready Stock". Inventory Balances' Available is NOT used (it counts incoming PO). */
+type CarresLotState = "Not checked" | "Not for sale" | "Protected" | "Kept for SO" | "Planned for SO" | "Ready Stock";
+const carresLotState = (
+  r: InventoryReservation,
+  whById: Map<string, Warehouse>,
+  lorryByDoc: (doc: string) => string | null,
+): CarresLotState => {
+  if (r.assigned_qty === undefined || r.free_qty === undefined) return "Not checked";
+  const wh = whById.get(r.warehouse_id);
+  const bucket = wh?.stock_bucket ?? null;
+  const sellable = (wh?.type ?? "warehouse") === "warehouse" && !wh?.is_showroom && (bucket === null || bucket === "customer");
+  if (!sellable) return "Not for sale";
+  const kept = (r.reserved_by ?? []).filter((x) => x.qty_ready > 0);
+  if (kept.length > 0) return kept.some((x) => lorryByDoc(x.doc_no)) ? "Protected" : "Kept for SO";
+  if (lotAssignedQty(r) > 0) return "Planned for SO";
+  return "Ready Stock";
+};
+const CARRES_STATE_CLASS: Record<CarresLotState, string> = {
+  "Not checked": "text-[var(--danger,#c62828)]",
+  "Not for sale": "text-ink-secondary",
+  Protected: "font-semibold",
+  "Kept for SO": "",
+  "Planned for SO": "text-ink-secondary",
+  "Ready Stock": "text-[var(--success,#2f7d4f)] font-semibold",
+};
+
 const renderAssignedFreeStatus = (r: InventoryReservation) => {
   const assigned = lotAssignedQty(r);
   const free = lotFreeQty(r);
@@ -1150,11 +1181,14 @@ const ReservationsTab = ({
     warehouseId: warehouseId ?? undefined,
   });
   const all: InventoryReservation[] = useMemo(() => data ?? [], [data]);
+  const planningByDoc = useSoPlanningByDoc();
+  const whById = useMemo(() => new Map(warehouses.map((w) => [w.id, w])), [warehouses]);
+  const stateOf = (r: InventoryReservation) => carresLotState(r, whById, (doc) => planningByDoc[doc]?.lorryPlate ?? null);
 
   const q = search.trim().toLowerCase();
   const rows = useMemo(() => all.filter((r) => {
     if (statusFilter === 'ASSIGNED' && lotAssignedQty(r) <= 0) return false;
-    if (statusFilter === 'FREE' && lotFreeQty(r) <= 0) return false;
+    if (statusFilter === 'FREE' && stateOf(r) !== 'Ready Stock') return false; // Carres: sellable, unassigned, checked
     if (statusFilter === 'DEAD' && !lotIsDeadStock(r)) return false;
     if (!q) return true;
     return r.item_code.toLowerCase().includes(q) ||
@@ -1162,14 +1196,16 @@ const ReservationsTab = ({
       (r.batch_no ?? '').toLowerCase().includes(q) ||
       (r.mrp_assigned_to ?? []).some((x) => x.doc_no.toLowerCase().includes(q)) ||
       (r.reserved_by ?? []).some((x) => x.doc_no.toLowerCase().includes(q));
-  }), [all, q, statusFilter]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- stateOf reads whById / planningByDoc, listed
+  }), [all, q, statusFilter, whById, planningByDoc]);
 
   const stats = useMemo(() => ({
     assignedQty: rows.reduce((s, r) => s + lotAssignedQty(r), 0),
-    freeQty: rows.reduce((s, r) => s + lotFreeQty(r), 0),
+    freeQty: rows.reduce((s, r) => s + (stateOf(r) === 'Ready Stock' ? lotFreeQty(r) : 0), 0),
     // Dead stock = free un-assigned units on OWNED lots (consignment excluded).
     deadQty: rows.reduce((s, r) => s + (lotIsDeadStock(r) ? lotFreeQty(r) : 0), 0),
-  }), [rows]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- stateOf reads whById / planningByDoc
+  }), [rows, whById, planningByDoc]);
 
   return (
     <>
@@ -1243,6 +1279,11 @@ const ReservationsTab = ({
         emptyLabel="No open lots match the filters."
         getRowKey={(r) => `${r.warehouse_id}|${r.item_code}|${r.variant_key}|${r.batch_no ?? ''}|${rows.indexOf(r)}`}
         columns={[
+          {
+            key: 'carres_status', label: 'Stock Status', width: '140px',
+            getValue: (r) => stateOf(r),
+            render: (r) => { const st = stateOf(r); return <span className={`text-[12.5px] ${CARRES_STATE_CLASS[st]}`}>{st}</span>; },
+          },
           { key: 'status', label: 'Assigned / Ready Stock', width: '150px', getValue: (r) => (lotAssignedQty(r) > 0 ? 'assigned' : 'free'), render: (r) => renderAssignedFreeStatus(r) },
           {
             key: 'product', label: 'Product', width: '240px',
@@ -1267,6 +1308,26 @@ const ReservationsTab = ({
           },
           { key: 'warehouse', label: 'Warehouse', width: '120px', getValue: (r) => r.warehouse_code ?? r.warehouse_name ?? '—', render: (r) => r.warehouse_code ?? r.warehouse_name ?? '—' },
           { key: 'batch', label: 'Batch', width: '140px', getValue: (r) => r.batch_no ?? '', render: (r) => <span className={styles.numCellZero}>{r.batch_no ?? '—'}</span> },
+          /* Carres (owner 25 Dec 2026): where the lot came from, with links back to the documents. */
+          {
+            key: 'received', label: 'Received', width: '120px',
+            getValue: (r) => r.received_at ?? '',
+            render: (r) => <span className={styles.numCellZero}>{r.received_at ? fmtDate(r.received_at) : '—'}</span>,
+          },
+          {
+            key: 'grn_no', label: 'GRN No.', width: '150px',
+            getValue: (r) => (r.source_doc_type === 'GRN' ? r.source_doc_no ?? '' : ''),
+            render: (r) => r.source_doc_type === 'GRN' && r.source_doc_no
+              ? <Link to={`/scm/grns?q=${encodeURIComponent(r.source_doc_no)}`} className={styles.docLink}>{r.source_doc_no}</Link>
+              : <span className={styles.numCellZero}>{r.source_doc_no ?? '—'}</span>,
+          },
+          {
+            key: 'po_no', label: 'PO No.', width: '150px',
+            getValue: (r) => r.source_po_no ?? '',
+            render: (r) => r.source_po_no
+              ? <Link to={`/scm/purchase-orders?q=${encodeURIComponent(r.source_po_no)}`} className={styles.docLink}>{r.source_po_no}</Link>
+              : <span className={styles.numCellZero}>—</span>,
+          },
           {
             key: 'qty', label: 'Qty on Shelf', align: 'right', width: '110px',
             getValue: (r) => r.qty_remaining,
