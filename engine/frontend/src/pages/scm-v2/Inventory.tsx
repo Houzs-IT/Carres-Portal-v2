@@ -1088,7 +1088,7 @@ const BatchComponentsPanel = ({ batch }: { batch: InventoryBatch }) => (
    order). Shared by the drawer's owned/consignment rows + the Reservations tab. */
 const renderAssignedFor = (r: InventoryReservation) => {
   const claims = r.mrp_assigned_to ?? [];
-  if (claims.length === 0) return <span className={styles.numCellZero}>No order (free)</span>;
+  if (claims.length === 0) return <span className={styles.numCellZero}>Ready Stock</span>;
   return claims.map((x) => (
     <div key={x.doc_no} style={{ whiteSpace: 'nowrap' }}>
       <Link to={`/scm/sales-orders/${encodeURIComponent(x.doc_no)}`} className={styles.docLink}>
@@ -1122,11 +1122,11 @@ const renderAssignedFreeStatus = (r: InventoryReservation) => {
           className={`${styles.movementPill} ${deadStock && mto ? styles.pillDeadStock : styles.pillFreeSoft}`}
           title={deadStock
             ? (mto
-                ? 'Make-to-order (SOFA/BEDFRAME): free stock is abnormal — dead-stock candidate.'
-                : 'Make-to-stock: free stock is expected. Softer dead-stock signal.')
+                ? 'Sofa / bed frame: Ready Stock with no order for a long time — check it.'
+                : 'Mattress: Ready Stock with no order is normal.')
             : undefined}
         >
-          {fmtQty(free)} free{deadStock && mto ? ' · dead' : ''}
+          {fmtQty(free)} Ready Stock{deadStock && mto ? ' · dead' : ''}
         </span>
       )}
       {assigned === 0 && free === 0 && <span className={styles.numCellZero}>—</span>}
@@ -1221,7 +1221,7 @@ const ReservationsTab = ({
       </div>
 
       <p className={styles.eyebrow}>
-        {isLoading ? 'Loading…' : `${rows.length} open lot${rows.length === 1 ? '' : 's'} · ASSIGNED = MRP allocates on-hand stock to a Sales Order; FREE (un-assigned) stock is a dead-stock candidate, abnormal for make-to-order (SOFA/BEDFRAME)`}
+        {isLoading ? 'Loading…' : `${rows.length} lot${rows.length === 1 ? '' : 's'} in stock · Assigned = kept for a Sales Order · Ready Stock = no order yet`}
       </p>
 
       {error && !isLoading && (
@@ -1243,7 +1243,7 @@ const ReservationsTab = ({
         emptyLabel="No open lots match the filters."
         getRowKey={(r) => `${r.warehouse_id}|${r.item_code}|${r.variant_key}|${r.batch_no ?? ''}|${rows.indexOf(r)}`}
         columns={[
-          { key: 'status', label: 'Assigned / Free', width: '150px', getValue: (r) => (lotAssignedQty(r) > 0 ? 'assigned' : 'free'), render: (r) => renderAssignedFreeStatus(r) },
+          { key: 'status', label: 'Assigned / Ready Stock', width: '150px', getValue: (r) => (lotAssignedQty(r) > 0 ? 'assigned' : 'free'), render: (r) => renderAssignedFreeStatus(r) },
           {
             key: 'product', label: 'Product', width: '240px',
             getValue: (r) => `${r.item_code} ${r.product_name ?? ''}`,
@@ -1404,7 +1404,7 @@ const ProductBreakdownDrawer = ({
               Free (un-assigned) OWNED stock is the dead-stock slice; for a
               make-to-order SKU it is abnormal (emphasised in the lot rows). */}
           <StatCard
-            label="Assigned / Free (owned)"
+            label="Assigned / Ready Stock (owned)"
             value={`${fmtQty(bd.ownedAssignedQty)} / ${fmtQty(bd.ownedFreeQty)}`}
             pending={breakdownPending} failed={Boolean(reservations.error)} onRetry={() => void reservations.refetch()}
           />
@@ -1502,7 +1502,7 @@ const ProductBreakdownDrawer = ({
               render: (r) => <span className={styles.numCellZero}>{r.received_at ? fmtDate(r.received_at) : '—'}</span>,
             },
             { key: 'assigned_for', label: 'Assigned SO · Qty · Delivery', width: '220px', render: (r) => renderAssignedFor(r) },
-            { key: 'assigned_free', label: 'Assigned / Free', width: '140px', render: (r) => renderAssignedFreeStatus(r) },
+            { key: 'assigned_free', label: 'Assigned / Ready Stock', width: '140px', render: (r) => renderAssignedFreeStatus(r) },
           ] satisfies Column<(typeof lotTableRows)[number]>[]}
         />
 
