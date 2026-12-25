@@ -1089,7 +1089,7 @@ const BatchComponentsPanel = ({ batch }: { batch: InventoryBatch }) => (
    order). Shared by the drawer's owned/consignment rows + the Reservations tab. */
 const renderAssignedFor = (r: InventoryReservation) => {
   const claims = r.mrp_assigned_to ?? [];
-  if (claims.length === 0) return <span className={styles.numCellZero}>Ready Stock</span>;
+  if (claims.length === 0) return <span className={styles.numCellZero}>—</span>; // no order: the status column says what it is
   return claims.map((x) => (
     <div key={x.doc_no} style={{ whiteSpace: 'nowrap' }}>
       <Link to={`/scm/sales-orders/${encodeURIComponent(x.doc_no)}`} className={styles.docLink}>
@@ -1302,7 +1302,7 @@ const ReservationsTab = ({
               );
             },
           },
-          { key: 'status', label: 'Assigned / Ready Stock', width: '150px', getValue: (r) => (lotAssignedQty(r) > 0 ? 'assigned' : 'free'), render: (r) => renderAssignedFreeStatus(r) },
+          { key: 'status', label: 'Assigned / Ready Stock', width: '150px', getValue: (r) => (lotAssignedQty(r) > 0 ? 'assigned' : 'free'), render: (r) => (stateOf(r) === 'Not for sale' ? <span className="text-[12.5px] text-ink-secondary">{fmtQty(r.qty_remaining)} not for sale</span> : renderAssignedFreeStatus(r)) },
           {
             key: 'product', label: 'Product', width: '240px',
             getValue: (r) => `${r.item_code} ${r.product_name ?? ''}`,
