@@ -25,6 +25,7 @@
 // Transportation (Sidebar.tsx). Which sections are open lives in ?open=.
 // ----------------------------------------------------------------------------
 
+import { DeliverySettingsSection } from '../../carres/DeliverySettingsSection';
 import { type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/Layout';
@@ -48,6 +49,8 @@ const TABS: Tab[] = [
   { key: 'residence-rules', title: 'Residence rules', path: '/scm/delivery-residence-rules', render: () => <DeliveryResidenceRules embedded /> },
   { key: 'regions', title: 'Regions', path: '/scm/delivery-planning-regions', render: () => <DeliveryPlanningRegions embedded /> },
   { key: 'saved-locations', title: 'Places', path: '/scm/saved-locations', render: () => <SavedLocations embedded /> },
+  /* Carres (Blueprint M7–M9): pay-before days, storage fee, partner pickup days. */
+  { key: 'delivery-payment', title: 'Delivery & Payment', path: '/scm/delivery-maintenance', render: () => <DeliverySettingsSection /> },
 ];
 /* Old ?open= links (the folds) land on the tab they named. */
 const LEGACY: Partial<Record<string, string>> = { fleet: 'lorries', regions: 'regions', 'residence-rules': 'residence-rules', 'saved-locations': 'saved-locations' };

@@ -72,6 +72,7 @@ import { useWarehouses } from "../../vendor/scm/lib/inventory-queries";
 import { warehouseLabel } from "../../vendor/scm/lib/warehouse-label";
 import { useSetBreadcrumbs } from "../../hooks/useBreadcrumbs";
 import { DoProofOfDeliveryCard, doIsDelivered } from "./DoProofOfDeliveryCard";
+import { DeliveryReleaseCard, useCarresRelease } from "../../carres/DeliveryReleaseCard";
 import { DoEarlierPodAttempts } from "../../components/scm-v2/DoEarlierPodAttempts";
 import { DoDeliveryIssuesCard } from "../../components/scm-v2/DeliveryIssuesCard";
 import { useStaffLookup } from "../../hooks/useStaffLookup";
@@ -636,6 +637,8 @@ export function DeliveryOrderDetailV2() {
     ((detail.data as { items?: DoItem[] } | undefined)?.items ?? []).filter(
       (l) => !l.cancelled
     );
+  /* Carres (Blueprint M8/M9): the release check before this DO is handed to logistics. */
+  const carresRelease = useCarresRelease(deliveryOrder, items);
 
   const totalQty = useMemo(
     () => items.reduce((sum, l) => sum + Number(l.qty ?? 0), 0),
@@ -760,7 +763,7 @@ export function DeliveryOrderDetailV2() {
   const doAdvance = () => {
     if (!deliveryOrder) return;
     const step = doAdvanceStep(deliveryOrder.status);
-    if (!step) return;
+    if (!step || carresRelease.problems.length > 0) return;
     /* The only advance step now is DRAFT → Confirm (owner 2026-08-21 removed
        "Mark signed"); closing a delivery with its signature is the driver's
        Proof-of-Delivery screen. So there is nothing to warn about here. */
@@ -1025,8 +1028,11 @@ export function DeliveryOrderDetailV2() {
      import. They used to be re-derived here by hand, and the copies disagreed:
      on DISPATCHED this page offered "Mark signed" while the mobile shell offered
      "Mark In Transit" for the same document. See vendor/scm/lib/do-next-step.ts. */
-  const advanceStep = doAdvanceStep(deliveryOrder.status);
-  const advanceReason = doAdvanceBlockReason(deliveryOrder.status);
+  /* Carres: Confirm is the hand-over to logistics; it waits while any release check fails. */
+  const carresBlock = doAdvanceStep(deliveryOrder.status) && carresRelease.problems.length > 0
+    ? `Cannot confirm yet: ${carresRelease.problems.join(' · ')}.` : null;
+  const advanceStep = carresBlock ? null : doAdvanceStep(deliveryOrder.status);
+  const advanceReason = carresBlock ?? doAdvanceBlockReason(deliveryOrder.status);
   const siReason = siTransferBlockReason(deliveryOrder.status);
   const canConvertToSi = siReason === null;
   const isCancelled = rawStatus === "cancelled";
@@ -1491,6 +1497,7 @@ export function DeliveryOrderDetailV2() {
               </AsideCard>
 
               <DoDeliveryIssuesCard doId={deliveryOrder.id} />
+              <DeliveryReleaseCard h={deliveryOrder} r={carresRelease} />
               <DoProofOfDeliveryCard h={deliveryOrder} />
               <DoEarlierPodAttempts doId={deliveryOrder.id} docNo={deliveryOrder.do_number || `DO ${deliveryOrder.id.slice(0, 8)}`} />
 
