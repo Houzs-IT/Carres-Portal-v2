@@ -109,8 +109,8 @@ export function soAlertWords(lines: readonly ProblemLine[] | undefined, eta: str
 export const PAY_BEFORE_DAYS = 2;
 
 /** "Balance not paid" once Cust. ETA is within PAY_BEFORE_DAYS days (or past) and money is still owed. */
-export function soBalanceAlert(balanceSen: number | null | undefined, eta: string | null, today = new Date()): string {
+export function soBalanceAlert(balanceSen: number | null | undefined, eta: string | null, today = new Date(), payBeforeDays = PAY_BEFORE_DAYS): string {
   if (!eta || !balanceSen || balanceSen <= 0) return "";
-  const due = new Date(`${eta.slice(0, 10)}T00:00:00+08:00`).getTime() - PAY_BEFORE_DAYS * 86_400_000;
+  const due = new Date(`${eta.slice(0, 10)}T00:00:00+08:00`).getTime() - payBeforeDays * 86_400_000;
   return today.getTime() >= due ? "Balance not paid" : "";
 }

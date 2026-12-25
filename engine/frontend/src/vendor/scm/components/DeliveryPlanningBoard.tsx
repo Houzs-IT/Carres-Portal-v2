@@ -20,6 +20,8 @@
 // it reuses useScheduleDelivery / useDeliveryPlanningLines exactly as before.
 // ----------------------------------------------------------------------------
 
+import { soBalanceAlert } from '../../../carres/soWorkView';
+import { DEFAULT_CARRES_DELIVERY, useCarresDeliverySettings } from '../../../carres/deliveryRules';
 import { useMemo, useState, useEffect, useRef, useCallback, createContext, useContext, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useUpdateTrip } from '../lib/trips-queries';
@@ -1118,6 +1120,7 @@ export function DeliveryPlanningBoard({
     return out;
   }, [threepl.data, lorries]);
 
+  const payBeforeDays = useCarresDeliverySettings().data?.settings.payBeforeDays ?? DEFAULT_CARRES_DELIVERY.payBeforeDays;
   const columns = useMemo<GridColumn<PlanningOrder>[]>(() => {
     /* The DEFAULT header order (owner 2026-07-22 header tidy): identity →
        status → dates → fleet → documents → money, with every default-hidden
@@ -1470,9 +1473,17 @@ export function DeliveryPlanningBoard({
          used the designed pill — one value, three looks. `|| o.stock_status`
          stays: readinessRowFields emits a remark for every stock-bearing row,
          and the fallback covers a row that predates it. */
-      accessor: (o) => (isAssr(o) || isDp(o) ? <NotApplicable /> : (
-        <StockRemarkPill remark={o.stock_remark || o.stock_status} />
-      )),
+      accessor: (o) => {
+        if (isAssr(o) || isDp(o)) return <NotApplicable />;
+        /* Carres (Blueprint M9): "Balance not paid" once Cust. ETA is within the pay-before days. */
+        const alert = soBalanceAlert(liveBalance(o), o.effective_delivery_date ?? o.amended_delivery_date ?? o.customer_delivery_date, new Date(), payBeforeDays);
+        return (
+          <span className="inline-flex flex-col items-start">
+            <StockRemarkPill remark={o.stock_remark || o.stock_status} />
+            {alert && <span className="text-[11.5px] text-[var(--danger,#c62828)]">{alert}</span>}
+          </span>
+        );
+      },
       searchValue: (o) => (isAssr(o) || isDp(o) ? '' : `${o.stock_remark} ${o.stock_status}`.trim()),
       sortFn: (a, b) => stockRemarkSortFn(a.stock_remark || a.stock_status, b.stock_remark || b.stock_status),
       groupValue: (o) => (isAssr(o) || isDp(o) ? '(n/a)' : o.stock_status),
@@ -1779,7 +1790,7 @@ export function DeliveryPlanningBoard({
   // rides BoardPendingContext — so a mutation's identity / isPending no longer
   // rebuilds this array. (eslint-disable: those stable callbacks are intentionally
   // omitted from the deps.)
-  }, [isEmSg, drivers, lorries, helpers, msgStatuses, salespersonNameOf, pcIndex, carrierOfPlate]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isEmSg, drivers, lorries, helpers, msgStatuses, salespersonNameOf, pcIndex, carrierOfPlate, payBeforeDays]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Map-open column narrowing: everything NOT in the override hides at render
      time (DataGrid overlayHidden). The user's persisted layout is untouched —
