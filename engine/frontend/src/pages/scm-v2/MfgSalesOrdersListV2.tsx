@@ -83,7 +83,7 @@ import { PullToRefresh } from "../../components/PullToRefresh";
 import { ListErrorPanel, SearchPendingPanel, SearchProgress } from "../../components/SearchProgress";
 import { useStaffLookup } from "../../hooks/useStaffLookup";
 import { OPS_PIC_LABEL, useOpsPicByDocs } from "../../carres/opsPic"; // Carres
-import { useSoPlanningByDoc, carresRegionOf, soEffectiveEta, soProblemText, splitCarresNote, soNextSupply, soAlertWords } from "../../carres/soWorkView"; // Carres
+import { useSoPlanningByDoc, carresRegionOf, soEffectiveEta, soProblemText, splitCarresNote, soNextSupply, soAlertWords, soBalanceAlert } from "../../carres/soWorkView"; // Carres
 import { useBranding } from "../../hooks/useBranding";
 import { getBrandingCompanyCode } from "../../lib/branding";
 import { brandingLabel, isPlaceholderBrandText } from "../../vendor/shared/so-branding-label";
@@ -1072,13 +1072,22 @@ export function MfgSalesOrdersListV2() {
     [customersQ.data],
   );
 
+  /* Carres (owner 25 Dec 2026): an order with no Processing Date is not yet an Operations order — staff who see
+     every order (Operations, owner) do not get it on the All tab. Sales (own orders) still see it; the Draft /
+     Submitted tabs and search still find it. */
+  const listFilters = useMemo(
+    () => status === "all" && can("scm.so.view_all") && !soFilters.some((f) => f.field === "processingDate")
+      ? [...soFilters, { field: "processingDate" as const, op: "after" as const, value: "2000-01-01" }]
+      : soFilters,
+    [status, can, soFilters],
+  );
   const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useMfgSalesOrdersPaged({
     page,
     pageSize,
     status,
     q: debouncedSearch,
     sort,
-    filters: soFilters,
+    filters: listFilters,
     enabled: sortReady,
     ...serverFunnels,
   });
@@ -1802,7 +1811,7 @@ export function MfgSalesOrdersListV2() {
         const next = soNextSupply(r.lines);
         const eta = soEffectiveEta(planningByDoc[r.doc_no], r.customer_delivery_date);
         const late = !!(next?.date && eta && next.date.slice(0, 10) > eta.slice(0, 10));
-        const problem = soAlertWords(r.lines, eta, planningByDoc[r.doc_no]);
+        const problem = [soAlertWords(r.lines, eta, planningByDoc[r.doc_no]), soBalanceAlert(r.balance_sen_live ?? r.balance_sen, eta)].filter(Boolean).join(" · ");
         return (
           <span className="block">
             {r.stock_remark ? <StockRemarkPill remark={r.stock_remark} />
@@ -2295,7 +2304,7 @@ export function MfgSalesOrdersListV2() {
                filters and sort match, not the page; one row per line; the
                visible columns, funnels and sort (DataTable exportLines). */
             exportLines={{
-              fetchRows: () => fetchSoExportRows<SoRow>({ status, q: debouncedSearch, sort, filters: soFilters }),
+              fetchRows: () => fetchSoExportRows<SoRow>({ status, q: debouncedSearch, sort, filters: listFilters }),
               linesOf: (r) => r.lines ?? [],
               sheetName: "Sales Orders",
               onError: (e) => void notify({ title: "Export failed", body: e.message || "The export could not be completed.", tone: "error" }),

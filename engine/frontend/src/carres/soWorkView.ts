@@ -103,3 +103,14 @@ export function soAlertWords(lines: readonly ProblemLine[] | undefined, eta: str
   if (allReady && !p?.lorryPlate) words.push("Ready, no lorry");
   return words.join(" · ");
 }
+
+/* Days before Cust. ETA the balance must be paid (Master Settings "Customer pays … days before Cust. ETA", now 2).
+   TEMPORARY constant until IT adds this to Portal Settings, where the owner changes it (Draft PR note). */
+export const PAY_BEFORE_DAYS = 2;
+
+/** "Balance not paid" once Cust. ETA is within PAY_BEFORE_DAYS days (or past) and money is still owed. */
+export function soBalanceAlert(balanceSen: number | null | undefined, eta: string | null, today = new Date()): string {
+  if (!eta || !balanceSen || balanceSen <= 0) return "";
+  const due = new Date(`${eta.slice(0, 10)}T00:00:00+08:00`).getTime() - PAY_BEFORE_DAYS * 86_400_000;
+  return today.getTime() >= due ? "Balance not paid" : "";
+}
