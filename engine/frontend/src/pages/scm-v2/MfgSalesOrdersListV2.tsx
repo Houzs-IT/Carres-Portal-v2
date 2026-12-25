@@ -83,7 +83,7 @@ import { PullToRefresh } from "../../components/PullToRefresh";
 import { ListErrorPanel, SearchPendingPanel, SearchProgress } from "../../components/SearchProgress";
 import { useStaffLookup } from "../../hooks/useStaffLookup";
 import { OPS_PIC_LABEL, useOpsPicByDocs } from "../../carres/opsPic"; // Carres
-import { useSoPlanningByDoc, carresRegionOf, soEffectiveEta, soProblemText, splitCarresNote, soNextSupply } from "../../carres/soWorkView"; // Carres
+import { useSoPlanningByDoc, carresRegionOf, soEffectiveEta, soProblemText, splitCarresNote, soNextSupply, soAlertWords } from "../../carres/soWorkView"; // Carres
 import { useBranding } from "../../hooks/useBranding";
 import { getBrandingCompanyCode } from "../../lib/branding";
 import { brandingLabel, isPlaceholderBrandText } from "../../vendor/shared/so-branding-label";
@@ -1802,12 +1802,15 @@ export function MfgSalesOrdersListV2() {
         const next = soNextSupply(r.lines);
         const eta = soEffectiveEta(planningByDoc[r.doc_no], r.customer_delivery_date);
         const late = !!(next?.date && eta && next.date.slice(0, 10) > eta.slice(0, 10));
+        const problem = soAlertWords(r.lines, eta, planningByDoc[r.doc_no]);
         return (
           <span className="block">
             {r.stock_remark ? <StockRemarkPill remark={r.stock_remark} />
               : soProblemText(r.lines, null) !== "" || (r.lines ?? []).some((l) => (l.remaining_qty ?? 1) > 0 && (l.stock_status ?? "").toUpperCase() !== "READY")
                 ? <span className="text-[12.5px] text-[var(--danger,#c62828)]">Not Ready</span>
                 : <span className="text-[12.5px] text-ink-secondary">—</span>}
+            {/* Carres (owner 25 Dec 2026): no new column — the alert words sit in this Stock cell, red. */}
+            {problem && <span className="block text-[11.5px] text-[var(--danger,#c62828)]">{problem}</span>}
             {next && (
               <span className="block text-[11.5px] text-ink-secondary">
                 {next.po}{next.date ? <> · <span className={late ? "text-[var(--danger,#c62828)]" : undefined}><CarresDate value={next.date} /></span></> : null}
@@ -1909,18 +1912,6 @@ export function MfgSalesOrdersListV2() {
             {p.lorryPlate}{p.tripDate ? <> · <CarresDate value={p.tripDate} /></> : null}
           </span>
         );
-      },
-    },
-    {
-      key: "problem",
-      group: "Logistics",
-      label: "Problem",
-      width: "170px",
-      disableSort: true,
-      getValue: (r) => soProblemText(r.lines, soEffectiveEta(planningByDoc[r.doc_no], r.customer_delivery_date)),
-      render: (r) => {
-        const t = soProblemText(r.lines, soEffectiveEta(planningByDoc[r.doc_no], r.customer_delivery_date));
-        return t ? <span className="text-[12.5px] text-[var(--danger,#c62828)]">{t}</span> : <span className="text-[12.5px] text-ink-secondary">—</span>;
       },
     },
     {
@@ -2035,7 +2026,7 @@ export function MfgSalesOrdersListV2() {
         companyCode: "HOUZS",
         isDefault: !is2990,
         /* Carres (owner 24 Dec 2026): the Orders-tab columns, longest text last. */
-        columns: ["operations_pic", "reference", "debtor_name", "customer_delivery_date", "delivery_location", "stock_status", "logistic", "note", "problem"],
+        columns: ["operations_pic", "reference", "debtor_name", "customer_delivery_date", "delivery_location", "stock_status", "logistic", "note"],
       },
       { id: "so-autocount", label: "AutoCount: SALES ORDER DETAILS-SALES", hint: "One row per line in the Export", columns: SO_AUTOCOUNT_KEYS },
     ];

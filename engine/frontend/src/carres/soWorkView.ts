@@ -91,3 +91,15 @@ export function soNextSupply(lines: readonly ProblemLine[] | undefined): { po: s
   }
   return best;
 }
+
+/** Every alert for the row, joined (owner 25 Dec 2026: alert everything; no new column — shown in the Stock cell).
+    "Balance not paid" needs the pay-before days setting in the Portal and is added when that setting exists. */
+export function soAlertWords(lines: readonly ProblemLine[] | undefined, eta: string | null, p: SoPlanning | undefined): string {
+  const words: string[] = [];
+  const stock = soProblemText(lines, eta);
+  if (stock) words.push(stock);
+  const open = (lines ?? []).filter((l) => (l.remaining_qty ?? 1) > 0);
+  const allReady = open.length > 0 && open.every((l) => (l.stock_status ?? "").toUpperCase() === "READY");
+  if (allReady && !p?.lorryPlate) words.push("Ready, no lorry");
+  return words.join(" · ");
+}
