@@ -22,7 +22,7 @@
 // Route: /scm/delivery-orders/:id. Data: useMfgDeliveryOrderDetail /
 // useUpdateMfgDeliveryOrderStatus (unchanged from prior V2).
 
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useDocumentFlow } from "../../vendor/scm/lib/flow-queries";
 import { scmListReturnTo } from "../../lib/scmListReturn";
@@ -106,6 +106,7 @@ import { isFocLine } from '../../vendor/scm/lib/foc-line';
 import { CollectedOnOrderCard } from "../../vendor/scm/components/CollectedOnOrderCard";
 import { shortRackLabels } from "../../vendor/scm/lib/rack-label";
 import { Field, AsideCard, KeyDateRow } from "../../carres/detailParts"; // Carres: one record look on every page (owner 2026-12-24)
+const MobilePOD = lazy(() => import("../../mobile/MobilePOD").then((m) => ({ default: m.MobilePOD })));
 // ─── Header + item shapes (subset — full 40-field row lives in the list V2) ─
 
 type DoLifecycle = "shipped" | "invoiced" | "returned";
@@ -639,6 +640,9 @@ export function DeliveryOrderDetailV2() {
     );
   /* Carres (Blueprint M8/M9): the release check before this DO is handed to logistics. */
   const carresRelease = useCarresRelease(deliveryOrder, items);
+  /* Carres (Blueprint M8): the PIC records the delivery from the signed DO photo the partner sends,
+     on the same POD screen the crew uses (photo of the signed note is the proof). */
+  const [podOpen, setPodOpen] = useState(false);
 
   const totalQty = useMemo(
     () => items.reduce((sum, l) => sum + Number(l.qty ?? 0), 0),
@@ -1499,6 +1503,23 @@ export function DeliveryOrderDetailV2() {
               <DoDeliveryIssuesCard doId={deliveryOrder.id} />
               <DeliveryReleaseCard h={deliveryOrder} r={carresRelease} />
               <DoProofOfDeliveryCard h={deliveryOrder} />
+              {canWriteDo && deliveryOrder.do_number && !doIsDelivered(deliveryOrder)
+                && ["LOADED", "DISPATCHED", "IN_TRANSIT"].includes((deliveryOrder.status || "").toUpperCase()) && (
+                <button type="button" onClick={() => setPodOpen(true)}
+                  className="h-9 w-full rounded-lg border border-border bg-surface text-[12.5px] font-semibold text-ink hover:bg-surface-dim">
+                  Record delivery (signed DO photo)
+                </button>
+              )}
+              {podOpen && deliveryOrder.do_number && (
+                <div className="fixed inset-0 z-50 flex justify-center bg-black/40" role="dialog" aria-label="Record delivery">
+                  <div className="h-full w-full max-w-[480px] overflow-y-auto bg-surface">
+                    <Suspense fallback={null}>
+                      <MobilePOD docNo={deliveryOrder.do_number} onBack={() => setPodOpen(false)}
+                        onDone={() => { setPodOpen(false); void detail.refetch(); }} />
+                    </Suspense>
+                  </div>
+                </div>
+              )}
               <DoEarlierPodAttempts doId={deliveryOrder.id} docNo={deliveryOrder.do_number || `DO ${deliveryOrder.id.slice(0, 8)}`} />
 
               <AsideCard title="People">
