@@ -1114,6 +1114,7 @@ const renderAssignedFor = (r: InventoryReservation) => {
    and "Protected" when that order already has a lorry in Delivery Planning; (4) MRP floating assignment only is
    "Planned for SO"; (5) the rest is "Ready Stock". Inventory Balances' Available is NOT used (it counts incoming PO). */
 const carresSellable = (r: InventoryReservation, whById: Map<string, Warehouse>): boolean => {
+  if (r.is_consignment) return false; // held for someone else, not Carres stock
   const wh = whById.get(r.warehouse_id);
   const bucket = wh?.stock_bucket ?? null;
   return (wh?.type ?? "warehouse") === "warehouse" && !wh?.is_showroom && (bucket === null || bucket === "customer");

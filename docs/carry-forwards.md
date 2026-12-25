@@ -22,6 +22,14 @@ CR-SO-2612-003 (1 pillow, ETA 15 Jan) → CR-PO-2612-002 (5) → CR-GRN-2612-002
 6. **SO header status stays "Ready To Ship"** after its Processing Date is cleared and its stock released
    (CR-SO-2612-004).
 7. **DO picker shows READY with 0 stock** (seen earlier on several SOs).
+8. **MRP failure must not mean "all free"** (ChatGPT review 25 Dec). When the MRP allocation run fails or
+   times out, the reservations API must return `assigned_qty` / `free_qty` as missing (or an explicit
+   `allocation_ok: false`), never `free_qty = qty_remaining`. The frontend already shows "Not checked" when the
+   fields are missing; it cannot tell a failed run that returns zeros from a real "no order".
+9. **Ready Stock eligibility in the backend** (ChatGPT review 25 Dec). The allocator and any backend "free" /
+   "available" figure must exclude consignment (held, not owned), damaged / service, showroom / display and
+   other non-sellable buckets, and unverified lots. Today only the frontend excludes them (by warehouse type
+   and `stock_bucket`); the allocator can still hand such units to a customer order.
 
 ## `subscription-so-link-writer` — OPEN, found 2026-11-19
 
