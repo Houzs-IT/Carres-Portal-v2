@@ -159,7 +159,7 @@ describe('the requester', () => {
     const bill = new File(['%PDF'], 'mle-invoice.pdf', { type: 'application/pdf' });
     fireEvent.change(within(d).getByLabelText('Bill files'), { target: { files: [bill] } });
     /* Read as it is attached: number, date and total said back. */
-    await waitFor(() => expect(within(d).getByText(/Read from the bill: No\. MLE-0925 · 2026\/09\/01 · total RM 8,500\.00/)).toBeTruthy());
+    await waitFor(() => expect(within(d).getByText(/Read from the bill: No\. MLE-0925 · 1 Sep, Tue · total RM 8,500\.00/)).toBeTruthy());
     expect(readAsync).toHaveBeenCalledWith({ files: [{ name: 'mle-invoice.pdf', mime: 'application/pdf', dataBase64: 'b64:mle-invoice.pdf' }] });
     fireEvent.click(within(d).getByText('Send to Finance'));
     await waitFor(() => expect(createAsync).toHaveBeenCalledTimes(1));
@@ -344,7 +344,6 @@ describe('Finance', () => {
     ];
     isFinance = true;
     draw();
-    expect(screen.getByText('Finance · Money out')).toBeTruthy();
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['To do1', 'Turned into vouchers1', 'Sent back2', 'Paid1', 'Official invoice owed0', 'All4']);
     expect(tabNamed(/^To do/).getAttribute('aria-selected')).toBe('true');
     /* The design's columns in its order (the request number first, to open it;
@@ -389,7 +388,7 @@ describe('Finance', () => {
     draw();
     fireEvent.click(screen.getByText('HC-PRQ-2609-001'));
     const d = screen.getByRole('dialog', { name: 'Payment request HC-PRQ-2609-001' });
-    expect(within(d).getByText('Raised by Luis Teo on 2026/09/10')).toBeTruthy();
+    expect(within(d).getByText('Raised by Luis Teo on 10 Sep, Thu')).toBeTruthy();
     /* The bank whole in the drawer; the list shows only its last four digits. */
     expect(within(d).getByText('Maybank · 5123 · MLE EVENTS SDN BHD')).toBeTruthy();
     expect(within(d).getByText(/starts as a draft\. It is checked, then approved, before any money moves\./)).toBeTruthy();
@@ -467,7 +466,7 @@ describe('Finance', () => {
     expect(screen.getByLabelText('Same bill elsewhere').textContent).toBe('Same bill');
     fireEvent.click(screen.getByText('HC-PRQ-2609-001'));
     const d = screen.getByRole('dialog');
-    expect(within(d).getByText('No. MLE-0925 · 2026/09/01 · total RM 8,500.00')).toBeTruthy();
+    expect(within(d).getByText('No. MLE-0925 · 1 Sep, Tue · total RM 8,500.00')).toBeTruthy();
     expect(within(d).getByText('Voucher HC-PV-2609-004 · RM 8,500.00 · posted')).toBeTruthy();
   });
 

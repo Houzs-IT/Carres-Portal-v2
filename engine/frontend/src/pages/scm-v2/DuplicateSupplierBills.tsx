@@ -75,7 +75,7 @@ export const DuplicateSupplierBills = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Finance · Money out" title="Duplicate supplier bills" />
+      <PageHeader dense title="Duplicate supplier bills" />
       <section className={css.card}>
         <div className={css.cardTop}>
           <span className={css.hint}>

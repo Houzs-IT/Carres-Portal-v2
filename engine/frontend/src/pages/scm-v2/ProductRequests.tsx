@@ -166,7 +166,7 @@ export const ProductRequests = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Products" title="Product Requests" />
+      <PageHeader dense title="Product Requests" />
       <section className={styles.card}>
         <div className={styles.cardHeader} style={{ flexWrap: 'wrap', gap: 'var(--space-3)' }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

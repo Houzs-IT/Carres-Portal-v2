@@ -180,10 +180,10 @@ describe('Payments', () => {
   test('a payment names the same money waiting on another list, and opens it', () => {
     draw();
     const guessed = within(rowOf('2990-SO-2611-021'));
-    const report = guessed.getByText('Merchant report line · MBB · 2026/11/01 · line 19');
+    const report = guessed.getByText('Merchant report line · MBB · 1 Nov, Sun · line 19');
     expect(report.getAttribute('href')).toBe('/scm/merchant-recon?acq=MBB&batch=7&tab=to-choose');
     const transfer = within(rowOf('2990-SO-2609-031'));
-    const bankLine = transfer.getByText('Bank money in · 2026/09/21 · RM 1,433.00');
+    const bankLine = transfer.getByText('Bank money in · 21 Sep, Mon · RM 1,433.00');
     expect(bankLine.getAttribute('href')).toBe('/scm/bank-recon?account=310-0020&month=2026-09');
     /* Nothing on another list: nothing named. */
     expect(within(rowOf('2990-SO-2608-069')).queryByText(/^(Merchant report line|Bank money in) · /)).toBeNull();
@@ -200,7 +200,7 @@ describe('Payments', () => {
     const credit = { ...BANK[2]!, entries: [{ jeNo: 'JE-2610-0448', entryDate: '2026-10-31', doc: '2990-SO-2611-090', who: 'QR Customer', daysApart: 2 }] };
     const [named] = withSameMoney([row({ paymentId: 'q1', docNo: '2990-SO-2611-090', kind: 'transfer', channel: 'Bank Transfer', amountSen: 200_000,
       state: 'TRANSFER_NOT_MATCHED', bankAccountCode: '310-0020', statementUpTo: '2026-11-30', jeNo: 'JE-2610-0448' })], reports, [credit]);
-    expect(named!.same).toEqual({ text: 'Merchant report line · HLB · 2026/10/31 · line 18', to: '/scm/merchant-recon?acq=HLB&batch=384&tab=to-choose' });
+    expect(named!.same).toEqual({ text: 'Merchant report line · HLB · 31 Oct, Sat · line 18', to: '/scm/merchant-recon?acq=HLB&batch=384&tab=to-choose' });
   });
 
   test('there is no stage for a card the merchant matched — it is matched', () => {

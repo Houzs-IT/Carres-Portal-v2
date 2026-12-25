@@ -49,7 +49,7 @@ import styles from './Mrp.module.css';
 
 const ICON = { size: 14, strokeWidth: 1.75 } as const;
 
-/* Toolbar utility button — matches the shared <PageHeader> secondaryActions
+/* Toolbar utility button — matches the shared <PageHeader dense> secondaryActions
    button so the MRP toolbar reads as native header chrome (the page's own
    .ghostBtn / .primaryBtn only resolved via the removed .page cascade). */
 const TOOLBAR_BTN =
@@ -854,8 +854,7 @@ export const Mrp = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Planning"
+      <PageHeader dense
         // Carres: the full name, owner 16 Nov 2026
         title="Material Resource Planning · Stock Status Report"
         actions={

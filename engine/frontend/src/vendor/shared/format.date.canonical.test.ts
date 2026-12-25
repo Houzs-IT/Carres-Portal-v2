@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { fmtDate, fmtDateTime, fmtDateOrDash, fmtTime, fmtDayMonth, fmtDayMonthRange } from './format';
+import { fmtDate, fmtDateData, fmtDateTime, fmtDateTimeData, fmtDateOrDash, fmtTime, fmtDayMonth, fmtDayMonthRange, isoForExport } from './format';
 
 /* The date rule had five spellings in this tree and the owner was shown two of
    them on one screen. These tests pin the ONE rule, and specifically pin the
    cases that made the previous body wrong rather than only the happy path. */
 
-describe('fmtDate — DD/MM/YYYY, always', () => {
+describe('fmtDate — the Carres screen date "16 Aug, Sun"', () => {
   test('a date-only column renders day-first', () => {
-    expect(fmtDate('2026-08-16')).toBe('2026/08/16');
+    expect(fmtDate('2026-08-16')).toBe('16 Aug, Sun');
   });
 
   /* THE BUG THAT MADE THIS WORK NECESSARY, and the one a Malaysian developer
@@ -22,37 +22,38 @@ describe('fmtDate — DD/MM/YYYY, always', () => {
     const before = process.env.TZ;
     try {
       process.env.TZ = 'America/Los_Angeles';
-      expect(fmtDate('2026-08-16')).toBe('2026/08/16');
-      expect(fmtDate('2026-01-01')).toBe('2026/01/01');
-      expect(fmtDate('2026-12-31')).toBe('2026/12/31');
+      expect(fmtDate('2026-08-16')).toBe('16 Aug, Sun');
+      expect(fmtDate('2026-01-01')).toBe('1 Jan, Thu');
+      expect(fmtDate('2026-12-31')).toBe('31 Dec, Thu');
     } finally {
       process.env.TZ = before;
     }
   });
 
   test('an ISO datetime keeps the date half', () => {
-    expect(fmtDate('2026-08-16T14:30:00Z')).toBe('2026/08/16');
+    expect(fmtDate('2026-08-16T14:30:00Z')).toBe('16 Aug, Sun');
   });
 
   /* A real instant is converted ONCE, to Malaysian time. 17:00 UTC on the 16th
      is 01:00 on the 17th in KL, and the ERP must say the 17th — this is the
      "late-night UTC creation rolls over correctly" case. */
   test('a zoned instant is shown in Malaysian time, not the viewer time', () => {
-    expect(fmtDate('2026-08-16T17:00:00Z')).toBe('2026/08/17');
-    expect(fmtDate('2026-08-16T15:59:59Z')).toBe('2026/08/16');
+    expect(fmtDate('2026-08-16T17:00:00Z')).toBe('17 Aug, Mon');
+    expect(fmtDate('2026-08-16T15:59:59Z')).toBe('16 Aug, Sun');
   });
 
   test('a wall-clock datetime-local value is shown exactly as typed', () => {
-    expect(fmtDate('2026-08-16T14:30')).toBe('2026/08/16');
+    expect(fmtDate('2026-08-16T14:30')).toBe('16 Aug, Sun');
   });
 
   test('a bare SQL timestamp is read as UTC and shown in Malaysian time', () => {
-    expect(fmtDate('2026-08-16 17:30:00')).toBe('2026/08/17');
+    expect(fmtDate('2026-08-16 17:30:00')).toBe('17 Aug, Mon');
   });
 
   test('an already-formatted string is returned unchanged (idempotent)', () => {
-    expect(fmtDate('2026/08/16')).toBe('2026/08/16');
-    expect(fmtDate(fmtDate('2026-08-16'))).toBe('2026/08/16');
+    expect(fmtDate('2026/08/16')).toBe('16 Aug, Sun');
+    expect(fmtDate('16 Aug, Sun')).toBe('16 Aug, Sun');
+    expect(fmtDate(fmtDate('2026-08-16'))).toBe('16 Aug, Sun');
   });
 
   test('nothing to show renders as a dash, never "Invalid Date"', () => {
@@ -69,13 +70,13 @@ describe('fmtDate — DD/MM/YYYY, always', () => {
   });
 
   test('a Date and an epoch number are accepted', () => {
-    expect(fmtDate(new Date(Date.UTC(2026, 7, 16, 4, 0, 0)))).toBe('2026/08/16');
-    expect(fmtDate(Date.UTC(2026, 7, 16, 4, 0, 0))).toBe('2026/08/16');
+    expect(fmtDate(new Date(Date.UTC(2026, 7, 16, 4, 0, 0)))).toBe('16 Aug, Sun');
+    expect(fmtDate(Date.UTC(2026, 7, 16, 4, 0, 0))).toBe('16 Aug, Sun');
   });
 
   test('no month name ever appears — the owner ruled numeric', () => {
     const samples = ['2026-01-05', '2026-06-30', '2026-07-04T09:00:00Z', '2026-12-25'];
-    for (const s of samples) expect(fmtDate(s)).toMatch(/^\d{4}\/\d{2}\/\d{2}$/);
+    for (const s of samples) expect(fmtDate(s)).toMatch(/^\d{1,2} [A-Z][a-z]{2}( \d{4})?, [A-Z][a-z]{2}$/);
   });
 
   test('fmtDateOrDash is the same rule under its older name', () => {
@@ -87,16 +88,16 @@ describe('fmtDate — DD/MM/YYYY, always', () => {
 
 describe('fmtDateTime — the same rule, one export further', () => {
   test('24-hour, no comma, day-first', () => {
-    expect(fmtDateTime('2026-08-16T06:30:00Z')).toBe('2026/08/16 14:30');
+    expect(fmtDateTime('2026-08-16T06:30:00Z')).toBe('16 Aug, Sun 14:30');
   });
 
   test('its date half is byte-identical to fmtDate', () => {
     const samples = ['2026-08-16', '2026-08-16T17:00:00Z', '2026-08-16 17:30:00', '2026-08-16T14:30'];
-    for (const s of samples) expect(fmtDateTime(s).slice(0, 10)).toBe(fmtDate(s));
+    for (const s of samples) expect(fmtDateTime(s).startsWith(`${fmtDate(s)} `)).toBe(true);
   });
 
   test('a date-only value gets midnight, not a shifted day', () => {
-    expect(fmtDateTime('2026-08-16')).toBe('2026/08/16 00:00');
+    expect(fmtDateTime('2026-08-16')).toBe('16 Aug, Sun 00:00');
   });
 
   test('nothing to show renders as a dash', () => {
@@ -161,21 +162,33 @@ describe('fmtDayMonth / fmtDayMonthRange — the year dropped, the shape kept', 
    to one side and forgotten on the other fails here rather than in production.
    phone.canonical.test.ts is the precedent and the reason phone normalisation
    has never drifted. */
-describe('the backend copy carries the identical rule', () => {
-  const slice = (text: string): string => {
-    const start = text.indexOf('/* ── THE ONE DATE RULE');
-    const end = text.indexOf('export const fmtDateOrDash');
-    expect(start).toBeGreaterThan(-1);
-    expect(end).toBeGreaterThan(start);
-    return text.slice(start, text.indexOf('\n', text.indexOf(';', end)));
-  };
+describe('Carres screen date (owner 2026-12-24) and the numeric data date', () => {
+  test('another year carries its year; this year does not', () => {
+    expect(fmtDate('2025-12-21')).toBe('21 Dec 2025, Sun');
+    expect(fmtDateData('2025-12-21')).toBe('2025/12/21');
+    expect(fmtDateTimeData('2026-08-16T06:30:00Z')).toBe('2026/08/16 14:30');
+  });
+  test('a file turns the screen date back into ISO', () => {
+    expect(isoForExport('16 Aug, Sun')).toBe('2026-08-16');
+    expect(isoForExport('21 Dec 2025, Sun')).toBe('2025-12-21');
+    expect(isoForExport('2026/08/16')).toBe('2026-08-16');
+  });
+});
 
-  test('frontend and backend format.ts hold the same date block', () => {
+/* The frontend VENDORS the backend module. Since 24 Dec 2026 the SCREEN date differs on purpose (the
+   backend writes e-mails, prints and messages in the numeric shape), so the referee now holds the
+   numeric DATA functions to the backend's own: fmtDateData / fmtDateTimeData here must be the
+   backend's fmtDate / fmtDateTime, byte for byte. */
+describe('the backend copy carries the identical data rule', () => {
+  const body = (text: string, name: string): string => {
+    const m = new RegExp(`export const ${name} = \\([^)]*\\): string => \\{([\\s\\S]*?)\\n\\};`).exec(text);
+    expect(m).not.toBeNull();
+    return m![1]!;
+  };
+  test('fmtDateData / fmtDateTimeData are the backend fmtDate / fmtDateTime', () => {
     const fe = readFileSync(resolve(__dirname, 'format.ts'), 'utf8');
-    const be = readFileSync(
-      resolve(__dirname, '../../../../backend/src/scm/shared/format.ts'),
-      'utf8',
-    );
-    expect(slice(fe)).toBe(slice(be));
+    const be = readFileSync(resolve(__dirname, '../../../../backend/src/scm/shared/format.ts'), 'utf8');
+    expect(body(fe, 'fmtDateData')).toBe(body(be, 'fmtDate'));
+    expect(body(fe, 'fmtDateTimeData')).toBe(body(be, 'fmtDateTime'));
   });
 });

@@ -266,10 +266,13 @@ export const PurchaseOrderFromSo = () => {
   // Select / clear all currently-VISIBLE rows (respects the active filters).
   // Commander 2026-05-30 — default each row's qty to its EFFECTIVE remaining
   // (remaining − draftQty) so bulk-select honours the draft too.
+  /* Select all acts on WHAT THE OPERATOR SEES (Carres 24 Dec 2026: with a search active it ticked all 92 lines).
+     Same fix as the DO picker: the grid hands back its post-search / post-filter rows. */
+  const [visibleRows, setVisibleRows] = useState<OutstandingSoItem[] | null>(null);
   const selectAll = () =>
     setPicks((s) => {
       const next = { ...s };
-      for (const l of rows) {
+      for (const l of visibleRows ?? rows) {
         const cap = effectiveRemaining(l);
         if (cap <= 0) continue;
         next[l.soItemId] = { picked: true, qty: cap };
@@ -580,6 +583,7 @@ export const PurchaseOrderFromSo = () => {
       )}
 
       <DataGridCompat<OutstandingSoItem>
+        onFilteredRowsChange={setVisibleRows}
         rows={rows}
         columns={columns}
         storageKey={STORAGE_KEY}

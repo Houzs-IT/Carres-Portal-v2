@@ -76,10 +76,8 @@ export const Fleet = ({ embedded = false }: { embedded?: boolean } = {}) => {
   return (
     <div className="space-y-4">
       {!embedded && (
-        <PageHeader
-          eyebrow="Delivery"
+        <PageHeader dense
           title="Driver & Helper"
-          description="Open and manage your drivers, helpers, and lorries."
         />
       )}
 

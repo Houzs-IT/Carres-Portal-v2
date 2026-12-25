@@ -100,7 +100,7 @@ describe('the Trial balance page', () => {
     fireEvent.doubleClick(screen.getByText('ADVERT').closest('tr')!);
     const drawer = screen.getByRole('dialog', { name: 'Lines of 900-A001 ADVERT' });
     expect(state.ledger.at(-1)).toEqual({ from: '2026-10-01', to: '2026-10-31', accounts: ['900-A001'] });
-    expect(drawer.textContent).toContain('2026/10/01 – 2026/10/31 · balance b/f 500.00');
+    expect(drawer.textContent).toContain('1 Oct, Thu – 31 Oct, Sat · balance b/f 500.00');
     expect(within(drawer).getByText('Fair ads')).toBeTruthy();
     expect(within(drawer).getByRole('link', { name: /Open in General ledger/ }).getAttribute('href'))
       .toBe('/scm/accounting?tab=gl&accounts=900-A001&from=2026-10-01&to=2026-10-31&in=reports');

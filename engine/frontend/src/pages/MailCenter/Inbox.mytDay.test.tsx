@@ -58,7 +58,7 @@ afterEach(() => {
 describe("inbox row time judges 'today' by the Malaysian day", () => {
   it("a message from 23:30 on the 9th (Malaysia) shows its date, not a clock", () => {
     mount("2026-11-09T15:30:00Z");
-    expect(screen.getByText("2026/11/09")).toBeTruthy();
+    expect(screen.getByText("9 Nov, Mon")).toBeTruthy();
     expect(screen.queryByText("23:30")).toBeNull();
   });
 

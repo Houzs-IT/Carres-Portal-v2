@@ -30,7 +30,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { correlatedFetch } from "../lib/requestCorrelation";
-import { fmtDate, fmtDateTime } from "../vendor/shared/format";
+import { fmtDateData as fmtDate, fmtDateTimeData as fmtDateTime } from "../vendor/shared/format"; // the PDF and Excel keep the numeric date
 import { formatCurrency } from "../lib/utils";
 import { todayMyt } from "../vendor/scm/lib/dates";
 import { PDF_COMPRESS } from "../vendor/scm/lib/pdf-options";

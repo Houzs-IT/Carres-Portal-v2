@@ -60,7 +60,9 @@ export const hm = (iso: string | null | undefined) => (iso ? fmtDateTime(iso) : 
 /** "2026/10/26 10:00 – 18:00"; the end keeps its date only when it is another day. */
 export const windowLabel = (start: string | null, end: string | null): string | null => {
   const a = hm(start); const b = hm(end);
-  if (a && b) return `${a} – ${b.slice(0, 10) === a.slice(0, 10) ? b.slice(11) : b}`;
+  /* Same day: the end shows its time only ("26 Oct, Mon 10:00 – 18:00"). */
+  const day = (x: string) => x.slice(0, x.lastIndexOf(' '));
+  if (a && b) return `${a} – ${day(b) === day(a) ? b.slice(b.lastIndexOf(' ') + 1) : b}`;
   return a ?? b;
 };
 

@@ -141,8 +141,7 @@ export const SupplierMaintenance = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Finance · Money out"
+      <PageHeader dense
         title="Supplier maintenance"
         actions={finance ? (
           <Button variant="primary" size="sm" onClick={() => setForm({ mode: 'new' })}>

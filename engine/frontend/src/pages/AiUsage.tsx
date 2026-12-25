@@ -112,10 +112,8 @@ export function AiUsage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        eyebrow="System · IT"
+      <PageHeader dense
         title="AI Usage"
-        description="What the AI features cost each month, from the token counts Anthropic returns on every call. Estimates in RM; the Anthropic invoice is the final figure."
         actions={
           <Button variant="secondary" icon={<RefreshCw size={14} className={q.loading ? "animate-spin" : undefined} />} onClick={() => q.reload()}>
             Refresh

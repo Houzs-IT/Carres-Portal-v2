@@ -30,11 +30,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("DataTable cells", () => {
-  // Carres (owner 2026-11-23; Constitution "no dash anywhere on a screen"): an empty cell stays blank.
-  it("leaves a cell blank where it renders nothing", () => {
+  // Carres (owner 21 Dec 2026, "follow current"): an empty table cell shows Houzs's dash.
+  it("shows a dash where a cell renders nothing", () => {
     render(<DataTable tableId="cells-dash" columns={columns} rows={rows} getRowKey={(r) => r.id} />);
     const cell = document.querySelector('tr[data-rowkey="b"] td[data-col-key="ref"]')!;
-    expect(cell.textContent).toBe("");
+    expect(cell.textContent).toBe("—");
+  });
+
+  it("shows a date-only cell as the Carres date, \"16 Aug, Sun\"", () => {
+    const cols = [{ key: "d", label: "Date", getValue: (r: { d: string }) => r.d, render: (r: { d: string }) => r.d }];
+    render(<DataTable tableId="cells-date" columns={cols} rows={[{ d: "2026/08/16" }, { d: "2025/12/21 14:30" }]} getRowKey={(r) => r.d} />);
+    const text = [...document.querySelectorAll('td[data-col-key="d"]')].map((c) => c.textContent);
+    expect(text).toEqual(["16 Aug, Sun", "21 Dec 2025, Sun 14:30"]);
   });
 
   it("shows a column's description when its header is hovered", () => {

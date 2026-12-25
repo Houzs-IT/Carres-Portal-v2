@@ -291,10 +291,8 @@ export function SystemHealth() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        eyebrow="System · Health"
+      <PageHeader dense
         title="System Health"
-        description="Live database and connection health, plus the audit trail of who changed what. Restricted to roles granted View IT pages."
         actions={
           <div className="flex items-center gap-3">
             <button

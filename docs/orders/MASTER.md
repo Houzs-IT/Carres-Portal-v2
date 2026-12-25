@@ -3,6 +3,33 @@
 > **Replaced by Houzs engine page 11 Nov 2026.** The Carres Sales Order register and object pages under `/operation/orders` (the menu's Sales Orders row opens the engine's Sales Orders) were removed from the portal; Houzs's engine pages (`/operation/sc/<row>`) are the screens now. Business law below is unchanged; where a section describes a Carres page, component or route as current UI, read it as history.
 
 
+## Carres Orders work view and Operations PIC — owner rulings (Jess) 24 Dec 2026 · APPROVED / NOT BUILT
+
+Asked one question at a time; each line is Jess's own answer. Design preview: artifact "Orders work view and Operations PIC plan".
+
+Operations PIC and Duties
+1. Duties are a list Jess adds herself in Settings (`+ Duty`: name, how many people, split). No code change per new duty.
+2. A duty with several people splits by date; per duty choose whole month, half month (1–15 / 16–end) or weekly rotation. One person shows as mainly responsible each day.
+3. The system rotates duty holders monthly and evenly; Jess may override. A newcomer gets no duty in the first month. Leave or leaving raises a reminder.
+4. Order share is a rule set once; headcount changes recompute it. PO Duty gets half a normal share; GRN Duty gets a normal share; a newcomer gets half in the first month.
+5. New orders go to the person with the fewest open (not yet delivered) orders against share. Urgent orders (Cust. ETA within a Settings number of days, now 10) are balanced separately.
+6. Outstation: Settings may name a person per region (Johor, Singapore, East Coast, Penang, …) or leave it blank (normal rule). Now all regions: Yi Jun. If that person is away, the normal rule applies.
+7. Staff may change an order's PIC with a reason; every change is recorded.
+8. Unrecorded absence: not online by 10:00 → new orders pause for that person and Jess is told; resume the moment they are online; no catch-up burst.
+9. On leave/MC the PIC stays; the colleague sees the orders as "Cover for X" on My Task; actions record who did them.
+10. Leaving staff: one "Leave company" press; the system proposes the split by the normal rule (urgent balanced); Jess confirms; each order keeps "Was X".
+
+Sales Orders list as the Orders work view (no new page, no new pill)
+11. Keep the existing Houzs status pills; add none. The list opens grouped Outstation then Klang Valley, each sorted by Cust. ETA earliest first, remembered.
+12. Column names use the current Portal (Houzs) dictionary so IT can follow them (Jess, 25 Dec 2026; replaces "Orders-tab names"): Doc. No., Operations PIC, Ref No., Debtor Name, Delivery Date (the date the customer now wants; shows the current date only), City / State, Stock Status (alert words inside), Lorry Plate, Note.
+13. Customer Request and Carres Remark live in the existing Note as two lines ("Customer:", "Carres:"), typed in two boxes in the quick view.
+14. No Stock No: follow Houzs quantity stock.
+15. Logistic is read-only on the list, from Delivery Planning (transport company, lorry, date); assignment stays on Delivery Planning; NETS will use the same page later.
+16. An order without a Processing Date never takes stock; stock goes to the earliest Cust. ETA with a Processing Date (Houzs allocator already does this — verified 24 Dec 2026 on CR-GRN-2612-001 → CR-SO-2610-039).
+17. Who gets arriving stock (Jess, 24 Dec 2026, chose 1): the system gives it automatically, as Houzs does today (earliest Cust. ETA with a Processing Date first). Staff may still move stock between orders; every move is recorded. This replaces the Google Sheet rule "the system only suggests, staff decide" for the Portal.
+18. Alerts (Jess, 25 Dec 2026: alert everything that needs action; no new column — the red words sit in the existing Stock cell): "No PO", "Stock after Cust. ETA", "Ready, no lorry", "Balance not paid" (pay-before days from Settings); several joined with " · ".
+19. An order without a Processing Date is not yet an Operations order: hidden from the Operations work view (Sales still see it), and it takes no stock.
+
 ## Sales Order label correction · owner3Nov2026
 
 **RULING:** the full Sales Order listing's Processing Date heading becomes **Proceed Date**; Customer’s original requested delivery becomes **Customer Original ETA**. Use the same names in the column chooser, export, accessible label and date filters. Keep orders.proceed_date and the preserved revision1 request readers unchanged; do not substitute actual release time, current request or Logistics ETA. Shared Shell review also found title20/500 with−.02em tracking and Tasks toggle8px radius/global Search/Team/Alerts34px controls; restore the existing MASTER20/600/−.01em title and6px/32px control tokens through shared components. The full-view Balance amount uses the existing13/500 ink value role; status colour remains in the owning payment pill, without changing balance arithmetic. These are corrections to the existing kit, not a new layout. Source/geometry measurements, focused checks and exact-head release/production evidence are recorded in [PR#2221](https://github.com/wenwei4046/Carres-Portal-v2/pull/2221); explicit full-column and saved panel choices remain supported.

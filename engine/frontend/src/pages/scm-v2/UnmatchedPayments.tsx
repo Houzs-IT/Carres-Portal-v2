@@ -33,7 +33,7 @@ import {
 } from '../../components/dataTableLineExport';
 import { DateField } from '../../vendor/scm/components/DateField';
 import type { UnmatchedPdfPart } from '../../vendor/scm/lib/unmatched-payments-pdf';
-import { fmtDate } from '../../vendor/shared/format';
+import { fmtDate, fmtDateData } from '../../vendor/shared/format';
 import { danger, fmt, softText } from './settlement-ui';
 import top from './MerchantReports.module.css';
 import { useSettlementBatchDetails, useSettlementBatches } from './settlement-queries';
@@ -166,7 +166,7 @@ export const UnmatchedPayments = () => {
   /* Ticks on Payments, for "Previous record". */
   const payTicks = usePaymentTicks((rowsOn.payments ?? []).map((r) => `${r.source}:${r.paymentId}`));
 
-  const range = `Dated ${fmtDate(from)} to ${fmtDate(to)}`;
+  const range = `Dated ${fmtDateData(from)} to ${fmtDateData(to)}`; // printed: the numeric date
   const chipLabel = (k: ListKey): string | null => {
     const c = chips[k].find((x) => x.key === on(k));
     return c && c.key !== 'all' ? c.label : null;
@@ -265,7 +265,7 @@ export const UnmatchedPayments = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Finance · bank & cards" title="Payments not matched yet" />
+      <PageHeader dense title="Payments not matched yet" />
       <div className={top.top}>
         <div className={top.headRow}>
           <span style={softText}>Dated from</span>

@@ -18,8 +18,6 @@ import {
   ChevronDown,
   Users,
   Truck,
-  LayoutGrid,
-  Table as TableIcon,
   X as XIcon,
   ExternalLink,
   Edit3,
@@ -42,6 +40,7 @@ import { canOperatePurchaseOrders } from "../../auth/salesAccess";
 import { PageHeader } from "../../components/Layout";
 import { MrpAsOf } from "../../components/MrpAsOf";
 import { StatCard } from "../../components/StatCard";
+import { CarresSummary } from "../../carres/summarySlot";
 import { FilterPills } from "../../components/FilterPills";
 import { DataTable, type Column } from "../../components/DataTable";
 import { poDisplayNumber } from "../../vendor/scm/lib/po-status";
@@ -63,7 +62,6 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { PullToRefresh } from "../../components/PullToRefresh";
 import { ListErrorPanel, SearchPendingPanel, SearchProgress } from "../../components/SearchProgress";
-import { SearchScopeHint } from "../../components/SearchScopeHint";
 import { useDebouncedSearchTerm, useSearchResultTransition } from "../../hooks/useServerSearch";
 import {
   usePurchaseOrdersPaged,
@@ -92,6 +90,10 @@ import type { PdfAction } from "../../vendor/scm/lib/pdf-common";
 import { purchaseOrderPrintChain } from "../../lib/printChain";
 import { todayMyt } from "../../vendor/scm/lib/dates";
 import { supplierEmailList } from "../../vendor/shared/supplier-emails";
+import { ViewToggle } from "../../components/ListViewToggle";
+import { useOpsPicNames } from "../../carres/opsPic";
+import { opsPicColumn, withOpsPicColumn } from "../../carres/opsPicColumn";
+import { MetaItem, SectionHeading, RowKV } from "../../carres/quickParts"; // Carres: one quick-view look on every list (owner 2026-12-24)
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -318,39 +320,6 @@ function SplitDropdown({
   );
 }
 
-function ViewToggle({
-  value,
-  onChange,
-}: {
-  value: "table" | "cards";
-  onChange: (v: "table" | "cards") => void;
-}) {
-  const btn = (which: "table" | "cards", label: string, Icon: typeof TableIcon) => {
-    const active = value === which;
-    return (
-      <button
-        type="button"
-        onClick={() => onChange(which)}
-        aria-pressed={active}
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
-          active
-            ? "bg-primary text-white shadow-sm"
-            : "text-ink-secondary hover:bg-primary-soft hover:text-primary"
-        )}
-      >
-        <Icon size={13} />
-        {label}
-      </button>
-    );
-  };
-  return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-stone">
-      {btn("table", "Table", TableIcon)}
-      {btn("cards", "Cards", LayoutGrid)}
-    </div>
-  );
-}
 
 // ─── Cards grid ────────────────────────────────────────────────────────────
 
@@ -495,7 +464,7 @@ export function DetailDrawer({
                 </span>
               </div>
 
-              <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-surface-2 px-4 py-4">
+              <dl className="mt-5 grid grid-cols-1 gap-y-1.5 rounded-lg border border-border bg-surface px-4 py-3.5" /* Carres: as the Sales Orders quick view */>
                 <MetaItem k="PO date" v={fmtDate(row.po_date)} />
                 <MetaItem
                   k="Expected"
@@ -690,39 +659,8 @@ export function DetailDrawer({
   );
 }
 
-function MetaItem({ k, v, mono }: { k: string; v: ReactNode; mono?: boolean }) {
-  return (
-    <div>
-      <dt className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {k}
-      </dt>
-      <dd className={cn("mt-0.5 text-[13px] font-semibold text-ink", mono && "font-mono")}>
-        {v}
-      </dd>
-    </div>
-  );
-}
 
-function SectionHeading({ children }: { children: ReactNode }) {
-  return (
-    <div className="mb-2.5 mt-6 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">
-      {children}
-    </div>
-  );
-}
 
-function RowKV({ k, v }: { k: string; v: ReactNode }) {
-  return (
-    <div className="flex items-start gap-3 border-b border-border-subtle px-4 py-2.5 last:border-b-0">
-      <span className="w-20 shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {k}
-      </span>
-      <span className="flex-1 text-[13px] font-semibold leading-relaxed text-ink">
-        {v}
-      </span>
-    </div>
-  );
-}
 
 function QtyTotal({
   label,
@@ -1230,7 +1168,10 @@ export function PurchaseOrdersListV2() {
   // in place, never a new doc no), so its number needs the same revision
   // marker the ERP number gets.
   const docNoOf = (r: PoGridRow): string => poDisplayNumber(r.linked_ac_docno?.trim() || r.po_number, r.revision);
-  const columns: PoColumn[] = [
+  // Carres (owner 2026-12-23): the Operations PIC of this row's Sales Order(s).
+  const soDocsOfRow = (r: PoGridRow) => (r.assigned_sos ?? []).map((a) => a.soDocNo);
+  const opsPicName = useOpsPicNames(rows.flatMap(soDocsOfRow));
+  const baseColumns: PoColumn[] = [
     {
       key: "po_number",
       /* Owner 2026-09-15: AutoCount's own Doc No when the PO is linked to the book,
@@ -1468,6 +1409,7 @@ export function PurchaseOrdersListV2() {
     },
     lineCols.line_id!,
   ];
+  const columns = withOpsPicColumn(baseColumns, "assigned_so", opsPicColumn(soDocsOfRow, opsPicName));
 
   const statusPillOptions: Array<{ value: StatusTab; label: string }> = [
     { value: "all", label: `All · ${counts.all}` },
@@ -1509,20 +1451,10 @@ export function PurchaseOrdersListV2() {
 
         {/* Desktop chrome */}
         <div className="hidden md:block">
-          <PageHeader
-            eyebrow="Procurement"
-            eyebrowMeta={`${total.toLocaleString("en-MY")} orders`}
+          <PageHeader dense
             title="Purchase Orders"
-            description="Every PO raised to a supplier — Draft through Received. Click any row for the quick view; open the full page to edit or receive."
             primaryAction={
               <div className="flex items-stretch gap-2">
-                <Button
-                  variant="secondary"
-                  icon={<ArrowRightLeft size={14} />}
-                  onClick={goFromSo}
-                >
-                  {transferFromLabel('so')}
-                </Button>
                 <div className="flex items-stretch">
                   <Button
                     variant="primary"
@@ -1537,16 +1469,17 @@ export function PurchaseOrdersListV2() {
               </div>
             }
             secondaryActions={[
+              { label: transferFromLabel('so'), icon: ArrowRightLeft, onClick: goFromSo }, // Carres (owner 2026-12-23): same button style as the others
               { label: "Suppliers", icon: Users, onClick: goSuppliers },
               { label: "Goods Received", icon: Package, onClick: goGrn },
             ]}
           />
         </div>
 
-        <MrpAsOf status={mrpStatus} className="mb-2" />
+        {view !== "table" && <MrpAsOf status={mrpStatus} className="mb-2" />}
 
         {/* Stat strip */}
-        <div className="mb-5 hidden grid-cols-2 gap-3 md:grid lg:grid-cols-4">
+        <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
           {/* Owner 2026-08-12 — every tile now describes the rows ON SCREEN, and
               says so when a column funnel is narrowing them. The count tile is
               the one that has to switch source: `total` is the server's full
@@ -1589,7 +1522,7 @@ export function PurchaseOrdersListV2() {
             tone="success"
             rail="bg-synced"
           />
-        </div>
+        </CarresSummary>
 
         {/* Mobile sticky search */}
         <div className="sticky top-0 z-10 -mx-4 mb-3 bg-bg/95 px-4 py-2 backdrop-blur-sm md:hidden">
@@ -1601,7 +1534,6 @@ export function PurchaseOrdersListV2() {
             className="h-10 w-full rounded-lg border border-border bg-surface px-3.5 text-[14px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
           <SearchProgress active={searchTransition.isSearching} label={searchTransition.statusText} className="mt-1.5" />
-          <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={total} term={search} className="mt-1" />
         </div>
 
         {/* Filter row */}
@@ -1613,7 +1545,7 @@ export function PurchaseOrdersListV2() {
           />
           <div className="flex-1" />
           <div className="hidden md:block">
-            <ViewToggle value={view} onChange={setView} />
+            {view !== "table" && <ViewToggle value={view} onChange={setView} />}
           </div>
         </div>
 
@@ -1679,6 +1611,15 @@ export function PurchaseOrdersListV2() {
                 </div>
               )}
               <DataTable<PoGridRow, PoListLine>
+                toolbarExtra={<ViewToggle value={view} onChange={setView} />} // Carres (owner 2026-12-23): Table / Cards in the table toolbar
+                toolbarNote={<MrpAsOf status={mrpStatus} />} // Carres (owner 2026-12-23): MRP time beside the search, as on Sales Orders
+                pager={!searchTransition.resultsAreStale && <ListPager
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPageParam}
+                onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
+              />} // Carres (owner 2026-12-23): pager on the count line inside the table box
                 tableId="purchase-orders-v2"
                 rows={rows}
                 /* Feeds the stat strip so the tiles describe what is on screen
@@ -1728,13 +1669,6 @@ export function PurchaseOrdersListV2() {
                   label: "Reset layout",
                 }}
               />
-              {!searchTransition.resultsAreStale && <ListPager
-                page={page}
-                pageSize={pageSize}
-                total={total}
-                onPageChange={setPageParam}
-                onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
-              />}
             </>
           ) : (
             <>
@@ -1748,7 +1682,6 @@ export function PurchaseOrdersListV2() {
                     className="h-9 max-w-[320px] flex-1 rounded-md border border-border bg-surface px-3.5 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />
                   <SearchProgress active={searchTransition.isSearching} />
-                  <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={total} term={search} />
                   {filtersActive && (
                     <button
                       type="button"

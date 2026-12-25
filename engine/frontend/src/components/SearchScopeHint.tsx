@@ -9,7 +9,8 @@ export function SearchScopeHint({
   term = "",
   className,
 }: {
-  scope: "server" | "loaded";
+  /** Only a search limited to the loaded rows says so (owner 2026-12-23: no line for a full search). */
+  scope: "loaded";
   searching?: boolean;
   countPending?: boolean;
   resultCount?: number;
@@ -20,11 +21,9 @@ export function SearchScopeHint({
 }) {
   return (
     <div className={cn("text-[10px] text-ink-muted", className)} data-search-scope>
-      {scope === "server"
-        ? "Searches across all pages you can access"
-        : loadedLimit
-          ? `Searches up to ${loadedLimit.toLocaleString()} loaded rows only`
-          : "Searches loaded rows only"}
+      {loadedLimit
+        ? `Searches up to ${loadedLimit.toLocaleString()} loaded rows only`
+        : "Searches loaded rows only"}
       {!searching && !countPending && resultCount != null && (
         <span>
           {" · "}

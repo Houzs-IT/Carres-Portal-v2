@@ -39,7 +39,7 @@ import { StatementTable, codesUnder, nameOf } from './StatementTable';
 describe('the columns a statement shows', () => {
   test('a whole month reads as the month, any other range as its two days', () => {
     expect(periodLabel('2026-10-01', '2026-10-31')).toBe('October 2026');
-    expect(periodLabel('2026-10-01', '2026-10-29')).toBe('2026/10/01 – 2026/10/29');
+    expect(periodLabel('2026-10-01', '2026-10-29')).toBe('1 Oct, Thu – 29 Oct, Thu');
   });
 
   test('Compare: the previous period steps back by whole months from a 1st, else by its own length; last year by the calendar', () => {
@@ -55,7 +55,7 @@ describe('the columns a statement shows', () => {
     const cols = monthColumns('2026-10-29', 3, '2026-10-29', true);
     expect(cols.map((c) => c.key)).toEqual(['total', '2026-10', '2026-09', '2026-08']);
     expect(cols[0]).toMatchObject({ label: 'Total', sub: '3 months', kind: 'total', from: '2026-08-01', to: '2026-10-31' });
-    expect(cols[1]).toMatchObject({ label: 'Oct 2026', sub: 'to 2026/10/29 *', from: '2026-10-01', to: '2026-10-31' });
+    expect(cols[1]).toMatchObject({ label: 'Oct 2026', sub: 'to 29 Oct, Thu *', from: '2026-10-01', to: '2026-10-31' });
     expect(cols[2]!.sub).toBeUndefined();
     /* A balance sheet adds no months up: no Total. */
     expect(monthColumns('2026-10-29', 3, '2026-10-29', false).map((c) => c.key)).toEqual(['2026-10', '2026-09', '2026-08']);
@@ -143,7 +143,7 @@ describe('the statement table', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lines of 900-A001 · ADVERT' }));
     const lines = screen.getByRole('region', { name: 'Lines of 900-A001 ADVERT' });
     expect(ledger.calls.at(-1)).toMatchObject({ from: '2026-09-01', to: '2026-10-31', accounts: ['900-A001'] });
-    expect(within(lines).getByText(/2026\/09\/01 – 2026\/10\/31/)).toBeTruthy();
+    expect(within(lines).getByText(/1 Sep, Tue – 31 Oct, Sat/)).toBeTruthy();
     expect(within(lines).getByText('Advert')).toBeTruthy();
     const gl = within(lines).getByRole('link', { name: /Open in General ledger/ });
     expect(gl.getAttribute('href')).toBe('/scm/accounting?tab=gl&accounts=900-A001&from=2026-09-01&to=2026-10-31&in=reports');
@@ -190,7 +190,7 @@ describe('the statement table', () => {
   });
 
   test('columns under a shared heading: the heading over them on a row of its own; a cell may run across two columns (owner 2026-11-09)', () => {
-    const month = { key: '2026-10', label: 'Oct 2026', sub: 'to 2026/11/09 *' };
+    const month = { key: '2026-10', label: 'Oct 2026', sub: 'to 9 Nov, Mon *' };
     const cols: StatementColumn[] = [
       COLS[0]!,
       { key: '2026-10:S', label: 'Settlement', kind: 'period', from: '2026-10-01', to: '2026-10-31', pct: false, group: month },
@@ -204,7 +204,7 @@ describe('the statement table', () => {
     render(<Grid columns={cols} lines={lines} />);
     const [top, parts] = screen.getAllByRole('rowgroup')[0]!.querySelectorAll('tr');
     expect([...top!.querySelectorAll('th')].map((h) => [h.textContent, h.getAttribute('colspan'), h.getAttribute('rowspan')])).toEqual([
-      ['Account', null, '2'], ['Total2 months%', null, '2'], ['Oct 2026to 2026/11/09 *', '2', null],
+      ['Account', null, '2'], ['Total2 months%', null, '2'], ['Oct 2026to 9 Nov, Mon *', '2', null],
     ]);
     expect([...parts!.querySelectorAll('th')].map((h) => h.textContent)).toEqual(['Settlement', 'Deposit']);
     /* A split line: a figure under each; a line not split: one figure across the month, centred. */

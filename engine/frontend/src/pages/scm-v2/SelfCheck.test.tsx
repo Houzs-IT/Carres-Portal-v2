@@ -71,7 +71,7 @@ describe('Self-check', () => {
     /* Open by default: the document (a link to the invoice), who, when, its entry, the totals; the foreign line. */
     expect(within(ar).getByRole('button', { name: 'HC-SI-2610-0088' })).toBeTruthy();
     expect(within(ar).getByText('Lim Kah Hoe')).toBeTruthy();
-    expect(within(ar).getByText('2026/10/24')).toBeTruthy();
+    expect(within(ar).getByText('24 Oct, Sat')).toBeTruthy();
     expect(within(ar).getByText('HC-JE-2610-0851')).toBeTruthy();
     expect(within(ar).getByText('(120.00)')).toBeTruthy();
     expect(within(ar).getByText(/Lines on this account from sources that do not belong here: HC-JE-2610-0100 \(MANUAL\)/)).toBeTruthy();

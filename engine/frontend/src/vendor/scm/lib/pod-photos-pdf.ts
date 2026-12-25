@@ -11,7 +11,7 @@
 // cannot be fetched or decoded is skipped and counted on page 1; the PDF never
 // fails because of one photo.
 
-import { fmtDateTime } from '@2990s/shared';
+import { fmtDateTimeData as fmtDateTime } from '@2990s/shared';
 import { blobToSquarePdfImage, type PdfPhotoImage } from './pdf-item-photos';
 import { safeName } from './pdf-common';
 import { PDF_COMPRESS } from './pdf-options';

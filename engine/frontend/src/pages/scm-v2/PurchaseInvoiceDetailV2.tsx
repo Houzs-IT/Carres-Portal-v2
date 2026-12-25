@@ -62,6 +62,7 @@ import { PoPriceReference } from "../../vendor/scm/components/PoPriceReference";
 import { ADD_LINE_LABEL, addLineHref } from "../../vendor/scm/lib/add-line-handoff";
 import { supplierEmailList } from "../../vendor/shared/supplier-emails";
 import { FlowDocFilesCard } from "../../vendor/scm/components/FlowDocFilesCard";
+import { Field, AsideCard, KeyDateRow } from "../../carres/detailParts"; // Carres: one record look on every page (owner 2026-12-24)
 // ─── Types ──────────────────────────────────────────────────────────────────
 
 type PiStatus =
@@ -208,47 +209,8 @@ const initialsOf = (name: string | null | undefined): string => {
 
 // ─── Field cell + aside primitives (identical shape to sales-side V2) ─────
 
-function Field({
-  label,
-  value,
-  span = 1,
-  muted,
-  mono,
-}: {
-  label: string;
-  value: ReactNode;
-  span?: 1 | 2 | 3 | 4;
-  muted?: boolean;
-  mono?: boolean;
-}) {
-  const spanCls = span === 1 ? "" : span === 2 ? "sm:col-span-2" : span === 3 ? "sm:col-span-3" : "sm:col-span-4";
-  return (
-    <div className={spanCls}>
-      <div className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">{label}</div>
-      <div className={cn("mt-1 text-[14px] font-semibold leading-snug", muted ? "text-ink-muted" : "text-ink", mono && "font-mono")}>
-        {value}
-      </div>
-    </div>
-  );
-}
 
-function AsideCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-stone">
-      <div className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">{title}</div>
-      {children}
-    </div>
-  );
-}
 
-function KeyDateRow({ k, v, muted, danger }: { k: string; v: string; muted?: boolean; danger?: boolean }) {
-  return (
-    <div className="flex items-center justify-between border-b border-border-subtle py-2 last:border-b-0">
-      <span className="text-[12.5px] text-ink-muted">{k}</span>
-      <span className={cn("text-[13px] font-semibold", danger ? "text-err" : muted ? "text-ink-muted" : "text-ink")}>{v}</span>
-    </div>
-  );
-}
 
 function PersonRow({ initials, name, role, tone = "accent" }: { initials: string; name: string; role: string; tone?: "accent" | "neutral" }) {
   return (
@@ -294,8 +256,8 @@ function OwedHeroCard({ header }: { header: PiHeader }) {
   const isForeign = String(header.currency ?? "MYR").toUpperCase() !== "MYR";
   const rate = resolveFxRate(header.exchange_rate);
   return (
-    <div className="rounded-lg bg-sidebar px-5 py-5 text-sidebar-ink shadow-stone">
-      <div className="font-mono text-[10px] font-semibold uppercase tracking-brand text-sidebar-ink-muted">
+    <div className="rounded-lg border border-border bg-surface p-4 text-ink shadow-stone">
+      <div className="text-[14px] font-semibold text-ink">
         {isPaid ? "Paid in full" : "Owed to supplier"}
       </div>
       <div className={cn("mt-1.5 font-money text-[28px] font-bold leading-none tracking-tight", isPaid ? "text-synced" : "text-err")}>
@@ -308,13 +270,13 @@ function OwedHeroCard({ header }: { header: PiHeader }) {
             t.tone === "success" ? "bg-synced"
               : t.tone === "warning" ? "bg-accent-bright"
                 : t.tone === "error" ? "bg-err"
-                  : "bg-sidebar-ink-muted"
+                  : "bg-ink-muted"
           )}
         />
-        <span className="text-[12.5px] text-sidebar-ink-muted">{t.blurb}</span>
+        <span className="text-[12.5px] text-ink-muted">{t.blurb}</span>
       </div>
 
-      <div className="mt-4 space-y-2 border-t border-white/10 pt-4">
+      <div className="mt-4 space-y-2 border-t border-border pt-4">
         <HeroLine k="Invoice total" v={fmtMoney(total, header.currency)} />
         <HeroLine k="Paid" v={fmtMoney(paid, header.currency)} tone={paid > 0 ? "success" : "muted"} />
         <HeroLine k="Owed" v={fmtMoney(outstanding, header.currency)} tone={outstanding > 0 ? "err" : "success"} strong />
@@ -332,11 +294,11 @@ function OwedHeroCard({ header }: { header: PiHeader }) {
 function HeroLine({ k, v, tone = "muted", strong }: { k: string; v: string; tone?: "muted" | "success" | "err"; strong?: boolean }) {
   return (
     <div className="flex items-center justify-between">
-      <span className={cn("text-[12.5px] text-sidebar-ink-muted", strong && "font-semibold text-white")}>{k}</span>
+      <span className={cn("text-[12.5px] text-ink-muted", strong && "font-semibold text-ink")}>{k}</span>
       <span
         className={cn(
           "font-money text-[13px] font-semibold",
-          tone === "success" ? "text-synced" : tone === "err" ? "text-err" : "text-sidebar-ink",
+          tone === "success" ? "text-synced" : tone === "err" ? "text-err" : "text-ink",
           strong && "text-[16px] font-bold"
         )}
       >
@@ -821,7 +783,7 @@ function PurchaseInvoiceDetailV2ReadOnly() {
         <DetailGrid>
           <DetailMain>
             <Section title="Supplier">
-              <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
                 <Field label="Supplier" value={supplierNameOf(purchaseInvoice)} />
                 <Field label="Supplier code" value={supplierCodeOf(purchaseInvoice)} mono />
                 <Field
@@ -849,7 +811,7 @@ function PurchaseInvoiceDetailV2ReadOnly() {
             </Section>
 
             <Section title="Invoice info">
-              <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-4">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
                 <Field label="Invoice date" value={fmtDate(purchaseInvoice.invoice_date)} />
                 <Field
                   label="Due date"

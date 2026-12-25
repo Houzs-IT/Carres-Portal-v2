@@ -6,7 +6,7 @@
 //     ↔ THEIR `supplier_sku` (whatever the supplier calls it)
 //
 // UI: design-system reskin (2026-07-16) — full-bleed on the app background,
-// shared <PageHeader>, local <Button>, Ink & Petrol Tailwind tokens for the
+// shared <PageHeader dense>, local <Button>, Ink & Petrol Tailwind tokens for the
 // chips / search / banner / pagination. The right-side drawer + modal still
 // use the shared Suppliers.module.css content primitives (that module is
 // imported by ~20 scm-v2 pages, so its classes are deliberately left intact).
@@ -268,12 +268,8 @@ export const Suppliers = () => {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Purchasing"
+      <PageHeader dense
         title="Suppliers"
-        description={
-          isLoading ? 'Loading suppliers…' : `${total} supplier${total === 1 ? '' : 's'}`
-        }
         primaryAction={
           <div className="flex items-stretch gap-2">
             {selectedIds.size > 0 && (
@@ -297,24 +293,6 @@ export const Suppliers = () => {
             onChange={(v) => setStatus(v as typeof STATUS_CHIPS[number]['value'])}
           />
 
-          <div className="relative min-w-[240px] flex-1">
-            <Search
-              size={16}
-              strokeWidth={1.75}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
-            />
-            <input
-              type="search"
-              className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
-              placeholder="Search by code / name / contact…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <SearchProgress
-              active={searchTransition.isSearching}
-              className="absolute right-3 top-1/2 -translate-y-1/2 bg-surface pl-2"
-            />
-          </div>
         </div>
 
         {/* Supply Category filter — same FilterPills slab, rendered from the
@@ -343,6 +321,34 @@ export const Suppliers = () => {
             and silently hide matches on other pages. Column sort / filters /
             show-hide still operate on the loaded page. */}
         <DataGridCompat
+          toolbarLead={ // Carres (owner 2026-12-23): the search sits in the table toolbar
+          <div className="relative w-72">
+            <Search
+              size={16}
+              strokeWidth={1.75}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
+            />
+            <input
+              type="search"
+              className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
+              placeholder="Search by code / name / contact…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <SearchProgress
+              active={searchTransition.isSearching}
+              className="absolute right-3 top-1/2 -translate-y-1/2 bg-surface pl-2"
+            />
+          </div>
+          }
+          pager={!searchTransition.resultsAreStale && <ListPager
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          noun="suppliers"
+          onPageChange={setPage}
+          onPageSizeChange={(n) => { setPageSize(n); setPage(0); }}
+        />} // Carres (owner 2026-12-23): pager on the count line inside the table box
           rows={searchTransition.resultsAreStale ? [] : rows}
           columns={columns}
           storageKey="dg-suppliers"
@@ -359,14 +365,6 @@ export const Suppliers = () => {
           selectable={{ selectedKeys: selectedIds, onToggle: toggle, onToggleAll: toggleAll }}
         />
 
-        {!searchTransition.resultsAreStale && <ListPager
-          page={page}
-          pageSize={pageSize}
-          total={total}
-          noun="suppliers"
-          onPageChange={setPage}
-          onPageSizeChange={(n) => { setPageSize(n); setPage(0); }}
-        />}
       </div>
 
       {creating && (

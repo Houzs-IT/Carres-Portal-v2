@@ -100,7 +100,7 @@ describe('the corrections tab', () => {
     /* Who first recorded the payment (docs/bugs/0888): Rachael's name and day
        beside the edit of her payment; a dash where nothing could be read. */
     expect(screen.getByText('Rachael')).toBeTruthy();
-    expect(screen.getByText(/2026\/08\/29/)).toBeTruthy();
+    expect(screen.getByText(/29 Aug, Sat/)).toBeTruthy();
     /* The add: what was recorded, booked once; the kinds wear their tags. */
     expect(screen.getByText('Added — RM 1,500.00 (cash on 2026/09/12)')).toBeTruthy();
     expect(screen.getByText('booked JE-2609-0070')).toBeTruthy();

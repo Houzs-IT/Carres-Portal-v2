@@ -143,11 +143,11 @@ describe("the supplier's token", () => {
 
 describe("words and numbers", () => {
   it("writes a day and a moment in the engine's one date format, and a missing one as nothing", () => {
-    expect(fmtDay("2026-11-20")).toBe("2026/11/20");
+    expect(fmtDay("2026-11-20")).toBe("20 Nov, Fri");
     expect(fmtMonth("2026-12")).toBe("2026/12");
     expect(fmtMonth("")).toBe("");
     // 16:30 UTC is 00:30 the next day in Kuala Lumpur.
-    expect(fmtStamp("2026-11-20T16:30:00Z")).toBe("2026/11/21 00:30");
+    expect(fmtStamp("2026-11-20T16:30:00Z")).toBe("21 Nov, Sat 00:30");
     for (const none of [null, undefined, "", "not a date"]) {
       expect(fmtDay(none)).toBe("");
       expect(fmtStamp(none)).toBe("");
@@ -376,7 +376,7 @@ describe("a signed-in supplier, clicking through every page, asks the suppliers'
     expect(await screen.findByText("Order received", {}, LOAD)).toBeTruthy();
     expect(screen.getByText("Note from Carres")).toBeTruthy();
     expect(screen.getByText("CR-SO-2611-001.pdf")).toBeTruthy();
-    expect((await screen.findAllByText("Carres collects on 2099/11/25, 2:00 PM")).length).toBe(2);
+    expect((await screen.findAllByText("Carres collects on 25 Nov 2099, Wed, 2:00 PM")).length).toBe(2);
     await settle();
     expect(strays()).toEqual([]);
   });
@@ -411,9 +411,9 @@ describe("a signed-in supplier, clicking through every page, asks the suppliers'
     expect(send.disabled).toBe(true);
     expect(screen.getByText("Carres agrees the new day before it changes.")).toBeTruthy();
     // A day button is named in the engine's one date format, its weekday in front.
-    fireEvent.click(screen.getByRole("button", { name: "Thu 2099/11/26" }));
+    fireEvent.click(screen.getByRole("button", { name: "Thu 26 Nov 2099, Thu" }));
     expect(send.disabled).toBe(false);
-    expect(screen.getByText("→ Thu 2099/11/26")).toBeTruthy();
+    expect(screen.getByText("→ Thu 26 Nov 2099, Thu")).toBeTruthy();
     fireEvent.click(send);
     await waitFor(() => expect(asked.some((a) => a.method === "POST" && a.url.endsWith("/api/carres-supplier/pickups/p2/ask"))).toBe(true));
     expect(asked.find((a) => a.url.endsWith("/pickups/p2/ask"))!.body).toEqual({ kind: "date", date: "2099-11-26" });

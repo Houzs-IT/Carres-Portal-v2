@@ -190,8 +190,7 @@ export function ProcurementOverview({ embedded }: { embedded: boolean }) {
 
   return (
     <div className="space-y-4">
-      {!embedded && <PageHeader eyebrow="Supply chain · Procurement" title="Procurement Overview"
-        description="What we ordered, what was due and what arrived in the period, what is still to come and late, how long suppliers really take, how early we order, and dead stock." />}
+      {!embedded && <PageHeader dense title="Procurement Overview" />}
 
       <div className="flex flex-wrap items-center gap-2">
         <DashboardPeriodPicker period={period} today={today} onChange={(f, to) => { setFocus(null); setPeriod(f, to); }} />

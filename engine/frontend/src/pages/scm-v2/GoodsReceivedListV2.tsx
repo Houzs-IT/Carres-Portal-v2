@@ -13,8 +13,6 @@ import {
   ChevronDown,
   Users,
   ClipboardList,
-  LayoutGrid,
-  Table as TableIcon,
   X as XIcon,
   ExternalLink,
   Edit3,
@@ -34,6 +32,7 @@ import type { PdfAction } from "../../vendor/scm/lib/pdf-common";
 import { PageHeader } from "../../components/Layout";
 import { MrpAsOf } from "../../components/MrpAsOf";
 import { StatCard } from "../../components/StatCard";
+import { CarresSummary } from "../../carres/summarySlot";
 import { FilterPills } from "../../components/FilterPills";
 import { DataTable, type Column } from "../../components/DataTable";
 import {
@@ -51,7 +50,6 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { PullToRefresh } from "../../components/PullToRefresh";
 import { ListErrorPanel, SearchPendingPanel, SearchProgress } from "../../components/SearchProgress";
-import { SearchScopeHint } from "../../components/SearchScopeHint";
 import { useDebouncedSearchTerm, useSearchResultTransition } from "../../hooks/useServerSearch";
 import { useSuppliers } from "../../vendor/scm/lib/suppliers-queries";
 import { useServerColumnFunnels, funnelValues } from "../../hooks/useServerColumnFunnels";
@@ -81,6 +79,10 @@ import { usePrintDocument } from "../../components/scm-v2/PrintChainProvider";
 import { grnPrintChain } from "../../lib/printChain";
 import { todayMyt } from "../../vendor/scm/lib/dates";
 import { supplierEmailList } from "../../vendor/shared/supplier-emails";
+import { ViewToggle } from "../../components/ListViewToggle";
+import { useOpsPicNames } from "../../carres/opsPic";
+import { opsPicColumn, withOpsPicColumn } from "../../carres/opsPicColumn";
+import { MetaItem, SectionHeading, RowKV } from "../../carres/quickParts"; // Carres: one quick-view look on every list (owner 2026-12-24)
 
 type GrnRow = HoldFields & {
   id: string;
@@ -170,31 +172,6 @@ const STATUS_TONE = withStatusLabels("grn", STATUS_OWN);
 const statusFor = (s: string) =>
   STATUS_TONE[(s || "").toUpperCase()] ?? { tone: "neutral" as const, label: s || "—", bucket: "posted" as StatusTab };
 
-function ViewToggle({ value, onChange }: { value: "table" | "cards"; onChange: (v: "table" | "cards") => void }) {
-  const btn = (which: "table" | "cards", label: string, Icon: typeof TableIcon) => {
-    const active = value === which;
-    return (
-      <button
-        type="button"
-        onClick={() => onChange(which)}
-        aria-pressed={active}
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
-          active ? "bg-primary text-white shadow-sm" : "text-ink-secondary hover:bg-primary-soft hover:text-primary"
-        )}
-      >
-        <Icon size={13} />
-        {label}
-      </button>
-    );
-  };
-  return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-stone">
-      {btn("table", "Table", TableIcon)}
-      {btn("cards", "Cards", LayoutGrid)}
-    </div>
-  );
-}
 
 function SplitDropdown({ onFromPo }: { onFromPo: () => void }) {
   const [open, setOpen] = useState(false);
@@ -329,7 +306,7 @@ function DetailDrawer({
                 <span className="text-[12.5px] text-ink-muted">Received {fmtDate(row.received_at)}</span>
               </div>
 
-              <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-surface-2 px-4 py-4">
+              <dl className="mt-5 grid grid-cols-1 gap-y-1.5 rounded-lg border border-border bg-surface px-4 py-3.5" /* Carres: as the Sales Orders quick view */>
                 <MetaItem k={transferFromColumnLabel('po')} v={poOf(row)} mono />
                 <MetaItem k="Received at" v={fmtDate(row.received_at)} />
                 <MetaItem k="Delivery note" v={row.delivery_note_ref || "—"} mono={!!row.delivery_note_ref} />
@@ -458,27 +435,8 @@ function DetailDrawer({
   );
 }
 
-function MetaItem({ k, v, mono }: { k: string; v: ReactNode; mono?: boolean }) {
-  return (
-    <div>
-      <dt className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">{k}</dt>
-      <dd className={cn("mt-0.5 text-[13px] font-semibold text-ink", mono && "font-mono")}>{v}</dd>
-    </div>
-  );
-}
 
-function SectionHeading({ children }: { children: ReactNode }) {
-  return <div className="mb-2.5 mt-6 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">{children}</div>;
-}
 
-function RowKV({ k, v }: { k: string; v: ReactNode }) {
-  return (
-    <div className="flex items-start gap-3 border-b border-border-subtle px-4 py-2.5 last:border-b-0">
-      <span className="w-20 shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">{k}</span>
-      <span className="flex-1 text-[13px] font-semibold leading-relaxed text-ink">{v}</span>
-    </div>
-  );
-}
 
 function TotalRow({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   return (
@@ -990,10 +948,14 @@ export function GoodsReceivedListV2() {
       },
     },
   };
-  const columns: Column<GrnRow, GrnListLine>[] = [
+  // Carres (owner 2026-12-23): the Operations PIC of this row's Sales Order(s).
+  const soDocsOfRow = (r: GrnRow) => (r.assigned_sos ?? []).map((a) => a.soDocNo);
+  const opsPicName = useOpsPicNames(rows.flatMap(soDocsOfRow));
+  const baseColumns: Column<GrnRow, GrnListLine>[] = [
     ...GRN_DEFAULT_COLUMN_KEYS.map((k) => byKey[k]!),
     ...Object.keys(byKey).filter((k) => !(GRN_DEFAULT_COLUMN_KEYS as readonly string[]).includes(k)).map((k) => byKey[k]!),
   ];
+  const columns = withOpsPicColumn(baseColumns, "assigned_so", opsPicColumn(soDocsOfRow, opsPicName));
 
   const statusPillOptions: Array<{ value: StatusTab; label: string }> = [
     { value: "all", label: `All · ${counts.all}` },
@@ -1016,15 +978,10 @@ export function GoodsReceivedListV2() {
         </div>
 
         <div className="hidden md:block">
-          <PageHeader
-            eyebrow="Procurement"
+          <PageHeader dense
             title="Goods Received"
-            description="Every GRN raised on incoming supplier shipments — Draft through Posted. Click any row for the quick view."
             primaryAction={
               <div className="flex items-stretch gap-2">
-                <Button variant="secondary" icon={<ArrowRightLeft size={14} />} onClick={goFromPo}>
-                  {transferFromLabel('po')}
-                </Button>
                 <div className="flex items-stretch">
                   <Button variant="primary" icon={<Plus size={14} />} onClick={goNewGrn} className="rounded-r-none">
                     New GRN
@@ -1034,6 +991,7 @@ export function GoodsReceivedListV2() {
               </div>
             }
             secondaryActions={[
+              { label: transferFromLabel('po'), icon: ArrowRightLeft, onClick: goFromPo }, // Carres (owner 2026-12-23): same button style as the others
               { label: "Scan Delivery Order", icon: ScanLine, onClick: goScanGrn },
               { label: "Purchase Orders", icon: ClipboardList, onClick: goPos },
               { label: "Suppliers", icon: Users, onClick: goSuppliers },
@@ -1041,14 +999,14 @@ export function GoodsReceivedListV2() {
           />
         </div>
 
-        <MrpAsOf status={mrpStatus} className="mb-2" />
+        {view !== "table" && <MrpAsOf status={mrpStatus} className="mb-2" />}
 
-        <div className="mb-5 hidden grid-cols-2 gap-3 md:grid lg:grid-cols-4">
+        <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
           <StatCard pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} label="Total GRNs" value={total.toLocaleString("en-MY")} subtitle="All matching GRNs" rail="bg-primary" active />
           <StatCard pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} label="Received Value" value={fmtRm(money.received)} subtitle="Value on this page" tone="success" rail="bg-synced" />
           <StatCard pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} label="Awaiting PI" value={fmtRm(money.awaitingPi)} subtitle="Not yet invoiced · on this page" tone="warning" rail="bg-accent-bright" />
           <StatCard pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} label="Draft" value={fmtRm(money.draft)} subtitle="Not yet posted · on this page" rail="bg-accent" />
-        </div>
+        </CarresSummary>
 
         <div className="sticky top-0 z-10 -mx-4 mb-3 bg-bg/95 px-4 py-2 backdrop-blur-sm md:hidden">
           <input
@@ -1059,13 +1017,12 @@ export function GoodsReceivedListV2() {
             className="h-10 w-full rounded-lg border border-border bg-surface px-3.5 text-[14px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
           <SearchProgress active={searchTransition.isSearching} label={searchTransition.statusText} className="mt-1.5" />
-          <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={total} term={search} className="mt-1" />
         </div>
 
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <FilterPills options={statusPillOptions} value={status} onChange={(v) => setStatusChip(v)} />
           <div className="flex-1" />
-          <div className="hidden md:block"><ViewToggle value={view} onChange={setView} /></div>
+          <div className="hidden md:block">{view !== "table" && <ViewToggle value={view} onChange={setView} />}</div>
         </div>
 
         <div className="md:hidden">
@@ -1120,6 +1077,15 @@ export function GoodsReceivedListV2() {
                 </div>
               )}
               <DataTable<GrnRow, GrnListLine>
+                toolbarExtra={<ViewToggle value={view} onChange={setView} />} // Carres (owner 2026-12-23): Table / Cards in the table toolbar
+                toolbarNote={<MrpAsOf status={mrpStatus} />} // Carres (owner 2026-12-23): MRP time beside the search, as on Sales Orders
+                pager={!searchTransition.resultsAreStale && <ListPager
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPageParam}
+                onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
+              />} // Carres (owner 2026-12-23): pager on the count line inside the table box
                 tableId="grns-v2"
                 rows={rows}
                 loading={listLoading}
@@ -1149,13 +1115,6 @@ export function GoodsReceivedListV2() {
                 search={{ value: search, onChange: setSearch, placeholder: "Search GRN no, delivery note or notes…", debounceMs: 0, searching: searchTransition.isSearching, countPending: isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale, scope: "server", totalRecords: total }}
                 resetFilters={{ active: filtersActive, onReset: resetLayout, label: "Reset layout" }}
               />
-              {!searchTransition.resultsAreStale && <ListPager
-                page={page}
-                pageSize={pageSize}
-                total={total}
-                onPageChange={setPageParam}
-                onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
-              />}
             </>
           ) : (
             <>
@@ -1169,7 +1128,6 @@ export function GoodsReceivedListV2() {
                     className="h-9 max-w-[320px] flex-1 rounded-md border border-border bg-surface px-3.5 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />
                   <SearchProgress active={searchTransition.isSearching} />
-                  <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={total} term={search} />
                   {filtersActive && (
                     <button type="button" onClick={resetLayout} className="text-[12px] font-semibold text-primary hover:underline">Reset layout</button>
                   )}

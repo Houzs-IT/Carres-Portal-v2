@@ -154,7 +154,7 @@ function RequesterRequests({ listQ }: { listQ: RequestListQuery }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Payments" title="Payment requests" />
+      <PageHeader dense title="Payment requests" />
       <section className={styles.card}>
         <div className={styles.cardHeader} style={{ flexWrap: 'wrap', gap: 'var(--space-3)' }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

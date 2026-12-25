@@ -27,6 +27,25 @@ control types, special schedules and business behavior; no page-local appearance
 > second truth. Current implementation may lag this target; existing code, old Cards or legacy write
 > doors do not regain authority by existing.
 
+## 0.9 · Houzs-engine release check, storage fee and office POD — BUILT (frontend, PR #2416, 25 Dec 2026)
+
+Source: CARRES Portal Master Blueprint v1.0 M8–M9; Operations Handbook 24 Dec 2026.
+
+- **Release for delivery** card on the Sales Order and the Delivery Order: Balance (balance + storage fee), Storage
+  fee, Storage Day 1, and the red words that block the hand-over: `Balance not paid` · `Stock not ready` ·
+  `No address` · `No phone`. On the DO, `Confirm` (Draft → Loaded = hand-over to logistics) is disabled with the
+  reason while any red word is left. Only the COO may record `Release with balance not paid` with a reason.
+- **Storage fee**: Day 1 = first Cust. ETA; free days, waived days and rate per product group from Settings
+  (14 / 7; Sofa RM200 per 14 days, Mattress and Bed Frame RM150 per 30 days); one charge per product group per order.
+  Rule and tests: `engine/frontend/src/carres/deliveryRules.ts` (Handbook example RM57.14).
+- **Delivery Planning**: `Balance not paid` under the Stock pill once Cust. ETA is within the pay-before days.
+- **Settings**: Coverage & Fleet › `Delivery & Payment` (pay-before days, storage, extend choices, partner pickup days).
+- **Office POD**: DO page › `Record delivery (signed DO photo)` opens the crew's Proof-of-Delivery screen, so the PIC
+  records the delivery from the signed DO the partner sends.
+- **Not yet (backend, IT)**: saving Settings and the COO release (route + table written, not deployed), the server-side
+  hand-over refusal, the storage-fee charge line, partner Delivered waiting for Operations. Register:
+  `docs/carry-forwards.md` › `carres-warehouse-test-2026-12-25` items 10–16.
+
 ## 1 · Mission and ownership
 
 Delivery turns Sales Order goods that may be delivered into a controlled Delivery Order, a clear

@@ -114,7 +114,7 @@ describe('a merchant report', () => {
     const go = screen.getByRole('button', { name: /Upload & match/ }) as HTMLButtonElement;
     await waitFor(() => expect(go.disabled).toBe(false));
     fireEvent.click(go);
-    expect(await screen.findByText('11 lines · 2026/10/27 · gross RM 18,680.00 · fees RM 104.46')).toBeTruthy();
+    expect(await screen.findByText('11 lines · 27 Oct, Tue · gross RM 18,680.00 · fees RM 104.46')).toBeTruthy();
     expect(screen.getByText('matched by reference')).toBeTruthy();
     expect(screen.getByText('Added to To do as “Confirm 7 merchant lines”')).toBeTruthy();
     expect(screen.getByText('fit more than one order')).toBeTruthy();

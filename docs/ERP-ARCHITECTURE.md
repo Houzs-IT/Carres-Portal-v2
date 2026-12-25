@@ -1,5 +1,13 @@
 # CARRES ERP — THE ARCHITECTURE
 
+> **CARRES Portal Master Blueprint v1.0 (owner-directed, 25 Dec 2026) — Carres authority for the Houzs engine.**
+> https://claude.ai/artifact/U5esXAGUxkEdBDd7WBPWsn. Where older text in this repo conflicts with it, the Blueprint wins
+> until that text is rewritten in the PR that builds the module. Known superseded items: Unit ID labels and Stock No
+> (Houzs quantity stock is used); AutoCount SO/PO paste; a separate Orders page (Sales Orders list is the work view);
+> storage RM5/day (Handbook 24 Dec: days 1–14 free, 15–21 waived, from day 22 Sofa RM200÷14/day, Mattress & Bed Frame
+> RM150÷30/day); any claim that the Houzs engine has a duty rota (it does not; PIC tables are in PR #2416).
+
+
 > **This is the blueprint. It is not a module MASTER, not a UI design, and not a task list.**
 > It answers four questions and only four: **what each module OWNS · what ACTIONS belong to it ·
 > what it only SUMMARISES from somewhere else · what it LINKS to instead of owning.**

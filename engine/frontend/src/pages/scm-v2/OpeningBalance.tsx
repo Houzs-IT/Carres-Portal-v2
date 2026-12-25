@@ -59,8 +59,7 @@ export const OpeningBalance = () => {
 
   const d = q.data && q.data.booksStart ? q.data : null;
   const header = (
-    <PageHeader
-      eyebrow="Finance · Setup"
+    <PageHeader dense
       title="Opening balance"
       actions={d ? (d.locked
         ? <Button variant="secondary" size="sm" onClick={() => setConfirm('unlock')}><LockOpen {...ICON} /> Unlock</Button>

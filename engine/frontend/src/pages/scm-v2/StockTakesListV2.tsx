@@ -10,11 +10,10 @@ import {
   Plus,
   Warehouse,
   ClipboardList,
-  LayoutGrid,
-  Table as TableIcon,
 } from "lucide-react";
 import { PageHeader } from "../../components/Layout";
 import { StatCard } from "../../components/StatCard";
+import { CarresSummary } from "../../carres/summarySlot";
 import { FilterPills } from "../../components/FilterPills";
 import { DataTable, type Column } from "../../components/DataTable";
 import { Badge } from "../../components/Badge";
@@ -34,6 +33,7 @@ import { fmtDate } from "../../vendor/shared/format";
 import { warehouseLabel } from "../../vendor/scm/lib/warehouse-label";
 import { withStatusLabels } from "../../vendor/scm/lib/status-pill";
 import { stockTakeRowMenu } from "./row-menus";
+import { ViewToggle } from "../../components/ListViewToggle";
 
 type StatusTab = "all" | "open" | "posted" | "cancelled";
 
@@ -58,31 +58,6 @@ const STATUS_TONE = withStatusLabels("stockTake", STATUS_OWN);
 const statusFor = (s: string) =>
   STATUS_TONE[(s || "").toUpperCase()] ?? { tone: "neutral" as const, label: s || "—", bucket: "open" as StatusTab };
 
-function ViewToggle({ value, onChange }: { value: "table" | "cards"; onChange: (v: "table" | "cards") => void }) {
-  const btn = (which: "table" | "cards", label: string, Icon: typeof TableIcon) => {
-    const active = value === which;
-    return (
-      <button
-        type="button"
-        onClick={() => onChange(which)}
-        aria-pressed={active}
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
-          active ? "bg-primary text-white shadow-sm" : "text-ink-secondary hover:bg-primary-soft hover:text-primary"
-        )}
-      >
-        <Icon size={13} />
-        {label}
-      </button>
-    );
-  };
-  return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-stone">
-      {btn("table", "Table", TableIcon)}
-      {btn("cards", "Cards", LayoutGrid)}
-    </div>
-  );
-}
 
 function CardsGrid({ rows, onOpen }: { rows: StockTakeRow[]; onOpen: (r: StockTakeRow) => void }) {
   const { actorNameOf } = useStaffLookup();
@@ -357,10 +332,8 @@ export function StockTakesListV2() {
       </div>
 
       <div className="hidden md:block">
-        <PageHeader
-          eyebrow="Warehouse"
+        <PageHeader dense
           title="Stock Takes"
-          description="Physical-count reconciliation — OPEN (counting) → POSTED (variance booked as ADJUSTMENT movements) → CANCELLED."
           primaryAction={
             <Button variant="primary" icon={<Plus size={14} />} onClick={goNew}>
               New Take
@@ -372,7 +345,7 @@ export function StockTakesListV2() {
         />
       </div>
 
-      <div className="mb-5 hidden grid-cols-2 gap-3 md:grid lg:grid-cols-4">
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard label="Total Takes" value={stats.total.toLocaleString("en-MY")} subtitle="Scoped to current filter" rail="bg-primary" active />
         <StatCard label="Open" value={stats.open.toLocaleString("en-MY")} subtitle="Currently counting" tone="warning" rail="bg-accent-bright" />
         <StatCard label="Lines counted" value={stats.lines.toLocaleString("en-MY")} subtitle="Sum across takes" rail="bg-accent" />
@@ -383,7 +356,7 @@ export function StockTakesListV2() {
           tone={stats.variance < 0 ? "error" : stats.variance > 0 ? "success" : undefined}
           rail={stats.variance < 0 ? "bg-err" : "bg-synced"}
         />
-      </div>
+      </CarresSummary>
 
       <div className="sticky top-0 z-10 -mx-4 mb-3 bg-bg/95 px-4 py-2 backdrop-blur-sm md:hidden">
         <input
@@ -398,7 +371,7 @@ export function StockTakesListV2() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <FilterPills options={statusPillOptions} value={status} onChange={(v) => setStatusChip(v)} />
         <div className="flex-1" />
-        <div className="hidden md:block"><ViewToggle value={view} onChange={setView} /></div>
+        <div className="hidden md:block">{view !== "table" && <ViewToggle value={view} onChange={setView} />}</div>
       </div>
 
       <div className="md:hidden">
@@ -408,6 +381,7 @@ export function StockTakesListV2() {
       <div className="hidden md:block">
         {view === "table" ? (
           <DataTable<StockTakeRow>
+            toolbarExtra={<ViewToggle value={view} onChange={setView} />} // Carres (owner 2026-12-23): Table / Cards in the table toolbar
             tableId="stock-takes-v2"
             rows={filtered}
             loading={isLoading}

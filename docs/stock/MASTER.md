@@ -324,8 +324,18 @@ again. Only the accepted, usable received quantity is reserved. When several SOs
 allocation follows the existing source rows (lineage), never a guess. Damaged, wrong-item and
 over-received quantities are never auto-reserved. If the original SO is cancelled, its requirement has
 fallen, or the source is unclear, nothing is forced: the exception is kept and shown for handling.
-Ordinary warehouse stock is still reserved only when staff choose `Reserve stock`; Match Ready Stock
-stays an optional, user-started mode. Each module keeps its own write responsibility: Receiving posts
+**AUTOMATIC SWAP BY DELIVERY DATE, THE SAP WAY — owner ruling (Jess) 24 Dec 2026 · APPROVED / PARTLY
+BUILT.** Replaces the old rule that ordinary warehouse stock is reserved only when staff choose
+`Reserve stock`. On the Houzs engine the allocator (`engine/backend/src/scm/lib/so-stock-allocation.ts`)
+already gives on-hand stock to the order with the earliest EFFECTIVE delivery date (the customer's new
+date wins over the original; equal dates by doc number) and re-runs after every change, so staff swap
+stock by changing the customer's delivery date — no `Swap With` / `Use Stock` typing (Handbook 5.4).
+Jess chose SAP Backorder Processing over Shopify (first come keeps it) and NetSuite after comparing
+them. Four parts: (1) automatic swap by earliest delivery date — BUILT; (2) `Keep stock` — the order's
+Operations PIC locks its stock (for example a delivery already booked) and a recompute never takes it
+— NOT BUILT, backend; (3) a record on both orders of every move ("Stock moved to DL0860 · 24 Dec, Thu")
+— NOT BUILT, backend; (4) on the order that lost its stock, red text when the next supply arrives after
+its Cust. ETA — screen only, from existing dates. Match Ready Stock stays an optional, user-started mode. Each module keeps its own write responsibility: Receiving posts
 the receipt (Purchasing §7.3); the reservation is written through Stock's existing reservation door
 above, with the same validation and one remaining-requirement arithmetic, so a piece is never counted
 both as bound Ready Stock and as open PO lineage. `Use this PO` is unchanged.

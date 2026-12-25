@@ -411,8 +411,7 @@ export function PaymentRequestsFinance({ listQ, mineOnly, onMineOnly }: { listQ:
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Finance · Money out"
+      <PageHeader dense
         title="Payment requests"
         actions={mayRaise ? (
           <Button variant="primary" size="sm" onClick={() => setForm({ mode: 'new' })}>

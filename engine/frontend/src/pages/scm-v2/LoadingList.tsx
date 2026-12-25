@@ -71,11 +71,9 @@ export const LoadingList = () => {
   }, [listQ.data, search]);
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 p-4">
-      <PageHeader
-        eyebrow="Warehouse"
+    <div className="w-full space-y-4 p-4">
+      <PageHeader dense
         title="Loading List"
-        description="Delivery orders waiting to load — what is on each, where it goes, and which lorry takes it. Scan the printed delivery order to confirm loading."
       />
 
       {/* Status filter + search */}

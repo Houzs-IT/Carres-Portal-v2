@@ -2,7 +2,7 @@
 // (a row per combo, a column per size), plus a Modules sheet. Export and Import live
 // together so a file always reads back what was written.
 
-import { fmtDate, type SofaPriceTier } from '@2990s/shared';
+import { fmtDateData as fmtDate, type SofaPriceTier } from '@2990s/shared';
 import { parseDmy } from '../DateField';
 import type { ApplyComboItem } from '../../lib/sofa-combos-queries';
 import type { XlsxCell, XlsxSheet } from '../../lib/styled-xlsx';

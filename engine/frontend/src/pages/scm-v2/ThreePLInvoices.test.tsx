@@ -85,7 +85,7 @@ describe('3PL invoices (HC-0031)', () => {
     /* Per bill: the parts, and what no line accounts for (2,280.00 less 2,168.00). */
     expect(screen.getByText('RM 650.00 · 2 lines')).toBeTruthy();
     expect(screen.getByText('RM 112.00')).toBeTruthy();
-    expect(screen.getByText('By itself · 2026/10/24')).toBeTruthy();
+    expect(screen.getByText('By itself · 24 Oct, Sat')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Where line 4 of HC-API-2610-009 goes'), { target: { value: 'do' } });
     fireEvent.change(screen.getByLabelText('DO numbers for line 4 of HC-API-2610-009'), { target: { value: 'HC-DO-2609-154' } });

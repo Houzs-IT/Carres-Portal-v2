@@ -1,3 +1,58 @@
+## `carres-warehouse-test-2026-12-25` — OPEN, backend items for IT, found 2026-12-25
+
+Real test on the live engine with TEST data (PR #2416 frontend): CR-SO-2612-002 (2 pillows, ETA 8 Jan) and
+CR-SO-2612-003 (1 pillow, ETA 15 Jan) → CR-PO-2612-002 (5) → CR-GRN-2612-002 (5). Result PASS: 2 kept for
+002, 1 kept for 003, 2 Ready Stock, GRN/PO linked, SO Stock Status READY. Partial receipt PASS
+(CR-PO-2612-003, 1 of 2 → Partially received). Service warehouse lot (CR-GRN-2612-004, KLG-SVC) shows
+"Not for sale" and is not counted as Ready Stock. Open, for IT (backend, not in this PR):
+
+1. **Allocation protection.** CR-SO-2612-002 had lorry AL in Delivery Planning; a new earlier order
+   CR-SO-2612-004 (ETA 2 Jan, 5 units) took all 5 units, including 002's. The allocator must not move stock
+   away from an order that has a lorry / trip (the screen shows "Protected" but the allocator ignores it).
+   004's dates were then cleared and the stock went back to 002/003.
+2. **DO create fails** with `invalid input value for enum do_status` — engine migration
+   `2030_carres_so_crew_plan_status_cast.sql` (in PR #2416) must be applied; delivery and stock deduction
+   cannot be tested until then.
+3. **Damaged receipt** has no field on the GRN line (only Received). Today the only way is to receive into a
+   service warehouse (KLG-SVC). Needs a damaged / rejected qty on the GRN line that lands in the service bucket.
+4. **PO allocation chip** shows the whole PO line qty against the first SO (CR-PO-2612-002 line 1 "SO-2612-003
+   (qty 3)" though 003 needs 1).
+5. **`reserved_by` is item-level**, not per lot: every lot of an item lists every READY order of that item.
+   The frontend now judges a lot only by `mrp_assigned_to`; the API should return per-lot READY reservations.
+6. **SO header status stays "Ready To Ship"** after its Processing Date is cleared and its stock released
+   (CR-SO-2612-004).
+7. **DO picker shows READY with 0 stock** (seen earlier on several SOs).
+8. **MRP failure must not mean "all free"** (ChatGPT review 25 Dec). When the MRP allocation run fails or
+   times out, the reservations API must return `assigned_qty` / `free_qty` as missing (or an explicit
+   `allocation_ok: false`), never `free_qty = qty_remaining`. The frontend already shows "Not checked" when the
+   fields are missing; it cannot tell a failed run that returns zeros from a real "no order".
+9. **Ready Stock eligibility in the backend** (ChatGPT review 25 Dec). The allocator and any backend "free" /
+   "available" figure must exclude consignment (held, not owned), damaged / service, showroom / display and
+   other non-sellable buckets, and unverified lots. Today only the frontend excludes them (by warehouse type
+   and `stock_bucket`); the allocator can still hand such units to a customer order.
+
+**Delivery, POD and payment release (frontend built in PR #2416 on 25 Dec; these need IT):**
+
+10. **Deploy the Carres delivery route and table**: `engine/backend/src/scm/routes/carres-delivery.ts` and
+    `migrations-pg/20261225T2000_scm_carres_delivery_settings.sql`. Until then Settings › Coverage & Fleet ›
+    Delivery & Payment shows the Blueprint values read-only and the COO release cannot be saved. Give
+    `scm.carres_delivery.release` to the COO role (Owner has it through `*`).
+11. **Refuse the hand-over in the backend.** The DO page disables Confirm (Draft → Loaded) while the order shows
+    Balance not paid (balance + storage fee > 0 and no release), Stock not ready, No address or No phone. The
+    status PATCH (and the auto-DO of migration 2028) must refuse the same, or a direct call can still hand it over.
+12. **Storage fee as a charge line.** The fee is calculated and shown on the SO and DO (Day 1 = first Cust. ETA,
+    14 free, 7 waived, Sofa RM200/14 days, Mattress and Bed Frame RM150/30 days). The backend must add it as a
+    charge line before release, and set Day 1 to the ready date when Carres caused the delay (needs a field).
+13. **Partner marks Delivered → waits for Operations.** Today the PIC records delivery from the DO page with the
+    signed DO photo (same POD screen as the crew). When partners get logins, a partner's Delivered must land in a
+    "waiting for Operations" state, not DELIVERED.
+14. **Job Status values** (Pending, Done Schedule, Handed to Houzs PNG, Handed to Houzs SEL, Delivered,
+    Delivered - Open SN, Delivered Fail - Open SN) go into the existing Delivery Message Status list in Settings
+    (live setting: owner's word first).
+15. **Outstation release**: customer confirmation with proof recorded before the first leg leaves KLG (field +
+    check), and payment complete 3 working days before Confirmed Delivery.
+16. **Payment slip verified**: a per-payment "verified by PIC" flag Finance can see and reverse.
+
 ## `subscription-so-link-writer` — OPEN, found 2026-11-19
 
 **What.** The Supplier Platform's Finance page names each subscription's Sales Order from

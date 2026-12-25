@@ -1,3 +1,5 @@
+import "../carres/list.css";
+import { SummaryPanel, SummaryToggle, useTableSummary } from "../carres/summarySlot"; // Carres: one look for every list (owner 22 Dec 2026)
 import {
   Fragment,
   useCallback,
@@ -167,10 +169,11 @@ function DataTableInner<T, L>({
   onExportPdf, onShownColumnsChange,
   toolbarExtra,
   toolbarLead,
-  hideRowCount,
+  hideRowCount: hideRowCountProp,
   toolbarNote,
   hideSearchScopeHint,
-  bottomBar,
+  bottomBar: bottomBarProp,
+  pager,
   onColFiltersChange,
   onImport,
   caption,
@@ -2009,6 +2012,23 @@ function DataTableInner<T, L>({
     "inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-secondary transition-colors hover:border-primary/40 hover:bg-primary-soft hover:text-primary disabled:opacity-40 disabled:hover:border-border disabled:hover:bg-surface disabled:hover:text-ink-secondary";
 
   const rowCount = sortedRows?.length ?? 0;
+  /* Carres (owner 22 Dec 2026, blueprint B2): every list shows its count line UNDER the table. A page that brings its
+     own line (bottomBar) keeps it; any other page gets Houzs's own words, "11 rows · 7 of 14 cols", moved down there. */
+  const carresCountLine = !bottomBarProp && !embedded && rows ? (
+    <span className="text-[12.5px] text-ink-secondary">
+      <span className="font-mono text-ink">{rowCount.toLocaleString()}</span> {rowCount === 1 ? "row" : "rows"}
+      <span className="mx-1.5 text-ink-muted">·</span>
+      <span className="font-mono text-ink">{visibleColumns.length}</span> of {allColumns.length} cols
+    </span>
+  ) : null;
+  // Carres (owner 2026-12-23): the pager sits on the same bar, on the right, inside the table box.
+  const bottomBar = bottomBarProp ?? (pager && carresCountLine ? (
+    <div className="flex w-full items-center gap-3">
+      <span className="min-w-0 flex-1 truncate">{carresCountLine}</span>
+      <div className="shrink-0 [&>div]:mt-0">{pager}</div>
+    </div>
+  ) : carresCountLine);
+  const hideRowCount = hideRowCountProp || carresCountLine != null;
   const visibleCount = chooserOptions.filter((o) => !effectiveHidden.has(o.key)).length;
 
   // ── Row selection (opt-in `selection`) ─────────────────────────────────────
@@ -2150,15 +2170,19 @@ function DataTableInner<T, L>({
     boxStyle: freezeBoxStyle,
     scrollStyle: freezeScrollStyle,
   } = useFrozenTableHeader(showTable && freezeHeight !== "off", freezeFrom ?? "toolbar", freezeHeight === "screen");
+  // Carres (owner 2026-12-23): a page's <CarresSummary> figures sit behind a Summary button here.
+  const pageSummary = useTableSummary();
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const shownRows = useMemo(() => renderList.flatMap((it) => (it.kind === "row" ? [it.row] : [])), [renderList]);
   const cellRange = useCellRange({ enabled: cellRangeSum, scrollRef: scrollWrapRef, rows: shownRows, columns: visibleColumns, getRowKey });
 
-  return (
-    <div ref={freezeRootRef}>
+  const tableBody = (
+    <div ref={freezeRootRef} className="carres-list" /* Carres: carres/list.css, the look of every list */>
       {urlFilterParam && inRouter && <UrlFilterResync param={urlFilterParam} value={serializeUrlColFilters(colFilters)} />}
       {/* ── Toolbar (always rendered; an embedded grid has none) ── */}
       <div className={cn("mb-2.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between", embedded && "hidden")}>
         <div className="flex flex-1 flex-wrap items-center gap-2 sm:gap-3">
+          {pageSummary != null && <SummaryToggle open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)} />}
           {toolbarLead}
           {search && (
             <div className="w-full sm:w-72 sm:max-w-full">
@@ -2189,8 +2213,9 @@ function DataTableInner<T, L>({
                   </span>
                 )}
               </div>
-              {!hideSearchScopeHint && <SearchScopeHint
-                scope={search.scope ?? "loaded"}
+              {/* Carres (owner 2026-12-23): no "Searches across all pages" line; only a limited (loaded-rows) search says so. */}
+              {!hideSearchScopeHint && (search.scope ?? "loaded") === "loaded" && <SearchScopeHint
+                scope="loaded"
                 searching={searchBusy}
                 countPending={search.countPending}
                 resultCount={search.totalRecords}
@@ -3551,6 +3576,13 @@ function DataTableInner<T, L>({
       {cellRange.overlay}
     </div>
   );
+  // Carres (owner 2026-12-23): the page's figures open as a panel on the table's left.
+  return pageSummary != null && summaryOpen ? (
+    <div className="flex items-start gap-3">
+      <SummaryPanel onHide={() => setSummaryOpen(false)}>{pageSummary}</SummaryPanel>
+      <div className="min-w-0 flex-1">{tableBody}</div>
+    </div>
+  ) : tableBody;
 }
 
 // ── Sort comparator ──────────────────────────────────────────

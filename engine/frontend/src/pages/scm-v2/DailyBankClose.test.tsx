@@ -34,7 +34,7 @@ beforeEach(() => {
 describe('DailyBankClose', () => {
   test('an open day: what each bucket settles by; the cash must be counted before closing', () => {
     render(<DailyBankClose date="2026-11-02" today="2026-11-02" />);
-    expect(screen.getByText('Close 2026/11/02')).toBeTruthy();
+    expect(screen.getByText('Close 2 Nov, Mon')).toBeTruthy();
     expect(screen.getByText('Open')).toBeTruthy();
     expect(screen.getByText('Nothing counted yet')).toBeTruthy();
     expect(screen.getByText('Counted here · a difference books to Cash Over/Short (946-0000)')).toBeTruthy();
@@ -50,14 +50,14 @@ describe('DailyBankClose', () => {
     render(<DailyBankClose date="2026-11-02" today="2026-11-02" />);
     fireEvent.change(screen.getByLabelText('Cash counted'), { target: { value: '95.00' } });
     expect(screen.getByText('(5.00)')).toBeTruthy();
-    expect(screen.getByText('Cash is short by RM 5.00. Confirming books it to Cash Over/Short (946-0000) dated 2026/11/02.')).toBeTruthy();
+    expect(screen.getByText('Cash is short by RM 5.00. Confirming books it to Cash Over/Short (946-0000) dated 2 Nov, Mon.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Confirm close/ }));
     expect(save).toHaveBeenCalledWith(
       { date: '2026-11-02', buckets: [{ bucket: 'cash', countedSen: 9_500 }, { bucket: 'transfer', countedSen: null }, { bucket: 'MBB', countedSen: null }] },
       expect.anything(),
     );
     expect(confirm).toHaveBeenCalledWith({ date: '2026-11-02' }, expect.anything());
-    expect(screen.getByRole('status').textContent).toBe('Closed 2026/11/02 · short RM 5.00 booked to 946-0000 · JE-2611-0009');
+    expect(screen.getByRole('status').textContent).toBe('Closed 2 Nov, Mon · short RM 5.00 booked to 946-0000 · JE-2611-0009');
   });
 
   test('a closed day reads who closed it and its entry; nothing can be typed', () => {
