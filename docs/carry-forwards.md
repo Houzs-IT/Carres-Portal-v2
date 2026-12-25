@@ -1,3 +1,28 @@
+## `carres-warehouse-test-2026-12-25` — OPEN, backend items for IT, found 2026-12-25
+
+Real test on the live engine with TEST data (PR #2416 frontend): CR-SO-2612-002 (2 pillows, ETA 8 Jan) and
+CR-SO-2612-003 (1 pillow, ETA 15 Jan) → CR-PO-2612-002 (5) → CR-GRN-2612-002 (5). Result PASS: 2 kept for
+002, 1 kept for 003, 2 Ready Stock, GRN/PO linked, SO Stock Status READY. Partial receipt PASS
+(CR-PO-2612-003, 1 of 2 → Partially received). Service warehouse lot (CR-GRN-2612-004, KLG-SVC) shows
+"Not for sale" and is not counted as Ready Stock. Open, for IT (backend, not in this PR):
+
+1. **Allocation protection.** CR-SO-2612-002 had lorry AL in Delivery Planning; a new earlier order
+   CR-SO-2612-004 (ETA 2 Jan, 5 units) took all 5 units, including 002's. The allocator must not move stock
+   away from an order that has a lorry / trip (the screen shows "Protected" but the allocator ignores it).
+   004's dates were then cleared and the stock went back to 002/003.
+2. **DO create fails** with `invalid input value for enum do_status` — engine migration
+   `2030_carres_so_crew_plan_status_cast.sql` (in PR #2416) must be applied; delivery and stock deduction
+   cannot be tested until then.
+3. **Damaged receipt** has no field on the GRN line (only Received). Today the only way is to receive into a
+   service warehouse (KLG-SVC). Needs a damaged / rejected qty on the GRN line that lands in the service bucket.
+4. **PO allocation chip** shows the whole PO line qty against the first SO (CR-PO-2612-002 line 1 "SO-2612-003
+   (qty 3)" though 003 needs 1).
+5. **`reserved_by` is item-level**, not per lot: every lot of an item lists every READY order of that item.
+   The frontend now judges a lot only by `mrp_assigned_to`; the API should return per-lot READY reservations.
+6. **SO header status stays "Ready To Ship"** after its Processing Date is cleared and its stock released
+   (CR-SO-2612-004).
+7. **DO picker shows READY with 0 stock** (seen earlier on several SOs).
+
 ## `subscription-so-link-writer` — OPEN, found 2026-11-19
 
 **What.** The Supplier Platform's Finance page names each subscription's Sales Order from
