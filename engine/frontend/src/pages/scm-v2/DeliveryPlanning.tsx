@@ -442,10 +442,8 @@ export const DeliveryPlanning = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Delivery"
+      <PageHeader dense
         title="Delivery Planning"
-        description={`Orders that need delivering · grouped by region (customer state) · ${counts.ALL} in ${activeRegionLabel}`}
         primaryAction={
           /* Wraps: on a narrow desktop window the three buttons ran off the
              right edge, because this group is ONE item in PageHeader's

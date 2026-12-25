@@ -324,12 +324,10 @@ export const StockCard = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <PageHeader dense
         back="/scm/inventory"
-        eyebrow="Stock Card"
         title={itemCode}
         titleSize="sm"
-        description={`${productName ?? 'No movements yet for this SKU.'}${scopedTo ? ` · scoped to ${scopedTo}` : ''}`}
       />
 
       <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>

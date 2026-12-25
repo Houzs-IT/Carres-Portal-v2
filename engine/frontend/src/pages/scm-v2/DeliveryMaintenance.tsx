@@ -63,10 +63,8 @@ export const DeliveryMaintenance = () => {
   const tab = TABS.find((t) => t.key === tabKeyOf(params.get('tab'), params.get('open'))) ?? TABS[0]!;
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Reference data"
+      <PageHeader dense
         title="Coverage & Fleet"
-        description="Lorries, crews, where each lorry is now, building rules, regions and places."
       />
       <div role="tablist" aria-label="Coverage and fleet" className="flex gap-1 overflow-x-auto border-b border-border">
         {TABS.map((t) => (

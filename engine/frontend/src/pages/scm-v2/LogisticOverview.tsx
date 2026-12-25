@@ -267,8 +267,7 @@ export function LogisticOverview({ embedded }: { embedded: boolean }) {
       ))}
     </div>
   );
-  const header = !embedded && <PageHeader eyebrow="Supply chain · Transportation" title="Logistic Overview"
-    description="What was delivered in the period, what is still to deliver and when, what is overdue, and the weekly report — straight from the orders and delivery orders." />;
+  const header = !embedded && <PageHeader dense title="Logistic Overview" />;
 
   if (view === "capacity") {
     return (

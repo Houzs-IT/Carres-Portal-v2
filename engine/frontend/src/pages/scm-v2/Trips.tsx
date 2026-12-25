@@ -419,10 +419,8 @@ export function Trips() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Delivery"
+      <PageHeader dense
         title="Delivery Time Arrangement"
-        description="For each delivery day, decide which zone goes first and the order of stops within it — crew and lorries are assigned next in Last Mile Delivery."
       />
 
       {/* ── Option B split: board (left) / sticky map (right). ─────────────── */}
