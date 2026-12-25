@@ -1130,10 +1130,9 @@ const carresLotState = (
   if (r.assigned_qty === undefined || r.free_qty === undefined) return "Not checked";
   if (!carresSellable(r, whById)) return "Not for sale";
   // Judge a lot only by the orders THIS lot is given to (mrp_assigned_to, the same list the Assigned SO column
-  // shows). reserved_by can list READY orders of the same item from other lots, so it only confirms "kept".
+  // shows). reserved_by lists READY orders of the whole item (other lots too), so it only confirms "kept".
   const lotDocs = new Set((r.mrp_assigned_to ?? []).filter((x) => x.qty > 0).map((x) => x.doc_no));
-  if (lotDocs.size === 0) (r.reserved_by ?? []).filter((x) => x.qty_ready > 0).forEach((x) => lotDocs.add(x.doc_no));
-  if (lotDocs.size === 0) return "Ready Stock";
+  if (lotDocs.size === 0 || lotAssignedQty(r) <= 0) return "Ready Stock";
   if ([...lotDocs].some((d) => lorryByDoc(d))) return "Protected";
   if ((r.reserved_by ?? []).some((x) => x.qty_ready > 0 && lotDocs.has(x.doc_no))) return "Kept for SO";
   if (lotAssignedQty(r) > 0) return "Planned for SO";
