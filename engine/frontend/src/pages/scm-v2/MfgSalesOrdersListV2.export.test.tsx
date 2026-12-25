@@ -141,7 +141,7 @@ describe("Sales Orders list: the ONE Export", () => {
   it("the default layout exports the Orders-tab columns", async () => {
     const { header } = await exportNow("/scm/sales-orders");
     expect(header.slice(0, 4)).toEqual(["Doc. No.", "Operations PIC", "Ref.", "Debtor Name"]);
-    expect(header).toEqual(expect.arrayContaining(["Delivery Location", "Logistic", "Note"]));
+    expect(header).toEqual(expect.arrayContaining(["City / State", "Lorry Plate", "Note"]));
   });
 
   it("writes AutoCount's SALES ORDER DETAILS-SALES columns, one row per line of every order the server holds", async () => {

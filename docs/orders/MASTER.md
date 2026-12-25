@@ -21,7 +21,7 @@ Operations PIC and Duties
 
 Sales Orders list as the Orders work view (no new page, no new pill)
 11. Keep the existing Houzs status pills; add none. The list opens grouped Outstation then Klang Valley, each sorted by Cust. ETA earliest first, remembered.
-12. Columns use the Orders-tab names; Cust. ETA shows the current date only (history keeps the old one).
+12. Column names use the current Portal (Houzs) dictionary so IT can follow them (Jess, 25 Dec 2026; replaces "Orders-tab names"): Doc. No., Operations PIC, Ref No., Debtor Name, Delivery Date (the date the customer now wants; shows the current date only), City / State, Stock Status (alert words inside), Lorry Plate, Note.
 13. Customer Request and Carres Remark live in the existing Note as two lines ("Customer:", "Carres:"), typed in two boxes in the quick view.
 14. No Stock No: follow Houzs quantity stock.
 15. Logistic is read-only on the list, from Delivery Planning (transport company, lorry, date); assignment stays on Delivery Planning; NETS will use the same page later.

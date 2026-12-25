@@ -1806,7 +1806,7 @@ export function MfgSalesOrdersListV2() {
     {
       key: "stock_status",
       group: "Logistics",
-      label: "Stock", // Carres Orders-tab word (owner 24 Dec 2026)
+      label: "Stock Status", // Houzs word kept (owner 25 Dec 2026: use the current Portal dictionary)
       width: "190px",
       defaultHidden: true,
       disableSort: true,                       // client-side; sortValue orders it
@@ -1856,7 +1856,7 @@ export function MfgSalesOrdersListV2() {
     {
       key: "customer_delivery_date",
       group: "Logistics",
-      label: "Cust. ETA", // Carres Orders-tab word (owner 24 Dec 2026)
+      label: SO_LABELS.deliveryDate, // Houzs word kept (owner 25 Dec 2026)
       width: "160px",
       defaultHidden: true,
       disableSort: true,
@@ -1900,7 +1900,7 @@ export function MfgSalesOrdersListV2() {
     {
       key: "delivery_location",
       group: "Logistics",
-      label: "Delivery Location",
+      label: "City / State", // Houzs words (owner 25 Dec 2026)
       width: "230px", // owner: text is never cut
       disableSort: true,
       getValue: (r) => carresRegionOf(planningByDoc[r.doc_no], r.customer_state),
@@ -1914,7 +1914,7 @@ export function MfgSalesOrdersListV2() {
     {
       key: "logistic",
       group: "Logistics",
-      label: "Logistic",
+      label: "Lorry Plate", // Delivery Planning's own word (owner 25 Dec 2026)
       width: "180px",
       disableSort: true,
       getValue: (r) => {
