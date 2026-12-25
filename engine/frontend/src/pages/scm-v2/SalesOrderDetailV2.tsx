@@ -123,6 +123,7 @@ import { soStreetTail } from "../../vendor/scm/lib/order-address";
 import "../../carres/so-detail.css"; // Carres: order page section titles and line-items header (owner 2026-12-15)
 import { OpsPicField } from "../../carres/OpsPicField"; // Carres
 import { Field, AsideCard, KeyDateRow } from "../../carres/detailParts"; // Carres: one record look on every page (owner 2026-12-24)
+import { DeliveryReleaseCard, useCarresRelease } from "../../carres/DeliveryReleaseCard"; // Carres: balance, storage fee, COO release (Blueprint M9)
 // ─── Row types (subset — see MfgSalesOrdersList.tsx for the full SoRow) ────
 
 type SoHeader = {
@@ -557,6 +558,11 @@ function SalesOrderDetailV2ReadOnly() {
     [detail.data, coverage.data]
   );
 
+  /* Carres (Blueprint M9): the same release check the Delivery Order shows. */
+  const carresRelease = useCarresRelease(
+    salesOrder ? { so_doc_no: salesOrder.doc_no, status: salesOrder.status, address1: salesOrder.address1, address2: salesOrder.address2 ?? null, phone: salesOrder.phone } : null,
+    items,
+  );
   const st = salesOrder ? statusFor(salesOrder.status) : null;
 
   // Totals — subtotal from live items; discount from header (aggregate); total
@@ -1536,6 +1542,7 @@ function SalesOrderDetailV2ReadOnly() {
               )}
 
               <SoDeliveryIssuesCard docNo={salesOrder.doc_no} />
+              <DeliveryReleaseCard h={{ so_doc_no: salesOrder.doc_no, status: salesOrder.status, address1: salesOrder.address1, address2: salesOrder.address2 ?? null, phone: salesOrder.phone }} r={carresRelease} />
 
               <AsideCard title="Key dates">
                 <KeyDateRow k="SO date" v={fmtDate(salesOrder.so_date)} />
