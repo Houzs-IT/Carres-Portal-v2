@@ -46,7 +46,10 @@ export function DeliveryReleaseCard({ h, r }: { h: DoLike; r: ReturnType<typeof 
   const record = useRecordDeliveryRelease(h.so_doc_no ?? '');
   const [reason, setReason] = useState('');
   if (!h.so_doc_no || r.loading) return null;
-  const done = ['DELIVERED', 'SIGNED', 'INVOICED', 'CANCELLED'].includes((h.status ?? '').toUpperCase());
+  const st = (h.status ?? '').toUpperCase();
+  const done = ['DELIVERED', 'SIGNED', 'INVOICED', 'CANCELLED'].includes(st);
+  /* A Delivery Order past Draft is already with logistics. (On the Sales Order the status is the order's own.) */
+  const handed = ['LOADED', 'DISPATCHED', 'IN_TRANSIT'].includes(st);
   return (
     <AsideCard title="Release for delivery">
       {!r.row && <div className="text-[12.5px] text-ink-muted">Not on Delivery Planning.</div>}
@@ -55,9 +58,10 @@ export function DeliveryReleaseCard({ h, r }: { h: DoLike; r: ReturnType<typeof 
           <KeyDateRow k="Balance" v={money(Math.max(0, r.balanceSen))} danger={r.balanceSen > 0 && !r.release} />
           <KeyDateRow k="Storage fee" v={r.fee.sen > 0 ? `${money(r.fee.sen)} · ${r.fee.chargeDays} days` : 'None'} muted={r.fee.sen === 0} />
           {r.day1 && <KeyDateRow k="Storage Day 1" v={carresDateText(r.day1)} />}
-          {!done && (r.problems.length === 0
-            ? <div className="mt-1 font-semibold text-[var(--success,#2f7d4f)]">Ready to hand to logistics</div>
-            : <div className="mt-1 font-semibold text-err">{r.problems.join(' · ')}</div>)}
+          {!done && r.problems.length > 0 && <div className="mt-1 font-semibold text-err">{r.problems.join(' · ')}</div>}
+          {!done && r.problems.length === 0 && (
+            <div className="mt-1 font-semibold text-[var(--success,#2f7d4f)]">{handed ? 'Handed to logistics' : 'Ready to hand to logistics'}</div>
+          )}
           {r.release && (
             <div className="mt-1 text-ink-muted">
               Released by the COO on {carresDateText(r.release.released_at.slice(0, 10))} with {money(r.release.balance_sen)} unpaid: {r.release.reason}

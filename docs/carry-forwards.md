@@ -31,6 +31,28 @@ CR-SO-2612-003 (1 pillow, ETA 15 Jan) → CR-PO-2612-002 (5) → CR-GRN-2612-002
    other non-sellable buckets, and unverified lots. Today only the frontend excludes them (by warehouse type
    and `stock_bucket`); the allocator can still hand such units to a customer order.
 
+**Delivery, POD and payment release (frontend built in PR #2416 on 25 Dec; these need IT):**
+
+10. **Deploy the Carres delivery route and table**: `engine/backend/src/scm/routes/carres-delivery.ts` and
+    `migrations-pg/20261225T2000_scm_carres_delivery_settings.sql`. Until then Settings › Coverage & Fleet ›
+    Delivery & Payment shows the Blueprint values read-only and the COO release cannot be saved. Give
+    `scm.carres_delivery.release` to the COO role (Owner has it through `*`).
+11. **Refuse the hand-over in the backend.** The DO page disables Confirm (Draft → Loaded) while the order shows
+    Balance not paid (balance + storage fee > 0 and no release), Stock not ready, No address or No phone. The
+    status PATCH (and the auto-DO of migration 2028) must refuse the same, or a direct call can still hand it over.
+12. **Storage fee as a charge line.** The fee is calculated and shown on the SO and DO (Day 1 = first Cust. ETA,
+    14 free, 7 waived, Sofa RM200/14 days, Mattress and Bed Frame RM150/30 days). The backend must add it as a
+    charge line before release, and set Day 1 to the ready date when Carres caused the delay (needs a field).
+13. **Partner marks Delivered → waits for Operations.** Today the PIC records delivery from the DO page with the
+    signed DO photo (same POD screen as the crew). When partners get logins, a partner's Delivered must land in a
+    "waiting for Operations" state, not DELIVERED.
+14. **Job Status values** (Pending, Done Schedule, Handed to Houzs PNG, Handed to Houzs SEL, Delivered,
+    Delivered - Open SN, Delivered Fail - Open SN) go into the existing Delivery Message Status list in Settings
+    (live setting: owner's word first).
+15. **Outstation release**: customer confirmation with proof recorded before the first leg leaves KLG (field +
+    check), and payment complete 3 working days before Confirmed Delivery.
+16. **Payment slip verified**: a per-payment "verified by PIC" flag Finance can see and reverse.
+
 ## `subscription-so-link-writer` — OPEN, found 2026-11-19
 
 **What.** The Supplier Platform's Finance page names each subscription's Sales Order from
