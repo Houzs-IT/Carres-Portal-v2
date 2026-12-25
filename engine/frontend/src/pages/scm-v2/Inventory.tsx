@@ -1113,6 +1113,14 @@ const renderAssignedFor = (r: InventoryReservation) => {
    display / service / other warehouse is "Not for sale"; (3) a READY reservation (reserved_by) is "Kept for SO",
    and "Protected" when that order already has a lorry in Delivery Planning; (4) MRP floating assignment only is
    "Planned for SO"; (5) the rest is "Ready Stock". Inventory Balances' Available is NOT used (it counts incoming PO). */
+const carresSellable = (r: InventoryReservation, whById: Map<string, Warehouse>): boolean => {
+  const wh = whById.get(r.warehouse_id);
+  const bucket = wh?.stock_bucket ?? null;
+  return (wh?.type ?? "warehouse") === "warehouse" && !wh?.is_showroom && (bucket === null || bucket === "customer");
+};
+/* Ready Stock units in a lot: checked, sellable, and not given to any order. A lot can be part kept, part Ready Stock. */
+const carresReadyQty = (r: InventoryReservation, whById: Map<string, Warehouse>): number =>
+  r.assigned_qty === undefined || r.free_qty === undefined || !carresSellable(r, whById) ? 0 : lotFreeQty(r);
 type CarresLotState = "Not checked" | "Not for sale" | "Protected" | "Kept for SO" | "Planned for SO" | "Ready Stock";
 const carresLotState = (
   r: InventoryReservation,
@@ -1120,10 +1128,7 @@ const carresLotState = (
   lorryByDoc: (doc: string) => string | null,
 ): CarresLotState => {
   if (r.assigned_qty === undefined || r.free_qty === undefined) return "Not checked";
-  const wh = whById.get(r.warehouse_id);
-  const bucket = wh?.stock_bucket ?? null;
-  const sellable = (wh?.type ?? "warehouse") === "warehouse" && !wh?.is_showroom && (bucket === null || bucket === "customer");
-  if (!sellable) return "Not for sale";
+  if (!carresSellable(r, whById)) return "Not for sale";
   const kept = (r.reserved_by ?? []).filter((x) => x.qty_ready > 0);
   if (kept.length > 0) return kept.some((x) => lorryByDoc(x.doc_no)) ? "Protected" : "Kept for SO";
   if (lotAssignedQty(r) > 0) return "Planned for SO";
@@ -1188,7 +1193,7 @@ const ReservationsTab = ({
   const q = search.trim().toLowerCase();
   const rows = useMemo(() => all.filter((r) => {
     if (statusFilter === 'ASSIGNED' && lotAssignedQty(r) <= 0) return false;
-    if (statusFilter === 'FREE' && stateOf(r) !== 'Ready Stock') return false; // Carres: sellable, unassigned, checked
+    if (statusFilter === 'FREE' && carresReadyQty(r, whById) <= 0) return false; // Carres: sellable, unassigned, checked
     if (statusFilter === 'DEAD' && !lotIsDeadStock(r)) return false;
     if (!q) return true;
     return r.item_code.toLowerCase().includes(q) ||
@@ -1201,7 +1206,7 @@ const ReservationsTab = ({
 
   const stats = useMemo(() => ({
     assignedQty: rows.reduce((s, r) => s + lotAssignedQty(r), 0),
-    freeQty: rows.reduce((s, r) => s + (stateOf(r) === 'Ready Stock' ? lotFreeQty(r) : 0), 0),
+    freeQty: rows.reduce((s, r) => s + carresReadyQty(r, whById), 0),
     // Dead stock = free un-assigned units on OWNED lots (consignment excluded).
     deadQty: rows.reduce((s, r) => s + (lotIsDeadStock(r) ? lotFreeQty(r) : 0), 0),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- stateOf reads whById / planningByDoc
@@ -1282,7 +1287,16 @@ const ReservationsTab = ({
           {
             key: 'carres_status', label: 'Stock Status', width: '140px',
             getValue: (r) => stateOf(r),
-            render: (r) => { const st = stateOf(r); return <span className={`text-[12.5px] ${CARRES_STATE_CLASS[st]}`}>{st}</span>; },
+            render: (r) => {
+              const st = stateOf(r);
+              const ready = st === 'Ready Stock' ? 0 : carresReadyQty(r, whById);
+              return (
+                <span className="text-[12.5px]">
+                  <span className={CARRES_STATE_CLASS[st]}>{st}</span>
+                  {ready > 0 && <span className={CARRES_STATE_CLASS['Ready Stock']}> · {fmtQty(ready)} Ready Stock</span>}
+                </span>
+              );
+            },
           },
           { key: 'status', label: 'Assigned / Ready Stock', width: '150px', getValue: (r) => (lotAssignedQty(r) > 0 ? 'assigned' : 'free'), render: (r) => renderAssignedFreeStatus(r) },
           {
