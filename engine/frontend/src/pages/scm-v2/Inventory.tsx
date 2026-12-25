@@ -1129,8 +1129,13 @@ const carresLotState = (
 ): CarresLotState => {
   if (r.assigned_qty === undefined || r.free_qty === undefined) return "Not checked";
   if (!carresSellable(r, whById)) return "Not for sale";
-  const kept = (r.reserved_by ?? []).filter((x) => x.qty_ready > 0);
-  if (kept.length > 0) return kept.some((x) => lorryByDoc(x.doc_no)) ? "Protected" : "Kept for SO";
+  // Judge a lot only by the orders THIS lot is given to (mrp_assigned_to, the same list the Assigned SO column
+  // shows). reserved_by can list READY orders of the same item from other lots, so it only confirms "kept".
+  const lotDocs = new Set((r.mrp_assigned_to ?? []).filter((x) => x.qty > 0).map((x) => x.doc_no));
+  if (lotDocs.size === 0) (r.reserved_by ?? []).filter((x) => x.qty_ready > 0).forEach((x) => lotDocs.add(x.doc_no));
+  if (lotDocs.size === 0) return "Ready Stock";
+  if ([...lotDocs].some((d) => lorryByDoc(d))) return "Protected";
+  if ((r.reserved_by ?? []).some((x) => x.qty_ready > 0 && lotDocs.has(x.doc_no))) return "Kept for SO";
   if (lotAssignedQty(r) > 0) return "Planned for SO";
   return "Ready Stock";
 };
@@ -1285,7 +1290,7 @@ const ReservationsTab = ({
         getRowKey={(r) => `${r.warehouse_id}|${r.item_code}|${r.variant_key}|${r.batch_no ?? ''}|${rows.indexOf(r)}`}
         columns={[
           {
-            key: 'carres_status', label: 'Stock Status', width: '140px',
+            key: 'carres_status', label: 'Stock Status', width: '200px',
             getValue: (r) => stateOf(r),
             render: (r) => {
               const st = stateOf(r);
