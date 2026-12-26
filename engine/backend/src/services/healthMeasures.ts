@@ -208,6 +208,33 @@ export async function readQueues(db: DB): Promise<QueueRow[]> {
   );
 }
 
+/** Carres: size of the engine's own database, in bytes. */
+export async function readDatabaseBytes(db: DB): Promise<number> {
+  const [r] = await db.execute<{ bytes: number }>(sql`SELECT pg_database_size(current_database())::float8 AS bytes`);
+  return Number(r!.bytes);
+}
+
+export interface DocumentCounts {
+  sales_orders: number;
+  delivery_orders: number;
+  purchase_orders: number;
+  goods_receipts: number;
+  sales_invoices: number;
+}
+
+/** Carres: supply chain documents created in the last 24 h, the engine's measure
+ *  of how busy it is (requests served are not stored anywhere it can read). */
+export async function readDocuments24h(db: DB): Promise<DocumentCounts> {
+  // company-scope: system-wide IT health counts, no row data returned.
+  const [r] = await db.execute<Record<keyof DocumentCounts, number>>(sql`
+    SELECT (SELECT count(*) FROM scm.mfg_sales_orders WHERE created_at > now() - interval '24 hours')::int AS sales_orders,
+           (SELECT count(*) FROM scm.delivery_orders WHERE created_at > now() - interval '24 hours')::int AS delivery_orders,
+           (SELECT count(*) FROM scm.purchase_orders WHERE created_at > now() - interval '24 hours')::int AS purchase_orders,
+           (SELECT count(*) FROM scm.grns WHERE created_at > now() - interval '24 hours')::int AS goods_receipts,
+           (SELECT count(*) FROM scm.sales_invoices WHERE created_at > now() - interval '24 hours')::int AS sales_invoices`);
+  return r!;
+}
+
 /** The "AI (Anthropic)" row of GET /services: system-wide aggregates plus one
  *  error string, which the caller scrubs. */
 export function aiServiceQuery(cutoffIso: string): SQL {
