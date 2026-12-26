@@ -3,7 +3,8 @@
 //
 // The hub's own check of /health only proves the Worker answers. This sends what
 // it cannot see: a live database query, the email outbox backlog, background
-// job health and AI failures by feature and model. The hub draws it on its
+// job health and AI failures by feature and model (Carres adds database size
+// and documents created, for the hub's Capacity and Load signals). The hub draws it on its
 // System health page, so IT see a problem without anyone opening ours.
 //
 // Nothing here is measured twice: jobs, queues and the AI verdict come from the
@@ -19,7 +20,7 @@
 import { sql } from "drizzle-orm";
 import type { Env } from "../types";
 import { getDb, type DB } from "../db/client";
-import { aiServiceQuery, readJobs, readQueues, type JobRow, type QueueRow } from "./healthMeasures";
+import { aiServiceQuery, readDatabaseBytes, readDocuments24h, readJobs, readQueues, type DocumentCounts, type JobRow, type QueueRow } from "./healthMeasures";
 import { scrubError, serviceVerdict, type ServiceStats } from "./serviceHealth";
 import { hubTarget } from "./itHub";
 
@@ -165,6 +166,43 @@ export function aiCheck(stats: ServiceStats, groups: AiGroup[], hasKey: boolean,
   return { ...base, value: v.verdict === "critical" ? "Problem" : "Check", status: v.verdict, summary: all[0]!, ...lines(all) };
 }
 
+/** Carres: an assumption to verify. Neither the repo nor the code states the
+ *  engine database's Supabase plan or disk size. */
+export const DB_SIZE_WARNING_GB = 6;
+
+const GB = 1024 ** 3;
+
+/** Pure: the Capacity card. The hub files the key "db_size" under Capacity. */
+export function dbSizeCheck(bytes: number): HealthCheck {
+  const gb = bytes / GB;
+  const over = gb >= DB_SIZE_WARNING_GB;
+  return {
+    key: "db_size",
+    label: "Database size",
+    value: `${gb.toFixed(2)} GB`,
+    status: over ? "warning" : "ok",
+    summary: over
+      ? `The database holds ${gb.toFixed(2)} GB, at or over the ${DB_SIZE_WARNING_GB} GB warning line. Check the disk size in Supabase.`
+      : `The database holds ${gb.toFixed(2)} GB. Warns at ${DB_SIZE_WARNING_GB} GB (disk limit not confirmed).`,
+  };
+}
+
+/** Pure: the Load card. The hub files the key "traffic" under Load. There is no
+ *  known normal level yet, so it reports the number and never warns. */
+export function trafficCheck(d: DocumentCounts): HealthCheck {
+  const total = d.sales_orders + d.delivery_orders + d.purchase_orders + d.goods_receipts + d.sales_invoices;
+  return {
+    key: "traffic",
+    label: "Load",
+    value: String(total),
+    status: "ok",
+    summary: total
+      ? `${plural(total, "document")} created in 24h`
+      : "No supply chain documents created in 24h",
+    detail: `Sales orders ${d.sales_orders}, delivery orders ${d.delivery_orders}, purchase orders ${d.purchase_orders}, goods receipts ${d.goods_receipts}, sales invoices ${d.sales_invoices}`,
+  };
+}
+
 /** Pure: newest first, failed AI calls and jobs whose last run failed. */
 export function healthProblems(aiCalls: AiFailedCall[], jobs: JobRow[]): HealthProblem[] {
   const ai = aiCalls.map((c) => ({
@@ -295,6 +333,24 @@ export async function measureHealthForHub(env: Env, nowMs: number): Promise<HubH
   } catch {
     console.error("[health-hub] AI calls could not be read");
     checks.push(unchecked("ai", "AI"));
+  }
+  try {
+    if (!db) throw new Error("no database");
+    const bytes = await readDatabaseBytes(db);
+    checks.push(dbSizeCheck(bytes));
+    counts.db_size_bytes = bytes;
+  } catch {
+    console.error("[health-hub] database size could not be read");
+    checks.push(unchecked("db_size", "Database size"));
+  }
+  try {
+    if (!db) throw new Error("no database");
+    const docs = trafficCheck(await readDocuments24h(db));
+    checks.push(docs);
+    counts.documents_24h = Number(docs.value);
+  } catch {
+    console.error("[health-hub] documents could not be counted");
+    checks.push(unchecked("traffic", "Load"));
   }
 
   return buildHealthReport({ nowMs, db: dbState, checks, problems: healthProblems(ai?.failed ?? [], jobs), counts });

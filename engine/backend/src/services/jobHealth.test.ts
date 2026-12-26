@@ -46,10 +46,24 @@ describe("classifyJob", () => {
     expect(classifyJob({ ...base, cadenceMin: null, lastStartMs: minAgo(10_000) }).verdict).toBe("ok");
   });
 
-  it("warns on a slow run only with at least 20 samples and over 3x the median", () => {
-    expect(classifyJob({ ...base, lastDurationMs: 3001 }).verdict).toBe("warning");
-    expect(classifyJob({ ...base, lastDurationMs: 3000 }).verdict).toBe("ok");
-    expect(classifyJob({ ...base, lastDurationMs: 9000, samples7d: 19 }).verdict).toBe("ok");
+  it("warns on a slow run only with at least 20 samples, over 3x the median and over 30 s longer", () => {
+    const slow = { ...base, median7dMs: 20_000 };
+    expect(classifyJob({ ...slow, lastDurationMs: 60_001 })).toEqual({
+      verdict: "warning",
+      reason: "Slow: last run took over 3x its 7-day median and over 30 s longer",
+    });
+    expect(classifyJob({ ...slow, lastDurationMs: 60_000 }).verdict).toBe("ok");
+    expect(classifyJob({ ...slow, lastDurationMs: 90_000, samples7d: 19 }).verdict).toBe("ok");
+  });
+
+  it("does not call a short job slow for a blip of a few seconds", () => {
+    expect(classifyJob({ ...base, median7dMs: 40, lastDurationMs: 900 }).verdict).toBe("ok");
+    expect(classifyJob({ ...base, median7dMs: 40, lastDurationMs: 30_040 }).verdict).toBe("ok");
+    expect(classifyJob({ ...base, median7dMs: 40, lastDurationMs: 30_041 }).verdict).toBe("warning");
+  });
+
+  it("does not call a long job slow for 30 s extra that is under 3x its median", () => {
+    expect(classifyJob({ ...base, median7dMs: 100_000, lastDurationMs: 200_000 }).verdict).toBe("ok");
   });
 
   it("warns when a run failed in 24h but the last one was ok", () => {
