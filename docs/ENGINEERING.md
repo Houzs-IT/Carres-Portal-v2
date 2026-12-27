@@ -764,6 +764,10 @@ and uploads that same artifact to both. The web build writes `/__carres_deploy.j
 `GITHUB_SHA`. The same workflow deploys the Worker with `DEPLOY_SHA`, then polls both Pages
 projects, both custom web domains and `/health` until all report the exact merged SHA.
 No convergence means a visible failed production workflow.
+
+**Database check:** `GET /health/db` on the API and on the supply chain engine is public and asks the database one
+real question (the engine both over Hyperdrive and over Supabase REST). It answers only `{ok, db_ms}`: 200, or 503
+when it fails or gives no answer in 8 seconds. The IT Hub reads it.
 A Pages publish Cloudflare refuses (12 Oct 2026: `carres-pos`, "Unknown internal error", three runs in a
 row while the same files published to `carres-portal`, so the Worker never deployed) is tried up to
 three times, and after each refusal the project is asked what it serves, because a publish can land
