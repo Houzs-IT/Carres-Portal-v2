@@ -92,6 +92,23 @@ export function soNextSupply(lines: readonly ProblemLine[] | undefined): { po: s
   return best;
 }
 
+/** When the whole order can be in KLG: the LATEST incoming date over every open line that is not ready
+ *  (each line needs its own goods). null when any such line has no PO or no PO date — unknown is never guessed.
+ *  `po` names the PO that arrives last. Returns null too when every open line is ready. */
+export function soFullStockEta(lines: readonly ProblemLine[] | undefined): { po: string; date: string } | null {
+  let last: { po: string; date: string } | null = null;
+  let any = false;
+  for (const l of lines ?? []) {
+    if ((l.remaining_qty ?? 1) <= 0 || (l.stock_status ?? "").toUpperCase() === "READY") continue;
+    any = true;
+    const po = (l.po_nos ?? [])[0];
+    const d = l.po_delivery_date ?? null;
+    if (!po || !d) return null;
+    if (!last || d > last.date) last = { po, date: d };
+  }
+  return any ? last : null;
+}
+
 /** Every alert for the row, joined (owner 25 Dec 2026: alert everything; no new column — shown in the Stock cell).
     "Balance not paid" needs the pay-before days setting in the Portal and is added when that setting exists. */
 export function soAlertWords(lines: readonly ProblemLine[] | undefined, eta: string | null, p: SoPlanning | undefined): string {

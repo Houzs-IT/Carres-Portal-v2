@@ -12,7 +12,7 @@ export type RegionRow = { region: string; orders: number; amountSen: number; avg
 export type LorryRow = { lorry: string; internal: boolean; daysOut: number; fairTrips: number; stockTrips: number; usedDays: number; trips: number; otherTrips: number; doOrders: number; serviceOrders: number; workingDays: number; downDays: number; occupancyPct: number | null; orders: number; amountSen: number; perDayOutSen: number | null };
 export type LorryDay = { date: string; lorry: string; orders: number; amountSen: number };
 /** Open the delivery orders behind a figure (title, which DOs). */
-export type DoDrill = (title: string, keep: (d: { date: string; region: string; lorry: string | null }) => boolean) => void;
+export type DoDrill = (title: string, keep: (d: { date: string; region: string; lorry: string | null; status?: string }) => boolean) => void;
 
 const dd = (d: string) => d.slice(5).replace("-", "/");
 const money = (x: number | null) => (x == null ? "—" : fmtSen(x));
@@ -29,16 +29,16 @@ export function LogisticDailySection({ days, regions, region, setRegion, day, se
   const regionMax = Math.max(1, ...regions.map((r) => (amt ? r.amountSen : r.orders)));
   return (
     <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-      <Panel title={region ? `Day by day · ${region}` : "Day by day"} hint="delivery orders issued each day · click a day or a region and the page follows it"
+      <Panel title={region ? `Day by day · ${region}` : "Day by day"} hint="delivery orders issued each day (goods sent out, not yet proof of delivery) · click a day or a region and the page follows it"
         right={<span className="flex items-center gap-2">
           {region && <button type="button" className="text-[12px] text-primary hover:underline" onClick={() => setRegion(null)}>All regions</button>}
-          {day && <button type="button" className="text-[12px] text-primary hover:underline" onClick={() => onDrill(`Delivered on ${day}${region ? ` · ${region}` : ""}`, (d) => d.date === day && (!region || d.region === region))}>See orders</button>}
+          {day && <button type="button" className="text-[12px] text-primary hover:underline" onClick={() => onDrill(`Sent out on ${day}${region ? ` · ${region}` : ""}`, (d) => d.date === day && (!region || d.region === region))}>See orders</button>}
           {day && <button type="button" className="text-[12px] text-primary hover:underline" onClick={() => setDay(null)}>All days</button>}
           <Toggle value={by} options={[["amount", "By amount"], ["orders", "By orders"]]} onChange={setBy} />
         </span>}>
         <Columns axes={false} valueLabels={by === "orders"} height={190} stacked={false} format={by === "orders" ? (x) => `${x} orders` : fmtSen} highlight={null}
           labels={days.map((x) => dd(x.date))}
-          series={[{ name: amt ? "Delivered amount" : "Orders delivered", color: TONE.good }]}
+          series={[{ name: amt ? "Sent out amount" : "Orders sent out", color: TONE.good }]}
           values={[days.map((x) => (amt ? x.amountSen : x.orders))]}
           line={amt ? [
             { name: "Average order", color: PALETTE[1]!, values: days.map((x) => x.avgOrderSen), format: fmtSen },
@@ -47,7 +47,7 @@ export function LogisticDailySection({ days, regions, region, setRegion, day, se
         <div className="mt-3 max-h-[340px] overflow-y-auto">
           <table className="w-full border-collapse">
             <thead className="sticky top-0 bg-surface"><tr>
-              <Th left>Date</Th><Th>Orders</Th><Th>Delivered amount</Th><Th>Average order</Th><Th>Delivery lorries</Th><Th>Average per delivery lorry</Th>
+              <Th left>Date</Th><Th>Orders</Th><Th>Sent out amount</Th><Th>Average order</Th><Th>Delivery lorries</Th><Th>Average per delivery lorry</Th>
             </tr></thead>
             <tbody>
               {shown.map((x) => (

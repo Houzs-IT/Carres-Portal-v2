@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS = {
   extendChoices: [7, 14, 21],
   releaseApprover: 'COO',
   urgentDays: 10,
+  localAreas: ['KUALA LUMPUR', 'SELANGOR', 'PUTRAJAYA', 'WILAYAH PERSEKUTUAN', 'KL', 'KLANG VALLEY'],
   /* Starting list; the frontend default (deliveryRules.ts) carries the same names. */
   providers: [] as Array<{ name: string; area: string; pickupDays: string[]; leadDays: number; cutoff: string; contact: string; active: boolean }>,
 };
@@ -52,6 +53,7 @@ export const settingsSchema = z.object({
   extendChoices: z.array(z.number().int().min(1).max(365)).max(10),
   releaseApprover: z.string().min(1).max(60),
   urgentDays: z.number().int().min(0).max(60),
+  localAreas: z.array(z.string().trim().min(1).max(60)).max(60).default([]),
   providers: z.array(z.object({
     name: z.string().trim().min(1).max(40), area: z.string().max(80), pickupDays: z.array(z.enum(DAYS)).max(7),
     leadDays: z.number().int().min(0).max(60), cutoff: z.string().max(60), contact: z.string().max(120), active: z.boolean(),
@@ -101,13 +103,13 @@ carresDelivery.get('/release/:soDocNo', async (c) => {
   const co = requireActiveCompanyId(c);
   if (!co.ok) return c.json(co.refusal, 409);
   const { data, error } = await c.get('supabase').from('carres_delivery_release')
-    .select('balance_sen, reason, released_by, released_at').eq('company_id', co.companyId)
+    .select('balance_sen, reason, released_by, released_at, obligation_key').eq('company_id', co.companyId)
     .eq('so_doc_no', c.req.param('soDocNo')).order('released_at', { ascending: false }).limit(1).maybeSingle();
   if (error) return c.json({ error: 'read_failed', reason: error.message }, 500);
   return c.json({ release: data ?? null });
 });
 
-const releaseSchema = z.object({ reason: z.string().trim().min(3).max(500), balanceSen: z.number().int().min(0) });
+const releaseSchema = z.object({ reason: z.string().trim().min(3).max(500), balanceSen: z.number().int().min(0), obligationKey: z.string().trim().min(3).max(300) });
 
 carresDelivery.post('/release/:soDocNo', async (c) => {
   if (!hasHouzsPerm(c, CARRES_DELIVERY_RELEASE)) return c.json({ error: 'forbidden' }, 403);
@@ -118,7 +120,7 @@ carresDelivery.post('/release/:soDocNo', async (c) => {
   const by = (c.get('user') as { id?: string } | null)?.id ?? null;
   const { error } = await c.get('supabase').from('carres_delivery_release').insert({
     company_id: co.companyId, so_doc_no: c.req.param('soDocNo'), balance_sen: parsed.data.balanceSen,
-    reason: parsed.data.reason, released_by: by,
+    reason: parsed.data.reason, released_by: by, obligation_key: parsed.data.obligationKey,
   });
   if (error) return c.json({ error: 'save_failed', reason: error.message }, 500);
   return c.json({ ok: true });

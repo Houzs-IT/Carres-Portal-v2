@@ -22,8 +22,9 @@
 
 import { soBalanceAlert } from '../../../carres/soWorkView';
 import { usePrompt } from './PromptDialog';
+import { CARRES_DEFAULT_LAYOUT } from '../lib/deliveryPlanningLayouts';
 import { DEFAULT_CARRES_DELIVERY, orderStorageFee, useCarresDeliverySettings } from '../../../carres/deliveryRules';
-import { CARRES_QUEUE_HINT, CARRES_QUEUE_LABEL, CARRES_QUEUE_ORDER, carresQueueOf, custEtaOf, earliestOpenLegByCase, serviceTripQueueOf, TRIP_ORDER, hasBalance, logisticEtaOf, queueWeekLabel, type CarresQueue } from '../../../carres/deliveryQueues';
+import { CARRES_QUEUE_HINT, CARRES_QUEUE_LABEL, CARRES_QUEUE_ORDER, carresQueueOf, custEtaOf, earliestOpenLegByCase, serviceTripQueueOf, TRIP_ORDER, hasBalance, logisticEtaOf, nextStepText, queueWeekLabel, type CarresQueue } from '../../../carres/deliveryQueues';
 import { useSoExtrasByDoc } from '../../../carres/soExtras';
 import { useAuth } from '../../../auth/AuthContext';
 import { carresDateText } from '../../../carres/carresDate';
@@ -1104,10 +1105,23 @@ export function DeliveryPlanningBoard({
         continue;
       }
       const x = soExtras.byDoc[o.so_doc_no];
-      m.set(rowIdOf(o), carresQueueOf({ ...o, stockEta: x?.stockEta ?? null }, todayMyt, carresSettings.urgentDays));
+      m.set(rowIdOf(o), carresQueueOf({ ...o, stockEta: x?.stockEta ?? null }, todayMyt, carresSettings.urgentDays, carresSettings.localAreas));
     }
     return m;
-  }, [carresOn, orders, soExtras.byDoc, todayMyt, carresSettings.urgentDays]);
+  }, [carresOn, orders, soExtras.byDoc, todayMyt, carresSettings.urgentDays, carresSettings.localAreas]);
+  /* Storage fee so far per row (Day 1 = first Cust. ETA; stops at the delivered date). One arithmetic, used by
+     the columns, the Payment Outstanding filter and the Next Step line. */
+  const storageByKey = useMemo(() => {
+    const m = new Map<string, number>();
+    if (!carresOn) return m;
+    for (const o of orders) {
+      if (o.row_type !== 'so') continue;
+      m.set(rowIdOf(o), orderStorageFee(o.customer_delivery_date, (o.delivered_at ?? '').slice(0, 10) || todayMyt,
+        soExtras.byDoc[o.so_doc_no]?.categories ?? [], carresSettings).sen);
+    }
+    return m;
+  }, [carresOn, orders, soExtras.byDoc, todayMyt, carresSettings]);
+  const owes = (o: PlanningOrder) => o.row_type === 'so' && hasBalance(o, storageByKey.get(rowIdOf(o)) ?? 0);
   const [carresQueue, setCarresQueue] = useState<'ALL' | 'PAY' | CarresQueue>(() => {
     try { return (localStorage.getItem('carres-dp-queue') as 'ALL' | 'PAY' | CarresQueue | null) ?? 'ALL'; } catch { return 'ALL'; }
   });
@@ -1127,24 +1141,24 @@ export function DeliveryPlanningBoard({
       const q = queueByKey.get(rowIdOf(o));
       if (!q || !picMatch(o)) continue;
       c.ALL += 1; c[q] = (c[q] ?? 0) + 1;
-      if (hasBalance(o)) c.PAY += 1;
+      if (owes(o)) c.PAY += 1;
     }
     return c;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orders, queueByKey, carresPic, me, soExtras.opsPicName]);
+  }, [orders, queueByKey, carresPic, me, soExtras.opsPicName, storageByKey]);
 
   const rows = useMemo<PlanningOrder[]>(() => {
-    let r = !stateTabs || activeState === 'ALL' ? orders : orders.filter((o) => o.delivery_state === activeState);
+    let r = carresOn || activeState === 'ALL' ? orders : orders.filter((o) => o.delivery_state === activeState);
     if (!carresOn) return r;
     if (carresPic) r = r.filter(picMatch);
-    if (carresQueue === 'PAY') r = r.filter(hasBalance);
+    if (carresQueue === 'PAY') r = r.filter(owes);
     else if (carresQueue !== 'ALL') r = r.filter((o) => queueByKey.get(rowIdOf(o)) === carresQueue);
     /* Queue order first (as the sheet's bars), then the date that matters in that queue. */
     const rank = (o: PlanningOrder) => { const q = queueByKey.get(rowIdOf(o)); return q ? CARRES_QUEUE_ORDER.indexOf(q) : 99; };
     const when = (o: PlanningOrder) => logisticEtaOf(o) ?? soExtras.byDoc[o.so_doc_no]?.stockEta ?? custEtaOf(o) ?? '9999';
     return [...r].sort((a, b) => rank(a) - rank(b) || when(a).localeCompare(when(b)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orders, stateTabs, activeState, carresOn, carresQueue, carresPic, queueByKey, soExtras.byDoc, me]);
+  }, [orders, stateTabs, activeState, carresOn, carresQueue, carresPic, queueByKey, soExtras.byDoc, me, storageByKey]);
 
   const selectedSoDocNos = (): string[] => soDocNosFromSelection(selectedKeys);
   const selectedTotals = useMemo(() => selectedBillTotals(orders, selectedKeys), [orders, selectedKeys]);
@@ -1869,6 +1883,16 @@ export function DeliveryPlanningBoard({
     const feeOf = (o: PlanningOrder) => orderStorageFee(o.customer_delivery_date, (o.delivered_at ?? '').slice(0, 10) || todayMyt,
       soExtras.byDoc[o.so_doc_no]?.categories ?? [], carresSettings);
     const toCollect = (o: PlanningOrder) => Math.max(0, (o.balance_sen_live ?? o.balance_sen ?? 0)) + feeOf(o).sen;
+    /* Payment state for the Payment tab view: unknown is never shown as paid. Paid in full means the goods
+       balance and the storage fee are both 0 (Finance verification of slips is backend item M3). */
+    const payState = (o: PlanningOrder) => {
+      if (o.row_type !== 'so') return '';
+      const b = o.balance_sen_live ?? o.balance_sen ?? null;
+      if (b == null) return 'Not checked';
+      const d = payBy(o);
+      if (b + feeOf(o).sen <= 0) return 'Paid';
+      return d && d < todayMyt ? 'Overdue' : 'Owing';
+    };
     return [
       {
         key: 'carres_queue', label: 'Next Step', width: 190, groupable: true,
@@ -1880,7 +1904,7 @@ export function DeliveryPlanningBoard({
           return (
             <span className="inline-flex flex-col items-start leading-tight">
               <span className={`text-[12.5px] font-semibold ${red ? 'text-err' : 'text-ink'}`}>{CARRES_QUEUE_LABEL[k]}</span>
-              <span className="text-[11.5px] text-ink-muted">{wk || CARRES_QUEUE_HINT[k]}</span>
+              <span className="text-[11.5px] text-ink-muted">{wk ? `${wk} · ` : ''}{nextStepText({ ...o, stockEta: soExtras.byDoc[o.so_doc_no]?.stockEta ?? null }, k, todayMyt, storageByKey.get(rowIdOf(o)) ?? 0, carresSettings.urgentDays)}</span>
             </span>
           );
         },
@@ -1955,7 +1979,7 @@ export function DeliveryPlanningBoard({
         accessor: (o) => {
           const d = payBy(o);
           if (!d) return '—';
-          const late = hasBalance(o) && d <= todayMyt;
+          const late = owes(o) && d <= todayMyt;
           return <span>{carresDateText(d)}{late ? <span className="text-err"> · Balance not paid</span> : null}</span>;
         },
         dateValue: (o) => payBy(o), sortFn: (a, b) => (payBy(a) ?? '9').localeCompare(payBy(b) ?? '9'), exportValue: (o) => payBy(o) ?? '',
@@ -1967,8 +1991,23 @@ export function DeliveryPlanningBoard({
       },
       {
         key: 'to_collect', label: 'Total To Collect', width: 130,
-        accessor: (o) => { const t = toCollect(o); return t > 0 ? <span className={hasBalance(o) ? 'font-semibold' : ''}>{fmtSen(t)}</span> : '—'; },
+        accessor: (o) => { const t = toCollect(o); return t > 0 ? <span className={owes(o) ? 'font-semibold' : ''}>{fmtSen(t)}</span> : '—'; },
         numberValue: (o) => toCollect(o) / 100, exportValue: (o) => (toCollect(o) / 100).toFixed(2),
+      },
+      {
+        key: 'goods_balance', label: 'Goods Balance', width: 120,
+        accessor: (o) => {
+          if (o.row_type !== 'so') return <NotApplicable />;
+          const b = o.balance_sen_live ?? o.balance_sen ?? null;
+          return b == null ? <span className="text-err">Not checked</span> : b > 0 ? fmtSen(b) : <span className="text-ink-muted">Paid</span>;
+        },
+        numberValue: (o) => (o.balance_sen_live ?? o.balance_sen ?? 0) / 100,
+        exportValue: (o) => { const b = o.balance_sen_live ?? o.balance_sen ?? null; return b == null ? 'Not checked' : (b / 100).toFixed(2); },
+      },
+      {
+        key: 'payment_status', label: 'Payment', width: 120, groupable: true,
+        accessor: (o) => { const t = payState(o); return t ? <span className={t === 'Paid' ? 'text-ink-muted' : 'text-err'}>{t}</span> : <NotApplicable />; },
+        searchValue: (o) => payState(o), groupValue: (o) => payState(o) || '(n/a)', exportValue: (o) => payState(o),
       },
       {
         key: 'customer_request', label: 'Customer Request', width: 200,
@@ -1982,8 +2021,16 @@ export function DeliveryPlanningBoard({
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [carresOn, queueByKey, soExtras.byDoc, soExtras.opsPicName, activeProviders, carrierOfPlate, carresSettings, todayMyt]);
-  const allColumns = useMemo(() => [...carresColumns, ...columns], [carresColumns, columns]);
+  }, [carresOn, queueByKey, soExtras.byDoc, soExtras.opsPicName, activeProviders, carrierOfPlate, carresSettings, todayMyt, storageByKey]);
+  const allColumns = useMemo(() => {
+    const all = [...carresColumns, ...columns];
+    if (!carresOn) return all;
+    /* Carres: a user with no saved layout gets the Carres Layout (order + shown columns). */
+    const pos = new Map(CARRES_DEFAULT_LAYOUT.order.map((k, i) => [k, i] as const));
+    return all
+      .map((c) => ({ ...c, defaultHidden: !CARRES_DEFAULT_LAYOUT.visible.has(c.key) }))
+      .sort((a, b) => (pos.get(a.key) ?? 999) - (pos.get(b.key) ?? 999));
+  }, [carresColumns, columns, carresOn]);
 
   /* Map-open column narrowing: everything NOT in the override hides at render
      time (DataGrid overlayHidden). The user's persisted layout is untouched —
@@ -1999,66 +2046,8 @@ export function DeliveryPlanningBoard({
       {/* 4 STATE TABS (top row) — only on the full board (DeliveryPlanning).
           Pending Delivery / Pending Schedule / Overdue / Delivered, with counts.
           OVERDUE keeps its red tone so a backlog reads at a glance. */}
-      {stateTabs && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border pb-0.5">
-          {([{ key: 'ALL' as const, label: 'All' },
-             ...STATE_TABS.map((s) => ({ key: s, label: DELIVERY_STATE_LABEL[s] }))]
-          ).map((t) => {
-            const active = activeState === t.key;
-            const overdue = t.key === 'OVERDUE';
-            return (
-              <button
-                key={t.key}
-                type="button"
-                className={[
-                  'inline-flex h-[34px] items-center gap-2 whitespace-nowrap border-b-2 px-3 text-[12px] font-semibold transition-colors duration-150',
-                  overdue
-                    ? 'text-err'
-                    : active
-                      ? 'text-primary-ink'
-                      : 'text-ink-muted hover:text-ink',
-                  active
-                    ? (overdue ? 'border-err' : 'border-primary-ink')
-                    : 'border-transparent',
-                ].join(' ')}
-                onClick={() => stateTabs.onStateChange(t.key)}
-              >
-                {t.label}
-                <span
-                  className={[
-                    'inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-[5px] font-mono text-[11px] font-bold tabular-nums',
-                    active
-                      ? (overdue ? 'bg-err/10 text-err' : 'bg-primary-soft text-primary-ink')
-                      : 'bg-surface-dim text-ink-muted',
-                  ].join(' ')}
-                >
-                  {counts[t.key] ?? 0}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Pending Schedule sub-split (derived arrangement stages) — visible only
-          on that tab, in the tab-badge idiom: Pending Date Arrangement (needs a
-          date → Delivery Date Arrangement page) vs Date arranged, with the time
-          side's split in brackets. A count line, not a second tab rail. */}
-      {stateTabs && activeState === 'PENDING_SCHEDULE' && (
-        <div className="text-[12px] text-ink-muted">
-          <span className="font-semibold text-ink-secondary">{DATE_ARRANGEMENT_LABEL.PENDING_DATE}</span>
-          {' '}{pendingSplit.PENDING_DATE}
-          <span className="px-1.5">&middot;</span>
-          <span className="font-semibold text-ink-secondary">{DATE_ARRANGEMENT_LABEL.DATE_ARRANGED}</span>
-          {' '}{pendingSplit.DATE_ARRANGED}
-          {' '}
-          <span>
-            ({ARRANGEMENT_STAGE_LABEL.PENDING_TIME} {pendingSplit.PENDING_TIME}
-            {' '}&middot; {ARRANGEMENT_STAGE_LABEL.TIME_ARRANGED} {pendingSplit.TIME_ARRANGED})
-          </span>
-        </div>
-      )}
-
+      {/* Carres (28 Dec 2026): the old Pending Delivery / Pending Schedule / Overdue / Delivered tabs are gone. They
+          called a shipped order Delivered. The Carres queues below are the one delivery lifecycle on this board. */}
       {/* REGION chip row — the CONFIG-DRIVEN buckets from the API master (All +
           whatever the owner maintains in Delivery Regions). SG (by code) is
           dashed-teal (cross-border). Classified by customer state. */}

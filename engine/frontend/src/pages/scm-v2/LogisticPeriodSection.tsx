@@ -14,6 +14,8 @@ import { periodEnd, type Period } from "../../components/scm-v2/DashboardPeriod"
 
 import type { DayRow, RegionRow, LorryRow, LorryDay, DoDrill } from "./LogisticDailySection";
 
+const DONE_DO = new Set(["DELIVERED", "SIGNED", "INVOICED"]);
+
 export type DoRow = { id: string; doNumber: string | null; soDocNo: string | null; customer: string | null; date: string; region: string; state: string | null; amountSen: number; lorry: string | null; status: string };
 
 type CategoryRow = { category: string; orders: number; amountSen: number; avgSen: number | null };
@@ -64,15 +66,22 @@ export function LogisticPeriodSection({ rows, period, progress, totals, overdue,
   const dated = (test: (d: string) => boolean) => openSo.filter((o) => { const d = date(o); return !!d && test(d); }).length;
   const reconcile = { before: dated((d) => d < period.from), inside: dated((d) => d >= period.from && d <= end), after: dated((d) => d > end), none: openSo.filter((o) => !date(o)).length };
   const avgOrder = totals && totals.doCount ? totals.doAmountSen / totals.doCount : null;
+  /* Carres (28 Dec 2026): a DO that left on the lorry is "sent out", not delivered. Delivered needs the DO back
+     as delivered / signed / invoiced. */
+  const doneDos = (totals?.doList ?? []).filter((d) => DONE_DO.has((d.status ?? "").toUpperCase()));
+  const doneSen = doneDos.reduce((a, d) => a + d.amountSen, 0);
 
   return (
-    <Panel title={`Delivered · ${period.label}`} hint={`delivery orders issued ${period.from} – ${period.to} (the day the goods leave on the lorry)`}
+    <Panel title={`Sent out and delivered · ${period.label}`} hint={`delivery orders issued ${period.from} – ${period.to}. Sent out = the goods left on the lorry. Delivered = the DO came back delivered with proof.`}
       right={<Toggle value={by} options={[["amount", "By amount"], ["orders", "By orders"]]} onChange={setBy} />}>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Delivered" tone="good" trend={null} onClick={() => onDrill(`Delivered · ${period.label}`, () => true)}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Tile label="Sent out" tone="brass" trend={null} onClick={() => onDrill(`Sent out · ${period.label}`, () => true)}
           value={totals ? (amt ? fmtSen(totals.doAmountSen) : `${totals.doCount} orders`) : "…"}
-          note={totals ? (amt ? `${totals.doCount} delivery orders` : fmtSen(totals.doAmountSen)) : ""} />
-        <Tile label="Average per order" tone="brass" trend={null} onClick={() => onDrill(`Delivered · ${period.label}`, () => true)}
+          note={totals ? (amt ? `${totals.doCount} delivery orders · not proof of delivery` : `${fmtSen(totals.doAmountSen)} · not proof of delivery`) : ""} />
+        <Tile label="Delivered with proof" tone="good" trend={null} onClick={() => onDrill(`Delivered with proof · ${period.label}`, (d) => DONE_DO.has((d.status ?? "").toUpperCase()))}
+          value={totals ? (amt ? fmtSen(doneSen) : `${doneDos.length} orders`) : "…"}
+          note={totals ? `${doneDos.length} of ${totals.doList.length} delivery orders · ${totals.doList.length - doneDos.length} still on the way or not proven` : ""} />
+        <Tile label="Average per order" tone="brass" trend={null} onClick={() => onDrill(`Sent out · ${period.label}`, () => true)}
           value={avgOrder != null ? fmtSen(avgOrder) : "—"} note="delivery orders only · service cases not counted" />
         <Tile label="Average per lorry, per day" tone="brass" trend={null} onClick={() => onDrill("Delivery orders with a lorry recorded", (d) => !!d.lorry)}
           value={totals?.lorry.perLorrySen != null ? fmtSen(totals.lorry.perLorrySen) : "—"}

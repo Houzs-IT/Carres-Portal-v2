@@ -9,13 +9,13 @@
 export type CarresQueue =
   | 'URGENT' | 'OUTSTATION' | 'THIS_WEEK' | 'NEXT_WEEK' | 'LATER'
   | 'TO_BOOK' | 'WAITING_STOCK' | 'WAITING_NO_ETA'
-  | 'IN_TRANSIT' | 'TO_VERIFY' | 'COMPLETED'
+  | 'IN_TRANSIT' | 'NO_POD' | 'TO_VERIFY' | 'COMPLETED' | 'RECONCILE'
   /* Service Trips (Master "Service Trip" tab): one row per Service Case leg. */
   | 'TRIP_NEED_DATE' | 'TRIP_SCHEDULED' | 'TRIP_FOLLOW_UP' | 'TRIP_WAITING' | 'TRIP_DONE';
 
 export const CARRES_QUEUE_ORDER: CarresQueue[] = [
   'URGENT', 'OUTSTATION', 'THIS_WEEK', 'NEXT_WEEK', 'LATER', 'TO_BOOK',
-  'WAITING_STOCK', 'WAITING_NO_ETA', 'IN_TRANSIT', 'TO_VERIFY', 'COMPLETED',
+  'WAITING_STOCK', 'WAITING_NO_ETA', 'IN_TRANSIT', 'NO_POD', 'TO_VERIFY', 'COMPLETED', 'RECONCILE',
   'TRIP_NEED_DATE', 'TRIP_FOLLOW_UP', 'TRIP_SCHEDULED', 'TRIP_WAITING', 'TRIP_DONE',
 ];
 
@@ -29,8 +29,10 @@ export const CARRES_QUEUE_LABEL: Record<CarresQueue, string> = {
   WAITING_STOCK: 'Waiting Stock',
   WAITING_NO_ETA: 'Waiting Stock · No ETA',
   IN_TRANSIT: 'Dispatched / In Transit',
+  NO_POD: 'Delivered · No signed DO',
   TO_VERIFY: 'Delivered · To Check',
   COMPLETED: 'Delivery Completed',
+  RECONCILE: 'Old record · Check delivery',
   TRIP_NEED_DATE: 'Service Trip · Need date',
   TRIP_FOLLOW_UP: 'Service Trip · Follow up',
   TRIP_SCHEDULED: 'Service Trip · Scheduled',
@@ -49,8 +51,10 @@ export const CARRES_QUEUE_HINT: Record<CarresQueue, string> = {
   WAITING_STOCK: 'Stock coming. Book logistic early',
   WAITING_NO_ETA: 'Ask supplier for Stock ETA',
   IN_TRANSIT: 'Goods left KLG. Wait for signed DO',
+  NO_POD: 'Get the signed DO photo from logistic',
   TO_VERIFY: 'Check the signed DO and photos',
   COMPLETED: 'Done',
+  RECONCILE: 'Marked delivered before the Portal, no DO here. Check the DO folder',
   TRIP_NEED_DATE: 'Ask logistic for a date',
   TRIP_FOLLOW_UP: 'Date passed. Done already?',
   TRIP_SCHEDULED: 'Date given by logistic',
@@ -77,6 +81,10 @@ export type QueueInput = {
   balance_sen_live?: number | null;
   /** Earliest PO date still to land for a line that is not ready (null = no Stock ETA). */
   stockEta?: string | null;
+  /** The board's own state and old delivery marks (imported orders carry these without a DO). */
+  delivery_state?: string | null;
+  shipout_date?: string | null;
+  delivered_at?: string | null;
   /** Operations has checked the signed DO (backend field; absent until IT adds it). */
   delivery_verified?: boolean | null;
 };
@@ -89,12 +97,16 @@ export function weekStart(iso: string): string {
   return addDays(iso, -((d.getUTCDay() + 6) % 7));
 }
 
-const KLANG_VALLEY = ['KUALA LUMPUR', 'SELANGOR', 'PUTRAJAYA', 'WILAYAH PERSEKUTUAN'];
-export const isOutstation = (q: QueueInput) => {
-  const r = (q.region ?? '').toUpperCase();
-  if (r.includes('KL') || r.includes('KLANG')) return false;
-  const s = (q.customer_state ?? '').toUpperCase();
-  return s !== '' ? !KLANG_VALLEY.some((k) => s.includes(k)) : r !== '';
+/** Local (Klang Valley) delivery areas — Settings › Delivery & Payment, not hard-coded. These are only the
+ *  defaults the page starts from until the saved setting loads. */
+export const DEFAULT_LOCAL_AREAS = ['KUALA LUMPUR', 'SELANGOR', 'PUTRAJAYA', 'WILAYAH PERSEKUTUAN', 'KL', 'KLANG VALLEY'];
+export const isOutstation = (q: QueueInput, localAreas: readonly string[] = DEFAULT_LOCAL_AREAS) => {
+  const areas = localAreas.map((a) => a.trim().toUpperCase()).filter(Boolean);
+  const r = (q.region ?? '').trim().toUpperCase();
+  if (r && areas.includes(r)) return false;
+  const s = (q.customer_state ?? '').trim().toUpperCase();
+  if (s) return !areas.some((a) => s === a || s.includes(a));
+  return r !== '';
 };
 
 const SHIPPED = ['LOADED', 'DISPATCHED', 'IN_TRANSIT'];
@@ -111,15 +123,22 @@ export const balanceOf = (q: QueueInput) => q.balance_sen_live ?? q.balance_sen 
  * stays "Dispatched / In Transit" until a DO comes back delivered with proof; it is "Delivered ·
  * To Check" until Operations accepts the proof, and only then "Delivery Completed".
  */
-export function carresQueueOf(q: QueueInput, today: string, urgentDays = 10): CarresQueue | null {
+export function carresQueueOf(q: QueueInput, today: string, urgentDays = 10, localAreas: readonly string[] = DEFAULT_LOCAL_AREAS): CarresQueue | null {
   if ((q.row_type ?? 'so') !== 'so') return null;
   if (['CANCELLED', 'DRAFT'].includes((q.status ?? '').toUpperCase())) return null;
   const dos = q.delivery_orders ?? [];
   const remaining = q.remaining_qty ?? 1;
   const doneDos = dos.filter((d) => DONE_DO.includes((d.status ?? '').toUpperCase()));
-  if (remaining <= 0 && doneDos.length > 0) return q.delivery_verified ? 'COMPLETED' : 'TO_VERIFY';
+  // Every quantity must be delivered; one delivered DO of a part delivery is never completion.
+  if (remaining <= 0 && doneDos.length > 0 && !dos.some((d) => SHIPPED.includes((d.status ?? '').toUpperCase()))) {
+    if (!q.has_pod) return 'NO_POD';
+    return q.delivery_verified ? 'COMPLETED' : 'TO_VERIFY';
+  }
   if (dos.some((d) => SHIPPED.includes((d.status ?? '').toUpperCase()))) return 'IN_TRANSIT';
   if (remaining <= 0 && dos.length > 0) return 'IN_TRANSIT'; // shipped in full but no delivered DO yet
+  // Old records: marked delivered or shipped before the Portal but no DO here. Never completed, never urgent —
+  // they wait in their own queue until someone checks the DO folder.
+  if (dos.length === 0 && ((q.delivery_state ?? '').toUpperCase() === 'DELIVERED' || !!q.delivered_at || !!q.shipout_date)) return 'RECONCILE';
 
   const ready = (q.stock_status ?? '').toUpperCase() === 'READY';
   const logEta = logisticEtaOf(q);
@@ -133,7 +152,7 @@ export function carresQueueOf(q: QueueInput, today: string, urgentDays = 10): Ca
   }
   if (ready && cust && cust <= addDays(today, 0)) return 'URGENT';
   if (!ready && !q.stockEta && cust && cust <= addDays(today, urgentDays)) return 'URGENT';
-  if (isOutstation(q)) return 'OUTSTATION';
+  if (isOutstation(q, localAreas)) return 'OUTSTATION';
   if (ready) return 'TO_BOOK';
   return q.stockEta ? 'WAITING_STOCK' : 'WAITING_NO_ETA';
 }
@@ -147,8 +166,39 @@ export function queueWeekLabel(q: QueueInput, queue: CarresQueue | null): string
   return `Week ${fmt(w)} – ${fmt(addDays(w, 6))}`;
 }
 
-/** Payment Outstanding: a balance is still owed (a filter across the queues). */
-export const hasBalance = (q: QueueInput) => (balanceOf(q) ?? 0) > 0;
+/** Payment Outstanding (a filter across the queues): goods balance owed, a storage fee owed, or the payment
+ *  could not be checked. Unknown is shown, never treated as paid. */
+export const hasBalance = (q: QueueInput, storageSen = 0) => {
+  const b = balanceOf(q);
+  return b == null || b > 0 || storageSen > 0;
+};
+
+const rmText = (sen: number) => `RM${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmtDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', weekday: 'short', timeZone: 'UTC' });
+
+/** The Next Step cell: what to do and the real problem behind it, in short plain words. */
+export function nextStepText(q: QueueInput, queue: CarresQueue | null, today: string, storageSen = 0, urgentDays = 10): string {
+  if (!queue) return '';
+  const parts: string[] = [];
+  if (queue === 'URGENT') {
+    const log = logisticEtaOf(q);
+    const cust = custEtaOf(q);
+    const ready = (q.stock_status ?? '').toUpperCase() === 'READY';
+    if (log && log < today) parts.push(`Logistic date ${fmtDay(log)} passed, not sent out`);
+    else if (ready && cust && cust <= today) parts.push(`Stock ready, Cust. ETA ${fmtDay(cust)} reached. Book logistic`);
+    else if (!ready && cust) parts.push(`No Stock ETA, Cust. ETA ${fmtDay(cust)} within ${urgentDays} days. Ask supplier`);
+    else parts.push(CARRES_QUEUE_HINT.URGENT);
+  } else parts.push(CARRES_QUEUE_HINT[queue]);
+  const delivered = q.delivered_qty ?? 0;
+  const left = q.remaining_qty ?? 0;
+  if (delivered > 0 && left > 0) parts.push(`Part delivered: ${left} left`);
+  if (!['COMPLETED', 'RECONCILE'].includes(queue) && (q.row_type ?? 'so') === 'so') {
+    const b = balanceOf(q);
+    if (b == null) parts.push('Payment not checked');
+    else if (b + storageSen > 0) parts.push(`Collect ${rmText(b + storageSen)}`);
+  }
+  return parts.join(' · ');
+}
 
 /* ── Service Trips ─────────────────────────────────────────────────────────────────────────────
    A Service Case has up to three legs, in this order: customer pickup → inspection → delivery

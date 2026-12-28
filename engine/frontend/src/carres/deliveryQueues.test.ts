@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carresQueueOf, earliestOpenLegByCase, queueWeekLabel, serviceTripQueueOf, weekStart, type QueueInput } from './deliveryQueues';
+import { carresQueueOf, earliestOpenLegByCase, nextStepText, queueWeekLabel, serviceTripQueueOf, weekStart, type QueueInput } from './deliveryQueues';
 
 const today = '2026-12-28'; // Monday
 const base: QueueInput = { row_type: 'so', status: 'IN_PRODUCTION', region: 'KL', customer_state: 'Selangor', remaining_qty: 1, delivery_orders: [] };
@@ -60,5 +60,29 @@ describe('Service Trips (Master Service Trip tab)', () => {
   it('date passed and not done → Follow up; delivered → Done', () => {
     expect(serviceTripQueueOf({ amended_delivery_date: '2026-12-20' }, today, false)).toBe('TRIP_FOLLOW_UP');
     expect(serviceTripQueueOf({ delivery_state: 'DELIVERED' }, today, true)).toBe('TRIP_DONE');
+  });
+});
+
+describe('one delivery lifecycle (28 Dec 2026)', () => {
+  const base: QueueInput = { row_type: 'so', status: 'CONFIRMED', stock_status: 'READY', customer_delivery_date: '2026-12-01', remaining_qty: 2 };
+  it('an old record marked delivered with no DO waits in Check delivery, never Urgent or Completed', () => {
+    expect(carresQueueOf({ ...base, delivery_state: 'DELIVERED' }, today)).toBe('RECONCILE');
+    expect(carresQueueOf({ ...base, shipout_date: '2026-11-30' }, today)).toBe('RECONCILE');
+  });
+  it('a part delivery is never completed', () => {
+    expect(carresQueueOf({ ...base, remaining_qty: 1, delivered_qty: 1, has_pod: true, delivery_orders: [{ status: 'DELIVERED' }] }, today)).not.toMatch(/COMPLETED|TO_VERIFY/);
+  });
+  it('delivered in full without a signed DO → No signed DO; with it → To Check', () => {
+    expect(carresQueueOf({ ...base, remaining_qty: 0, delivery_orders: [{ status: 'DELIVERED' }], has_pod: false }, today)).toBe('NO_POD');
+    expect(carresQueueOf({ ...base, remaining_qty: 0, delivery_orders: [{ status: 'DELIVERED' }], has_pod: true }, today)).toBe('TO_VERIFY');
+  });
+  it('local areas come from Settings', () => {
+    const o: QueueInput = { ...base, stock_status: 'PENDING', customer_delivery_date: '2027-03-01', customer_state: 'PERAK', stockEta: null };
+    expect(carresQueueOf(o, today, 10, ['KUALA LUMPUR'])).toBe('OUTSTATION');
+    expect(carresQueueOf(o, today, 10, ['KUALA LUMPUR', 'PERAK'])).toBe('WAITING_NO_ETA');
+  });
+  it('Next Step names the real problem and the money', () => {
+    expect(nextStepText({ ...base, balance_sen: 5000 }, 'URGENT', today)).toMatch(/Stock ready.*Book logistic · Collect RM50.00/);
+    expect(nextStepText({ ...base, balance_sen: null }, 'TO_BOOK', today)).toMatch(/Payment not checked/);
   });
 });

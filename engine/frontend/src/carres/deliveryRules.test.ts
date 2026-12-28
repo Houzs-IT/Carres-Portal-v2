@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CARRES_DELIVERY, orderStorageFee, releaseProblems, rm, storageFee, storageGroupOf } from './deliveryRules';
+import { DEFAULT_CARRES_DELIVERY, orderStorageFee, obligationKeyOf, releaseProblems, rm, storageFee, storageGroupOf } from './deliveryRules';
 
 describe('storage fee (Handbook 24 Dec 2026)', () => {
   it('Sofa, Day 1 = 1 Oct, delivered 25 Oct → 4 days → RM57.14', () => {
@@ -35,13 +35,13 @@ describe('release check before goods leave', () => {
   it('nothing blocks a paid, ready order', () => expect(releaseProblems(ok)).toEqual([]));
   it('balance blocks unless the COO released at least that balance', () => {
     expect(releaseProblems({ ...ok, balanceSen: 10000 })).toEqual(['Balance not paid']);
-    expect(releaseProblems({ ...ok, balanceSen: 10000, released: { by: 'COO', reason: 'regular customer', balanceSen: 10000 } })).toEqual([]);
+    expect(releaseProblems({ ...ok, balanceSen: 10000, released: { by: 'COO', reason: 'regular customer', balanceSen: 10000, obligationKey: 'K1' }, obligationKey: 'K1' })).toEqual([]);
   });
   it('an old release does not cover a bigger balance later', () => {
-    expect(releaseProblems({ ...ok, balanceSen: 15000, released: { by: 'COO', reason: 'x', balanceSen: 10000 } })).toEqual(['Balance not paid']);
+    expect(releaseProblems({ ...ok, balanceSen: 15000, released: { by: 'COO', reason: 'x', balanceSen: 10000, obligationKey: 'K1' }, obligationKey: 'K1' })).toEqual(['Balance not paid']);
   });
   it('a COO release never clears stock, address or phone', () => {
-    expect(releaseProblems({ ...ok, balanceSen: 5000, released: { by: 'COO', reason: 'x', balanceSen: 5000 }, allLinesReady: false, phone: '' }))
+    expect(releaseProblems({ ...ok, balanceSen: 5000, released: { by: 'COO', reason: 'x', balanceSen: 5000, obligationKey: 'K1' }, obligationKey: 'K1', allLinesReady: false, phone: '' }))
       .toEqual(['Stock not ready', 'No phone']);
   });
   it('unknown payment or stock blocks; it is never assumed fine', () => {
@@ -50,5 +50,16 @@ describe('release check before goods leave', () => {
   it('stock, address and phone', () => {
     expect(releaseProblems({ ...ok, allLinesReady: false, address: ' ', phone: null }))
       .toEqual(['Stock not ready', 'No address', 'No phone']);
+  });
+  it('an old release does not cover a new obligation, even for the same amount', () => {
+    const k1 = obligationKeyOf('CR-SO-1', 10000, '2027-01-05', null);
+    const k2 = obligationKeyOf('CR-SO-1', 10000, '2027-01-12', null); // date moved
+    const rel = { by: 'COO', reason: 'x', balanceSen: 10000, obligationKey: k1 };
+    expect(releaseProblems({ ...ok, balanceSen: 10000, released: rel, obligationKey: k1 })).toEqual([]);
+    expect(releaseProblems({ ...ok, balanceSen: 10000, released: rel, obligationKey: k2 })).toEqual(['Balance not paid']);
+    expect(releaseProblems({ ...ok, balanceSen: 10000, released: { ...rel, obligationKey: null }, obligationKey: k1 })).toEqual(['Balance not paid']);
+  });
+  it('defaults shown while settings are not saved never release goods', () => {
+    expect(releaseProblems({ ...ok, settingsLive: false })).toEqual(['Delivery settings not saved']);
   });
 });

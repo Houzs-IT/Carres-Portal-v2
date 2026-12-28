@@ -140,6 +140,23 @@ export function DeliverySettingsSection() {
         </tbody>
       </table>
 
+      <div className={bar}>Local delivery areas</div>
+      <table className="w-full table-fixed border-collapse">
+        <thead><tr><th className={`${th} w-[180px]`}>Setting</th><th className={`${th} w-[340px]`}>Areas</th><th className={th}>What it does</th></tr></thead>
+        <tbody>
+          <tr>
+            <td className={td}>Local areas</td>
+            <td className={td}>
+              {edit ? (
+                <input className="h-7 w-full rounded-md border border-border px-2 text-[12.5px]" defaultValue={s.localAreas.join(', ')}
+                  aria-label="Local areas" onBlur={(e) => set({ localAreas: e.target.value.split(',').map((x) => x.trim().toUpperCase()).filter(Boolean) })} />
+              ) : s.localAreas.join(', ')}
+            </td>
+            <td className={`${td} text-ink-muted`}>Region or state names, with commas. An order outside these areas is Outstation on Delivery Planning.</td>
+          </tr>
+        </tbody>
+      </table>
+
       {edit && (
         <div className="mt-4 flex justify-start">
           <button type="button" className="h-8 rounded-md bg-ink px-4 text-[12.5px] font-semibold text-surface disabled:opacity-50"

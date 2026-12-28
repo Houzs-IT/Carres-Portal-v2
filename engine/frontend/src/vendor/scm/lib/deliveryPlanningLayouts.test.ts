@@ -21,6 +21,7 @@ const BOARD_COLUMNS = [
   "vessel_voyage", "etd_port_klang", "bs_delivery_date", "esb_remarks",
   "bs_remarks", "ctn",
   "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark",
+  "goods_balance", "payment_status",
 ].sort();
 
 /** Columns the owner deleted — must not reappear in any preset. */
@@ -31,8 +32,8 @@ const DROPPED = ["delivery_state", "arrangement_stage", "em_delivered_date", "da
  *  sits beside Customer Request Date; EM Order hides both. +1 on every tab
  *  since 2026-10-19: the "POD" column shows; "Delivered At" is added hidden). */
 const EXPECTED = [
-  { id: "carres", label: "Carres Layout", visible: 26 },
-  { id: "carres-payment", label: "Carres Payment Layout", visible: 15 },
+  { id: "carres", label: "Carres Layout", visible: 27 },
+  { id: "carres-payment", label: "Carres Payment Layout", visible: 19 },
   { id: "delivery-date", label: "Delivery Date", visible: 30 },
   { id: "delivery-details", label: "Delivery Details", visible: 43 },
   { id: "sg-order", label: "SG Order", visible: 31 },

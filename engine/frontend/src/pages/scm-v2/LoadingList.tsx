@@ -10,7 +10,9 @@
 // (backend routes/loading-list.ts).
 import type { ReactNode } from 'react';
 import { useDeliveryPlanning, type PlanningOrder } from '../../vendor/scm/lib/delivery-planning-queries';
-import { releaseProblems, useDeliveryRelease } from '../../carres/deliveryRules';
+import { DEFAULT_CARRES_DELIVERY, obligationKeyOf, orderStorageFee, releaseProblems, useCarresDeliverySettings, useDeliveryRelease } from '../../carres/deliveryRules';
+import { custEtaOf, logisticEtaOf } from '../../carres/deliveryQueues';
+import { useSoExtrasByDoc } from '../../carres/soExtras';
 import { carresDateText } from '../../carres/carresDate';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -74,13 +76,23 @@ function useDpRowByDo() {
 
 function useLoadingRelease(row: PlanningOrder | undefined, loading: boolean): string[] | null {
   const release = useDeliveryRelease(row?.so_doc_no);
-  if (loading || release.isLoading) return null;
+  const settings = useCarresDeliverySettings();
+  const extras = useSoExtrasByDoc(true);
+  if (loading || release.isLoading || settings.isLoading) return null;
   if (!row) return ['Release not checked: order not on Delivery Planning'];
-  const bal = row.balance_sen_live ?? row.balance_sen;
+  /* Same checks as the Delivery Order page: goods balance + storage fee, the COO release for this obligation
+     only, and fail safe when settings or order facts cannot be read. */
+  if (!extras.complete) return ['Release not checked: order lines still loading'];
+  const s = settings.data?.settings ?? DEFAULT_CARRES_DELIVERY;
+  const goods = row.balance_sen_live ?? row.balance_sen;
+  const fee = orderStorageFee(row.customer_delivery_date, new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10),
+    extras.byDoc[row.so_doc_no]?.categories ?? [], s).sen;
   const stock = (row.stock_status ?? '').toUpperCase();
   return releaseProblems({
-    balanceSen: typeof bal === 'number' ? bal : null,
-    released: release.data ? { by: release.data.released_by ?? '', reason: release.data.reason, balanceSen: release.data.balance_sen } : null,
+    balanceSen: typeof goods === 'number' ? goods + fee : null,
+    released: release.data ? { by: release.data.released_by ?? '', reason: release.data.reason, balanceSen: release.data.balance_sen, obligationKey: release.data.obligation_key ?? null } : null,
+    obligationKey: obligationKeyOf(row.so_doc_no, typeof goods === 'number' ? goods : null, custEtaOf(row), logisticEtaOf(row)),
+    settingsLive: !settings.data?.notLive && !settings.isError,
     allLinesReady: stock === 'READY' ? true : stock === 'PENDING' ? false : null,
     address: row.address ?? '', phone: row.phone ?? '',
   });

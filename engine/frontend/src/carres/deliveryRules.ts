@@ -24,6 +24,8 @@ export type CarresDeliverySettings = {
   releaseApprover: string;
   /** Urgent = Cust. ETA within this many days (sheet Settings picUrgentDays). */
   urgentDays: number;
+  /** Areas that count as local delivery (region codes or states). Anything else is Outstation. */
+  localAreas: string[];
   /** Logistic providers (sheet Settings "Logistic" list + Handbook routes). */
   providers: LogisticProvider[];
 };
@@ -53,6 +55,7 @@ export const DEFAULT_CARRES_DELIVERY: CarresDeliverySettings = {
   extendChoices: [7, 14, 21],
   releaseApprover: 'COO',
   urgentDays: 10,
+  localAreas: ['KUALA LUMPUR', 'SELANGOR', 'PUTRAJAYA', 'WILAYAH PERSEKUTUAN', 'KL', 'KLANG VALLEY'],
   /* Starting values from the Master sheet Settings (28 Dec 2026) and the Handbook routes; every
      field is edited in Settings, nothing here is fixed in code. */
   providers: [
@@ -119,8 +122,14 @@ export function orderStorageFee(
 export type ReleaseInput = {
   /** null when the balance could not be read: never treated as paid. */
   balanceSen: number | null;
-  /** A recorded release by the approver (COO): it covers at most the balance it was given for. */
-  released?: { by: string; reason: string; balanceSen: number } | null;
+  /** A recorded release by the approver (COO). It covers only the obligation it was given for (same key) and
+   *  at most the amount it approved. */
+  released?: { by: string; reason: string; balanceSen: number; obligationKey?: string | null } | null;
+  /** What the money is owed for now (see obligationKeyOf). A release for another key does not cover it. */
+  obligationKey?: string | null;
+  /** false while the saved Delivery & Payment settings could not be read: the page may show the defaults,
+   *  but nothing is released on them. */
+  settingsLive?: boolean;
   /** null when stock could not be read: never treated as ready. */
   allLinesReady: boolean | null;
   address: string | null | undefined;
@@ -136,12 +145,25 @@ export type ReleaseInput = {
 export function releaseProblems(i: ReleaseInput): string[] {
   const out: string[] = [];
   if (i.balanceSen === null || !Number.isFinite(i.balanceSen)) out.push('Payment not checked');
-  else if (i.balanceSen > 0 && !(i.released && i.released.balanceSen >= i.balanceSen)) out.push('Balance not paid');
+  else if (i.balanceSen > 0 && !releaseCovers(i)) out.push('Balance not paid');
+  if (i.settingsLive === false) out.push('Delivery settings not saved');
   if (i.allLinesReady === null) out.push('Stock not checked');
   else if (!i.allLinesReady) out.push('Stock not ready');
   if (!i.address || !i.address.trim()) out.push('No address');
   if (!i.phone || !i.phone.trim()) out.push('No phone');
   return out;
+}
+
+/** The obligation a COO release is for: the order, its goods balance and the agreed dates. A new payment,
+ *  charge or date gives a new key, so an old release no longer covers it — even for the same amount. */
+export const obligationKeyOf = (soDocNo: string, goodsBalanceSen: number | null, custEta: string | null, logisticEta: string | null) =>
+  `${soDocNo}|goods:${goodsBalanceSen ?? 'unknown'}|cust:${custEta ?? ''}|logistic:${logisticEta ?? ''}`;
+
+/** A release covers the money now owed only for the same obligation and up to the amount approved. */
+export function releaseCovers(i: Pick<ReleaseInput, 'released' | 'obligationKey' | 'balanceSen'>): boolean {
+  const r = i.released;
+  if (!r || !r.obligationKey || !i.obligationKey || r.obligationKey !== i.obligationKey) return false;
+  return i.balanceSen != null && r.balanceSen >= i.balanceSen;
 }
 
 /** "RM57.14" */
@@ -163,7 +185,7 @@ export const useCarresDeliverySettings = () => useQuery({
       const r = await authedFetch<CarresDeliverySettingsResponse>('/carres-delivery/settings');
       const rates = { ...DEFAULT_CARRES_DELIVERY.storageRates, ...(r.settings?.storageRates ?? {}) };
       const saved = r.settings as Partial<CarresDeliverySettings> | undefined;
-      return { ...r, settings: { ...DEFAULT_CARRES_DELIVERY, ...saved, providers: saved?.providers?.length ? saved.providers : DEFAULT_CARRES_DELIVERY.providers, storageRates: { SOFA: rates.SOFA, MATTRESS_BED: rates.MATTRESS_BED } } };
+      return { ...r, settings: { ...DEFAULT_CARRES_DELIVERY, ...saved, localAreas: saved?.localAreas?.length ? saved.localAreas : DEFAULT_CARRES_DELIVERY.localAreas, providers: saved?.providers?.length ? saved.providers : DEFAULT_CARRES_DELIVERY.providers, storageRates: { SOFA: rates.SOFA, MATTRESS_BED: rates.MATTRESS_BED } } };
     } catch {
       return { canManage: false, canRelease: false, settings: DEFAULT_CARRES_DELIVERY, updatedAt: null, notLive: true };
     }
@@ -180,7 +202,7 @@ export const useSaveCarresDeliverySettings = () => {
   });
 };
 
-export type DeliveryRelease = { balance_sen: number; reason: string; released_by: string | null; released_at: string };
+export type DeliveryRelease = { balance_sen: number; reason: string; released_by: string | null; released_at: string; obligation_key?: string | null };
 
 /** The latest COO release of a Sales Order (null when none, or while the backend is not live). */
 export const useDeliveryRelease = (soDocNo: string | null | undefined) => useQuery({
@@ -197,7 +219,7 @@ export const useDeliveryRelease = (soDocNo: string | null | undefined) => useQue
 export const useRecordDeliveryRelease = (soDocNo: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (b: { reason: string; balanceSen: number }) =>
+    mutationFn: (b: { reason: string; balanceSen: number; obligationKey: string }) =>
       authedFetch(`/carres-delivery/release/${encodeURIComponent(soDocNo)}`, { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'application/json' } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['carres-delivery-release', soDocNo] }),
   });
