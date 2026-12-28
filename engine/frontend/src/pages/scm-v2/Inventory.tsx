@@ -15,7 +15,7 @@
 // COGS auto-posted via DB trigger trg_inventory_movement_fifo (migration 0053).
 // ----------------------------------------------------------------------------
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AsOfSection } from './InventoryAsOf';
 import { DemandSoPanel } from './InventoryDemandSoPanel';
@@ -204,28 +204,17 @@ export const Inventory = () => {
 
       {tab === 'balances' && (
         <>
-          <div className={styles.filterRow}>
-            {/* ask A (2026-07-24) — compact SEARCHABLE warehouse filter (was a
-                big-card / chip rail). Scopes Stock / Incoming / Scheduled /
-                Unscheduled to the picked warehouses. */}
-            <WarehouseFilter
-              warehouses={warehouses.data ?? []}
-              value={warehouseIds}
-              onChange={setWarehouseIds}
-            />
-            <div className={styles.searchBox} style={{ width: '100%' }}>
-              <Search {...ICON} className={styles.searchIcon} />
-              <input
-                type="search"
-                className={styles.searchInput}
-                placeholder="Search code / barcode / description…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-          </div>
+          {/* Carres list look (28 Dec 2026): warehouse filter and search inside the table toolbar, as on Sales Orders. */}
           <BalancesTab category={category} search={search} warehouseIds={warehouseIds}
-            onDrilldown={(code, name) => setBreakdownFor({ code, name })} />
+            onDrilldown={(code, name) => setBreakdownFor({ code, name })}
+            lead={<>
+              <WarehouseFilter warehouses={warehouses.data ?? []} value={warehouseIds} onChange={setWarehouseIds} />
+              <div className={styles.searchBox} style={{ width: 288 }}>
+                <Search {...ICON} className={styles.searchIcon} />
+                <input type="search" className={styles.searchInput} placeholder="Search code / barcode / description…"
+                  value={search} onChange={(e) => setSearch(e.target.value)} />
+              </div>
+            </>} />
         </>
       )}
       {tab === 'batches' && (
@@ -375,12 +364,14 @@ const AnalyticsTab = ({ warehouseId }: { warehouseId: string | null }) => {
    Double-click row → per-warehouse breakdown drawer
    ════════════════════════════════════════════════════════════════════════ */
 const BalancesTab = ({
-  category, search, warehouseIds, onDrilldown,
+  category, search, warehouseIds, onDrilldown, lead,
 }: {
   category: Category;
   search: string;
   warehouseIds: readonly string[];
   onDrilldown: (code: string, name: string) => void;
+  /** Carres list look: the warehouse filter and the search sit in the table's own toolbar. */
+  lead?: ReactNode;
 }) => {
   const [asOf, setAsOf] = useState(''); // 选日期 (GL item 5) — see InventoryAsOf.tsx
   const { requestTerm } = useDebouncedSearchTerm(search);
@@ -481,6 +472,7 @@ const BalancesTab = ({
         emptyLabel="No SKUs match the filters."
         getRowKey={(r) => r.item_code}
         columns={BALANCE_COLUMNS}
+        toolbarLead={lead}
         onRowClick={(r) => onDrilldown(r.item_code, r.product_name)}
         /* Variant drill (Commander 2026-05-29): chevron expands the SKU into
            its attribute-composition buckets. Lazy: only fetches when expanded. */
