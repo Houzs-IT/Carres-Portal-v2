@@ -1906,7 +1906,7 @@ export function DeliveryPlanningBoard({
     };
     return [
       {
-        key: 'carres_queue', label: 'Next Step', width: 330, groupable: true,
+        key: 'carres_queue', label: 'Next Step', width: 400, groupable: true,
         accessor: (o) => {
           const k = q(o);
           if (!k) return <NotApplicable />;
