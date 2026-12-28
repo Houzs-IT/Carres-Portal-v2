@@ -30,10 +30,10 @@ export const DEFAULT_SETTINGS = {
   payBeforeDays: 2,
   freeDays: 14,
   waiverDays: 7,
+  // Handbook 24 Dec 2026: mattress and bed frame under one Ref are ONE chargeable group.
   storageRates: {
     SOFA: { rm: 200, periodDays: 14 },
-    MATTRESS: { rm: 150, periodDays: 30 },
-    BEDFRAME: { rm: 150, periodDays: 30 },
+    MATTRESS_BED: { rm: 150, periodDays: 30 },
   },
   extendChoices: [7, 14, 21],
   releaseApprover: 'COO',
@@ -46,7 +46,7 @@ export const settingsSchema = z.object({
   payBeforeDays: z.number().int().min(0).max(30),
   freeDays: z.number().int().min(0).max(365),
   waiverDays: z.number().int().min(0).max(365),
-  storageRates: z.object({ SOFA: rate, MATTRESS: rate, BEDFRAME: rate }),
+  storageRates: z.object({ SOFA: rate, MATTRESS_BED: rate }),
   extendChoices: z.array(z.number().int().min(1).max(365)).max(10),
   releaseApprover: z.string().min(1).max(60),
   partnerPickupDays: z.record(z.string().min(1).max(40), z.array(z.enum(DAYS)).max(7)),

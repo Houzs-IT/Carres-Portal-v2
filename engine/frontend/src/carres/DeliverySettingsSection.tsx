@@ -12,7 +12,7 @@ const th = 'border-b border-border-strong bg-border px-2 py-1.5 text-left text-[
 const td = 'border-b border-border px-2 py-1.5 text-left text-[13px] text-ink';
 const bar = 'mb-2 mt-5 border-l-4 border-ink pl-2 text-[12px] font-semibold uppercase tracking-wide text-ink';
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const GROUPS: Array<[StorageGroup, string]> = [['SOFA', 'Sofa'], ['MATTRESS', 'Mattress'], ['BEDFRAME', 'Bed Frame']];
+const GROUPS: Array<[StorageGroup, string]> = [['SOFA', 'Sofa'], ['MATTRESS_BED', 'Mattress / Bed Frame']];
 
 const num = (v: string, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
 
@@ -74,7 +74,7 @@ export function DeliverySettingsSection() {
         </tbody>
       </table>
       <div className="mt-1 text-[11.5px] text-ink-muted">
-        Example: Sofa, Day 1 = 1 Oct, delivered 25 Oct = 4 days charged = RM57.14. One charge per product per order.
+        Example: Sofa, Day 1 = 1 Oct, delivered 25 Oct = 4 days charged = RM57.14. One charge per group per Ref: mattress and bed frame together are one charge.
       </div>
       <table className="mt-2 w-full table-fixed border-collapse">
         <tbody>

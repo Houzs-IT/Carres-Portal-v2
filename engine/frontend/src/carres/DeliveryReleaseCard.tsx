@@ -31,31 +31,41 @@ export function useCarresRelease(h: DoLike | null, items: ItemLike[]) {
   const until = h?.delivered_at ? h.delivered_at.slice(0, 10) : todayMyt();
   const fee = s ? orderStorageFee(day1, until, items.map((i) => i.item_group ?? null), s) : { sen: 0, chargeDays: 0, dayNumber: 0 };
   const balanceSen = (row?.balance_sen_live ?? row?.balance_sen ?? 0) + fee.sen;
-  const loading = dp.isLoading || settings.isLoading;
-  const problems = !h || loading || !row ? [] : releaseProblems({
-    balanceSen,
-    released: release.data ? { by: release.data.released_by ?? '', reason: release.data.reason } : null,
-    allLinesReady: (row.stock_status ?? '').toUpperCase() === 'READY',
-    address: [h.address1, h.address2].filter(Boolean).join(' '),
-    phone: h.phone,
-  });
+  const loading = dp.isLoading || settings.isLoading || release.isLoading;
+  /* Fail safe (ChatGPT review 28 Dec 2026): anything not read is a blocking problem, never "OK". */
+  let problems: string[];
+  if (!h) problems = ['Order not checked'];
+  else if (loading) problems = ['Checking'];
+  else if (dp.isError) problems = ['Order not checked: Delivery Planning could not load'];
+  else if (!row) problems = ['Order not checked: not on Delivery Planning'];
+  else {
+    const rawBalance = row.balance_sen_live ?? row.balance_sen;
+    const stock = (row.stock_status ?? '').toUpperCase();
+    problems = releaseProblems({
+      balanceSen: typeof rawBalance === 'number' ? rawBalance + fee.sen : null,
+      released: release.data ? { by: release.data.released_by ?? '', reason: release.data.reason, balanceSen: release.data.balance_sen } : null,
+      allLinesReady: stock === 'READY' ? true : stock === 'PENDING' ? false : null,
+      address: [h.address1, h.address2].filter(Boolean).join(' '),
+      phone: h.phone,
+    });
+  }
   return { row, fee, balanceSen, problems, release: release.data ?? null, canRelease: !!settings.data?.canRelease, notLive: !!settings.data?.notLive, day1, loading };
 }
 
 export function DeliveryReleaseCard({ h, r }: { h: DoLike; r: ReturnType<typeof useCarresRelease> }) {
   const record = useRecordDeliveryRelease(h.so_doc_no ?? '');
   const [reason, setReason] = useState('');
-  if (!h.so_doc_no || r.loading) return null;
+  if (!h.so_doc_no) return null;
   const st = (h.status ?? '').toUpperCase();
   const done = ['DELIVERED', 'SIGNED', 'INVOICED', 'CANCELLED'].includes(st);
   /* A Delivery Order past Draft is already with logistics. (On the Sales Order the status is the order's own.) */
   const handed = ['LOADED', 'DISPATCHED', 'IN_TRANSIT'].includes(st);
   return (
     <AsideCard title="Release for delivery">
-      {!r.row && <div className="text-[12.5px] text-ink-muted">Not on Delivery Planning.</div>}
+      {!r.row && <div className="text-[12.5px] font-semibold text-err">{r.problems.join(' · ')}</div>}
       {r.row && (
         <div className="flex flex-col text-[12.5px] text-ink">
-          <KeyDateRow k="Balance" v={money(Math.max(0, r.balanceSen))} danger={r.balanceSen > 0 && !r.release} />
+          <KeyDateRow k="Balance" v={money(Math.max(0, r.balanceSen))} danger={r.balanceSen > 0 && !(r.release && r.release.balance_sen >= r.balanceSen)} />
           <KeyDateRow k="Storage fee" v={r.fee.sen > 0 ? `${money(r.fee.sen)} · ${r.fee.chargeDays} days` : 'None'} muted={r.fee.sen === 0} />
           {r.day1 && <KeyDateRow k="Storage Day 1" v={carresDateText(r.day1)} />}
           {!done && r.problems.length > 0 && <div className="mt-1 font-semibold text-err">{r.problems.join(' · ')}</div>}
@@ -67,7 +77,7 @@ export function DeliveryReleaseCard({ h, r }: { h: DoLike; r: ReturnType<typeof 
               Released by the COO on {carresDateText(r.release.released_at.slice(0, 10))} with {money(r.release.balance_sen)} unpaid: {r.release.reason}
             </div>
           )}
-          {!done && r.canRelease && !r.release && r.balanceSen > 0 && (
+          {!done && r.canRelease && r.balanceSen > 0 && !(r.release && r.release.balance_sen >= r.balanceSen) && (
             <div className="mt-2 flex flex-col gap-1.5">
               <input className="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-[13px] outline-none focus:border-primary"
                 placeholder="Reason to deliver with balance not paid" value={reason} onChange={(e) => setReason(e.target.value)} />

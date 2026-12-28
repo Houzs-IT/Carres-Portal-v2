@@ -6,7 +6,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authedFetch } from '../vendor/scm/lib/authed-fetch';
 
-export type StorageGroup = 'SOFA' | 'MATTRESS' | 'BEDFRAME';
+/** Handbook 24 Dec 2026: mattress and bed frame under one Ref are ONE chargeable group; sofa is another. */
+export type StorageGroup = 'SOFA' | 'MATTRESS_BED';
 
 export type CarresDeliverySettings = {
   /** Balance must be paid this many days before Cust. ETA. */
@@ -31,8 +32,7 @@ export const DEFAULT_CARRES_DELIVERY: CarresDeliverySettings = {
   waiverDays: 7,
   storageRates: {
     SOFA: { rm: 200, periodDays: 14 },
-    MATTRESS: { rm: 150, periodDays: 30 },
-    BEDFRAME: { rm: 150, periodDays: 30 },
+    MATTRESS_BED: { rm: 150, periodDays: 30 },
   },
   extendChoices: [7, 14, 21],
   releaseApprover: 'COO',
@@ -46,8 +46,7 @@ const toDay = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
 export function storageGroupOf(category: string | null | undefined): StorageGroup | null {
   const c = (category ?? '').toUpperCase();
   if (c.includes('SOFA')) return 'SOFA';
-  if (c.includes('MATTRESS')) return 'MATTRESS';
-  if (c.includes('BED')) return 'BEDFRAME';
+  if (c.includes('MATTRESS') || c.includes('BED')) return 'MATTRESS_BED';
   return null;
 }
 
@@ -88,22 +87,28 @@ export function orderStorageFee(
 }
 
 export type ReleaseInput = {
-  balanceSen: number;
-  /** A recorded release by the approver (COO) with its reason. */
-  released?: { by: string; reason: string } | null;
-  allLinesReady: boolean;
+  /** null when the balance could not be read: never treated as paid. */
+  balanceSen: number | null;
+  /** A recorded release by the approver (COO): it covers at most the balance it was given for. */
+  released?: { by: string; reason: string; balanceSen: number } | null;
+  /** null when stock could not be read: never treated as ready. */
+  allLinesReady: boolean | null;
   address: string | null | undefined;
   phone: string | null | undefined;
 };
 
 /**
- * The checks before a Delivery Order may be handed to logistics. Returns the red words
- * that block it; an empty list means it may go. A COO release clears only the balance.
+ * The checks before goods may leave for the customer. Returns the red words that block it;
+ * an empty list means it may go. Unknown data always blocks ("… not checked"). A COO release
+ * clears only the payment check, and only up to the balance it approved — a bigger balance later
+ * needs a new release. It never clears stock, address or phone.
  */
 export function releaseProblems(i: ReleaseInput): string[] {
   const out: string[] = [];
-  if (i.balanceSen > 0 && !i.released) out.push('Balance not paid');
-  if (!i.allLinesReady) out.push('Stock not ready');
+  if (i.balanceSen === null || !Number.isFinite(i.balanceSen)) out.push('Payment not checked');
+  else if (i.balanceSen > 0 && !(i.released && i.released.balanceSen >= i.balanceSen)) out.push('Balance not paid');
+  if (i.allLinesReady === null) out.push('Stock not checked');
+  else if (!i.allLinesReady) out.push('Stock not ready');
   if (!i.address || !i.address.trim()) out.push('No address');
   if (!i.phone || !i.phone.trim()) out.push('No phone');
   return out;
@@ -125,7 +130,9 @@ export const useCarresDeliverySettings = () => useQuery({
   queryKey: ['carres-delivery-settings'],
   queryFn: async (): Promise<CarresDeliverySettingsResponse> => {
     try {
-      return await authedFetch<CarresDeliverySettingsResponse>('/carres-delivery/settings');
+      const r = await authedFetch<CarresDeliverySettingsResponse>('/carres-delivery/settings');
+      const rates = { ...DEFAULT_CARRES_DELIVERY.storageRates, ...(r.settings?.storageRates ?? {}) };
+      return { ...r, settings: { ...DEFAULT_CARRES_DELIVERY, ...r.settings, storageRates: { SOFA: rates.SOFA, MATTRESS_BED: rates.MATTRESS_BED } } };
     } catch {
       return { canManage: false, canRelease: false, settings: DEFAULT_CARRES_DELIVERY, updatedAt: null, notLive: true };
     }
