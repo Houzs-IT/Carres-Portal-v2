@@ -44,7 +44,7 @@ Source: CARRES Portal Master Blueprint v1.0 M8–M9; Operations Handbook 24 Dec 
   records the delivery from the signed DO the partner sends.
 - **Not yet (backend, IT)**: saving Settings and the COO release (route + table written, not deployed), the server-side
   hand-over refusal, the storage-fee charge line, partner Delivered waiting for Operations. Register:
-  `docs/carry-forwards.md` › `carres-warehouse-test-2026-12-25` items 10–16.
+  `docs/carry-forwards.md` › `carres-backend-register`.
 
 ## 1 · Mission and ownership
 

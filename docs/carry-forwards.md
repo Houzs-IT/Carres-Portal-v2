@@ -1,57 +1,115 @@
-## `carres-warehouse-test-2026-12-25` — OPEN, backend items for IT, found 2026-12-25
+## `carres-backend-register` — OPEN · the one Carres backend register for IT (PR #2416) · updated 28 Dec 2026
 
-Real test on the live engine with TEST data (PR #2416 frontend): CR-SO-2612-002 (2 pillows, ETA 8 Jan) and
-CR-SO-2612-003 (1 pillow, ETA 15 Jan) → CR-PO-2612-002 (5) → CR-GRN-2612-002 (5). Result PASS: 2 kept for
-002, 1 kept for 003, 2 Ready Stock, GRN/PO linked, SO Stock Status READY. Partial receipt PASS
-(CR-PO-2612-003, 1 of 2 → Partially received). Service warehouse lot (CR-GRN-2612-004, KLG-SVC) shows
-"Not for sale" and is not counted as Ready Stock. Open, for IT (backend, not in this PR):
+Every item: **Page / action** · **Seen** · **Backend must** · **Test (TEST data)** · **Frontend** · **Blocks go-live**.
+TEST records used: CR-SO-2612-002 / -003 / -004, CR-PO-2612-002 / -003 / -004, CR-GRN-2612-002 / -003 / -004.
+Deploy order: migrations first (`2030`, `20261225T2000`, `20261228T1100`, `20261228T1110`), then the backend.
 
-1. **Allocation protection.** CR-SO-2612-002 had lorry AL in Delivery Planning; a new earlier order
-   CR-SO-2612-004 (ETA 2 Jan, 5 units) took all 5 units, including 002's. The allocator must not move stock
-   away from an order that has a lorry / trip (the screen shows "Protected" but the allocator ignores it).
-   004's dates were then cleared and the stock went back to 002/003.
-2. **DO create fails** with `invalid input value for enum do_status` — engine migration
-   `2030_carres_so_crew_plan_status_cast.sql` (in PR #2416) must be applied; delivery and stock deduction
-   cannot be tested until then.
-3. **Damaged receipt** has no field on the GRN line (only Received). Today the only way is to receive into a
-   service warehouse (KLG-SVC). Needs a damaged / rejected qty on the GRN line that lands in the service bucket.
-4. **PO allocation chip** shows the whole PO line qty against the first SO (CR-PO-2612-002 line 1 "SO-2612-003
-   (qty 3)" though 003 needs 1).
-5. **`reserved_by` is item-level**, not per lot: every lot of an item lists every READY order of that item.
-   The frontend now judges a lot only by `mrp_assigned_to`; the API should return per-lot READY reservations.
-6. **SO header status stays "Ready To Ship"** after its Processing Date is cleared and its stock released
-   (CR-SO-2612-004).
-7. **DO picker shows READY with 0 stock** (seen earlier on several SOs).
-8. **MRP failure must not mean "all free"** (ChatGPT review 25 Dec). When the MRP allocation run fails or
-   times out, the reservations API must return `assigned_qty` / `free_qty` as missing (or an explicit
-   `allocation_ok: false`), never `free_qty = qty_remaining`. The frontend already shows "Not checked" when the
-   fields are missing; it cannot tell a failed run that returns zeros from a real "no order".
-9. **Ready Stock eligibility in the backend** (ChatGPT review 25 Dec). The allocator and any backend "free" /
-   "available" figure must exclude consignment (held, not owned), damaged / service, showroom / display and
-   other non-sellable buckets, and unverified lots. Today only the frontend excludes them (by warehouse type
-   and `stock_bucket`); the allocator can still hand such units to a customer order.
+**Stock and receiving**
 
-**Delivery, POD and payment release (frontend built in PR #2416 on 25 Dec; these need IT):**
+B1. **Protected stock is taken by an earlier order.** Page: Inventory › Reservations, auto-allocate. Seen: CR-SO-2612-002
+had lorry AL; new CR-SO-2612-004 (Cust. ETA 2 Jan, 5 pcs) took all 5, including 002's 2. Backend must: never move stock
+off an order that has a lorry / trip / Logistic ETA / DO. Test: repeat the above → 002 keeps 2, 004 gets only Ready Stock.
+Frontend: shows "Protected" (display only). Blocks: yes.
 
-10. **Deploy the Carres delivery route and table**: `engine/backend/src/scm/routes/carres-delivery.ts` and
-    `migrations-pg/20261225T2000_scm_carres_delivery_settings.sql`. Until then Settings › Coverage & Fleet ›
-    Delivery & Payment shows the Blueprint values read-only and the COO release cannot be saved. Give
-    `scm.carres_delivery.release` to the COO role (Owner has it through `*`).
-11. **Refuse the hand-over in the backend.** The DO page disables Confirm (Draft → Loaded) while the order shows
-    Balance not paid (balance + storage fee > 0 and no release), Stock not ready, No address or No phone. The
-    status PATCH (and the auto-DO of migration 2028) must refuse the same, or a direct call can still hand it over.
-12. **Storage fee as a charge line.** The fee is calculated and shown on the SO and DO (Day 1 = first Cust. ETA,
-    14 free, 7 waived, Sofa RM200/14 days, Mattress and Bed Frame RM150/30 days). The backend must add it as a
-    charge line before release, and set Day 1 to the ready date when Carres caused the delay (needs a field).
-13. **Partner marks Delivered → waits for Operations.** Today the PIC records delivery from the DO page with the
-    signed DO photo (same POD screen as the crew). When partners get logins, a partner's Delivered must land in a
-    "waiting for Operations" state, not DELIVERED.
-14. **Job Status values** (Pending, Done Schedule, Handed to Houzs PNG, Handed to Houzs SEL, Delivered,
-    Delivered - Open SN, Delivered Fail - Open SN) go into the existing Delivery Message Status list in Settings
-    (live setting: owner's word first).
-15. **Outstation release**: customer confirmation with proof recorded before the first leg leaves KLG (field +
-    check), and payment complete 3 working days before Confirmed Delivery.
-16. **Payment slip verified**: a per-payment "verified by PIC" flag Finance can see and reverse.
+B2. **`reserved_by` is item-level, not per lot.** Page: Reservations. Seen: every lot of ESSENTIAL MEMORY PILLOW listed
+CR-SO-2612-002. Backend must: return READY reservations per lot. Test: two lots, one order → only its lot lists it.
+Frontend: judges a lot by `mrp_assigned_to` only. Blocks: no.
+
+B3. **MRP failure must not mean "all Ready Stock".** Page: Reservations, Ready Stock filter. Backend must: when the MRP run
+fails, return `assigned_qty`/`free_qty` missing (or `allocation_ok: false`), never `free_qty = qty_remaining`. Test: stop
+the run → lots show "Not checked". Frontend: done ("Not checked" when fields missing). Blocks: yes.
+
+B4. **Ready Stock eligibility in the allocator.** Backend must: exclude consignment, damaged / service, showroom / display,
+other non-sellable buckets and unverified lots from allocation and from any "free / available" figure. Test: CR-GRN-2612-004
+(KLG-SVC) must never be given to an order. Frontend: done (excluded from Ready Stock, shows "Not for sale"). Blocks: yes.
+
+B5. **Damaged / rejected quantity on the GRN line.** Page: Goods Received. Seen: only "Received". Backend must: damaged and
+rejected qty per line, landing in the service bucket, with the supplier-claim link. Test: GRN 5, 1 damaged → 4 saleable,
+1 in KLG-SVC. Frontend: waits for the field (today: receive into KLG-SVC). Blocks: yes.
+
+B6. **PO allocation chip shows the whole line against one order.** Page: PO detail. Seen: CR-PO-2612-002 line 1
+"CR-SO-2612-003 (qty 3)" though 003 needs 1. Backend must: show each order's own quantity and the spare. Blocks: no.
+
+**Delivery Order, loading, Stock Out**
+
+D1. **DO cannot be created** (`invalid input value for enum do_status`). Page: Delivery Orders › Transfer from Sales Order.
+Backend must: apply migration `2030_carres_so_crew_plan_status_cast.sql`. Test: DO from CR-SO-2612-002 saves. Frontend: no
+change. Blocks: yes — every delivery test below is BLOCKED until this passes on the real backend.
+
+D2. **Stock is deducted at DELIVERED, not at the physical hand-over.** Page: Loading List / DO scan. Backend must: deduct
+inventory exactly once when the warehouse confirms the hand-over (Loaded / Date Out), with the actual quantity handed over;
+a draft DO or a printed DO never deducts; failed / short loading returns stock only through a stock movement. Test: DO 2 pcs,
+load 2 → stock −2 once; deliver → no second deduction. Frontend: Loading List shows release state, hides Scan until Release OK.
+Blocks: yes.
+
+D3. **Release must be refused by the server on every path.** Seen: DO page disables Confirm (Draft → Loaded) and Loading List
+hides Scan while any check fails; a direct API call, bulk action, mobile scan or the auto-DO of migration 2028 can still
+hand over. Backend must: refuse the hand-over when balance + storage fee > 0 without a COO release that covers that amount,
+or stock not allocated, or no address / phone; unknown data refuses. Test: PATCH status LOADED on an unpaid TEST DO → 409.
+Frontend: done (fails safe: "Payment not checked", "Stock not checked", "Order not checked"). Blocks: yes.
+
+D4. **Deploy the delivery settings and COO release.** Route `carres-delivery.ts`, tables `20261225T2000` and history
+`20261228T1110`. Give `scm.carres_delivery.release` to the COO role. Test: save Settings › Delivery & Payment, reload →
+values stay; release CR-SO with a balance → Confirm enabled only up to that balance. Frontend: done (read-only until live).
+Blocks: yes.
+
+D5. **Assign Logistic, separate from the lorry.** Migration `20261228T1100` + board field `logisticCompany`. Backend must:
+store the company on the order, refuse a change without a reason, log every change. Test: assign NETS on a TEST SO, change to
+AL with reason → log row. Frontend: done (Delivery Planning column; shows "Lorry: …" until live). Blocks: yes.
+
+D6. **Shipped is not delivered.** Backend fix in this PR (`derivePlanningState` + `deliveredProof`): a fully shipped order
+stays on the board until a DO comes back delivered. Test: LOADED DO, all qty → board state not DELIVERED. Frontend: Delivery
+Planning queues already separate In Transit / To Check / Completed. Blocks: yes (deploy).
+
+**POD and completion**
+
+P1. **POD and delivered quantity enforced by the server.** Seen: the status endpoint accepts DELIVERED with optional proof.
+Backend must: DELIVERED needs ≥1 POD photo and either a signature or "signed DO photo" flag, and per-line delivered qty;
+a short line keeps the rest open (partial delivery). Test: PATCH DELIVERED with no photo → 400; with 1 of 2 lines → order
+stays open with 1 remaining. Frontend: phone POD now refuses unless every item is ticked and signed-DO proof is given;
+partial delivery is reported as a problem until per-line qty exists. Blocks: yes.
+
+P2. **Operations verification.** Backend must: `delivery_verified` (by, at) on the DO / order, set by Operations after
+checking the signed DO and photos; a partner's or crew's DELIVERED lands as "To Check". Test: deliver → queue "Delivered ·
+To Check"; verify → "Delivery Completed". Frontend: queue ready (reads `delivery_verified`). Blocks: yes.
+
+P3. **Upload failure keeps the evidence.** Phone POD keeps the captured photos and refuses Confirm while any upload failed
+(existing). Needs the real-phone test in the embedded Portal (camera permission, poor signal). Blocks: test only.
+
+**Payment and charges**
+
+M1. **Storage fee as one charge line.** Backend must: one fee per group per Ref (Sofa; Mattress + Bed Frame together), Day 1 =
+first Cust. ETA or the stock-ready date when Carres caused the delay (needs a field), never charged twice over several DOs or
+legs; quotation, charge, waiver (with approver) and collected states. Test: Sofa 1 Oct → 25 Oct = RM57.14; Mattress + Bed
+Frame = one charge. Frontend: calculation and display done (SO, DO, Delivery Planning). Blocks: yes.
+
+M2. **Payment chase facts.** Backend must: Last Chased, Customer Answer, Promised Pay Date on the order (the Payment tab's
+columns). Frontend: Payment Outstanding queue, Pay By, Storage Fee and Total To Collect done; chase fields wait. Blocks: no.
+
+M3. **Payment slip verified.** Backend must: per-payment "verified by PIC" flag, reversible by Finance. Blocks: yes.
+
+M4. **Delivery charges** (staircase, disposal, same-day cancel, customer-caused failed delivery) as Settings + charge lines;
+never charged automatically for Carres or logistic errors. Blocks: no.
+
+**Outstation, partners, PIC**
+
+O1. **Outstation route legs.** Backend must: route legs (KLG → AL warehouse → customer) on the order/DO; a first-leg hand-over
+never marks the order delivered; customer confirmation with proof before the first leg leaves KLG; payment complete 3 working
+days before Confirmed Delivery. Blocks: yes for outstation.
+
+O2. **Logistic partner logins.** Keep disabled until go-live. Backend must: a partner sees only its own assigned jobs and the
+customer facts needed (no prices, no Carres Remark, no other orders); its POD lands as "To Check". Blocks: no (go-live stage).
+
+O3. **Operations PIC.** Deploy the ops-pic route (owner 22 Dec). Until then the PIC column and "My orders" are empty.
+Blocks: yes.
+
+O4. **Job Status values** (Pending, Done Schedule, Handed to Houzs PNG, Handed to Houzs SEL, Delivered, Delivered - Open SN,
+Delivered Fail - Open SN) in the existing Delivery Message Status list (live setting; owner's word first). Blocks: no.
+
+**Earlier list**
+
+E1. SO header stays "Ready To Ship" after its Processing Date is cleared and stock released (CR-SO-2612-004).
+E2. DO picker shows READY with 0 stock.
 
 ## `subscription-so-link-writer` — OPEN, found 2026-11-19
 
