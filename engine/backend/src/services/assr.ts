@@ -875,6 +875,26 @@ export async function getAssrDetail(env: Env, id: number) {
 
 // ── Stage transition ──────────────────────────────────────────
 
+/** Why a Service Case may not be closed yet ([] = it may). Exported for the route and its test. */
+export async function assrCloseProblems(env: Env, id: number): Promise<string[]> {
+  const r = await env.DB.prepare(
+    `SELECT assigned_to, customer_confirmed_at, customer_confirmed_by, customer_confirm_method, resolution_note
+       FROM assr_cases WHERE id = ?`
+  ).bind(id).first<Record<string, unknown>>();
+  if (!r) return ["Case not found"];
+  const blank = (v: unknown) => v === null || v === undefined || String(v).trim() === "";
+  const out: string[] = [];
+  if (blank(r.assigned_to)) out.push("No owner");
+  if (blank(r.customer_confirmed_at) || blank(r.customer_confirmed_by) || blank(r.customer_confirm_method)) out.push("Customer has not confirmed it is fixed");
+  if (blank(r.resolution_note)) out.push("No note of what was done");
+  return out;
+}
+
+async function assertCanCloseAssr(env: Env, id: number): Promise<void> {
+  const p = await assrCloseProblems(env, id);
+  if (p.length) throw new Error(`Cannot close: ${p.join(" · ")}`);
+}
+
 export async function transitionStage(
   env: Env,
   id: number,
@@ -889,6 +909,10 @@ export async function transitionStage(
     .bind(id)
     .first<{ stage: Stage; stage_entered_at: string | null; stage_target_days: number | null; priority: string | null; pickup_by: string | null }>();
   if (!row) return false;
+  /* Carres (28 Dec 2026, UAT ASSR/2612-001): "completed" means the CUSTOMER confirmed the issue is
+     resolved. Refused without an owner and without that confirmation (when, who, how, what was done).
+     A satisfaction rating is optional feedback, never proof. Void stays the path for an invalid case. */
+  if (newStage === "completed" && row.stage !== "completed") await assertCanCloseAssr(env, id);
 
   if (!ALL_STAGES.includes(newStage)) {
     throw new Error(`Unknown stage: ${newStage}`);
@@ -1035,6 +1059,8 @@ const PATCH_FIELDS = [
   "completion_date", "po_no", "resolution_method", "issue_category",
   "priority", "assigned_to", "assigned_to_2", "ref_no", "delivery_order", "do_date",
   "satisfaction_rating", "satisfaction_notes",
+  // Carres (28 Dec 2026): the customer's confirmation that the issue is resolved — needed to close.
+  "customer_confirmed_at", "customer_confirmed_by", "customer_confirm_method", "resolution_note",
   "addr1", "addr2", "addr3", "addr4",
   // QMS additions
   "ncr_category", "quality_review_passed",

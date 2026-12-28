@@ -3652,8 +3652,15 @@ function DetailContent({
           {/* Close Case Prompt — collects final customer satisfaction only. */}
           {showClosePrompt && (
             <ClosePrompt
-              onConfirm={async (rating, notes) => {
-                if (rating) await patch({ satisfaction_rating: rating, satisfaction_notes: notes || null });
+              hasOwner={!!c.assigned_to}
+              onConfirm={async (rating, notes, confirm) => {
+                /* Carres (28 Dec 2026): close only with the customer's confirmation that it is fixed.
+                   The server refuses the same (services/assr.ts assrCloseProblems). */
+                await patch({
+                  customer_confirmed_at: confirm.at, customer_confirmed_by: confirm.by,
+                  customer_confirm_method: confirm.method, resolution_note: confirm.done,
+                  ...(rating ? { satisfaction_rating: rating, satisfaction_notes: notes || null } : {}),
+                });
                 await transition("completed");
                 setShowClosePrompt(false);
               }}
@@ -3696,7 +3703,7 @@ function DetailContent({
               currentStage={c.stage}
               stages={activeStages}
               transitioning={transitioning}
-              onChange={(s) => (s === "voided" ? setShowVoidPrompt(true) : transition(s))}
+              onChange={(s) => (s === "voided" ? setShowVoidPrompt(true) : s === "completed" ? setShowClosePrompt(true) /* Carres: Completed only through the customer-confirmation close */ : transition(s))}
               disabled={!!c.archived_at}
               subStatus={caseSubStatus(c)}
               onSubChange={(k) => { patch({ sub_status: k }).catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Couldn't switch sub-status")); }}
@@ -5675,10 +5682,13 @@ function VerificationCard({
       if (next === "rejected" && c.stage !== "completed") {
         if (
           await dialog.confirm(
-            "Rejected means this isn't our issue. Close the case as Completed?"
+            "Rejected means this isn't our issue. Close the case as Void?"
           )
         ) {
-          await transition("completed");
+          /* Carres (28 Dec 2026): "Completed" needs the customer's confirmation that it is fixed; a
+             rejected (not our issue) case is closed as Void with the reason kept. */
+          await patch({ void_reason: "Rejected at verification: not our issue" });
+          await transition("voided");
         }
       } else if (next === "accepted" && isUnderVerification && rootCause) {
         if (
@@ -7290,18 +7300,35 @@ function SurveyLinkButton({ id, toast }: { id: number; toast: ReturnType<typeof 
 
 // ── Close Case Prompt (satisfaction rating) ──────────────────
 
+type CloseConfirm = { at: string; by: string; method: string; done: string };
+const CONFIRM_METHODS = ["WhatsApp", "Phone call", "In person", "Other"];
+
 function ClosePrompt({
   onConfirm,
   onCancel,
   transitioning,
+  hasOwner,
 }: {
-  onConfirm: (rating: number | null, notes: string) => Promise<void>;
+  onConfirm: (rating: number | null, notes: string, confirm: CloseConfirm) => Promise<void>;
   onCancel: () => void;
   transitioning: boolean;
+  hasOwner: boolean;
 }) {
   const [rating, setRating] = useState<number>(0);
   const [notes, setNotes] = useState("");
-
+  const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
+  const [confirmed, setConfirmed] = useState(false);
+  const [at, setAt] = useState(today);
+  const [by, setBy] = useState("");
+  const [method, setMethod] = useState("");
+  const [done, setDone] = useState("");
+  const missing = [
+    !hasOwner && "Give the case an owner first",
+    !confirmed && "Tick: the customer said it is fixed",
+    !by.trim() && "Who got the answer",
+    !method && "How the customer answered",
+    done.trim().length < 3 && "What was done",
+  ].filter(Boolean) as string[];
   const Stars = ({
     value,
     onChange,
@@ -7329,8 +7356,26 @@ function ClosePrompt({
   return (
     <div className="border-b border-border bg-amber-50/40 px-5 py-4">
       <div className="mb-2 text-[10px] font-semibold uppercase tracking-brand text-ink-muted">
-        Close Case — Customer Satisfaction
+        Close Case — the customer must say it is fixed
       </div>
+      <label className="mb-2 flex items-center gap-2 text-[13px]">
+        <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+        The customer said the problem is fixed
+      </label>
+      <div className="mb-2 grid grid-cols-3 gap-2">
+        <input type="date" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Date the customer answered"
+          className="rounded-md border border-border bg-surface px-2 py-1.5 text-[13px]" />
+        <input value={by} onChange={(e) => setBy(e.target.value)} placeholder="Who got the answer" aria-label="Who got the answer"
+          className="rounded-md border border-border bg-surface px-2 py-1.5 text-[13px]" />
+        <select value={method} onChange={(e) => setMethod(e.target.value)} aria-label="How the customer answered"
+          className="rounded-md border border-border bg-surface px-2 py-1.5 text-[13px]">
+          <option value="">How?</option>
+          {CONFIRM_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </div>
+      <textarea value={done} onChange={(e) => setDone(e.target.value)} placeholder="What was done (e.g. sofa leg changed on 2nd trip)"
+        rows={2} className="mb-3 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
+      <div className="mb-1 text-[11px] text-ink-muted">Customer rating (optional)</div>
       <Stars value={rating} onChange={setRating} />
       <textarea
         value={notes}
@@ -7342,12 +7387,13 @@ function ClosePrompt({
 
       <div className="flex gap-2">
         <button
-          onClick={() => onConfirm(rating || null, notes)}
-          disabled={transitioning}
+          onClick={() => onConfirm(rating || null, notes, { at, by: by.trim(), method, done: done.trim() })}
+          disabled={transitioning || missing.length > 0}
           className="rounded-md bg-err px-4 py-2 text-[12px] font-semibold text-white disabled:opacity-50"
         >
           {transitioning ? "Closing..." : "Confirm Close"}
         </button>
+        {missing.length > 0 && <span className="self-center text-[12px] text-err">{missing.join(" · ")}</span>}
         <button
           onClick={onCancel}
           className="rounded-md border border-border px-3 py-2 text-[12px] text-ink-secondary"
