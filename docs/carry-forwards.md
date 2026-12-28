@@ -71,7 +71,8 @@ partial delivery is reported as a problem until per-line qty exists. Blocks: yes
 
 P2. **Operations verification.** Backend must: `delivery_verified` (by, at) on the DO / order, set by Operations after
 checking the signed DO and photos; a partner's or crew's DELIVERED lands as "To Check". Test: deliver → queue "Delivered ·
-To Check"; verify → "Delivery Completed". Frontend: queue ready (reads `delivery_verified`). Blocks: yes.
+To Check"; verify → "Delivery Completed". Frontend done: queue (reads `delivery_verified`) and the DO page button "Operations
+check: signed DO is correct" posting to `/delivery-orders/:id/carres-verify`. Backend needed. Blocks: yes.
 
 P3. **Upload failure keeps the evidence.** Phone POD keeps the captured photos and refuses Confirm while any upload failed
 (existing). Needs the real-phone test in the embedded Portal (camera permission, poor signal). Blocks: test only.
@@ -84,7 +85,8 @@ legs; quotation, charge, waiver (with approver) and collected states. Test: Sofa
 Frame = one charge. Frontend: calculation and display done (SO, DO, Delivery Planning). Blocks: yes.
 
 M2. **Payment chase facts.** BLOCKS Google Sheet replacement (UAT round 2). Backend must: Last Chased, Customer Answer, Promised Pay Date on the order (the Payment tab's
-columns). Frontend: Payment Outstanding queue, Pay By, Storage Fee and Total To Collect done; chase fields wait. Blocks: no.
+columns). Frontend done: Payment Outstanding queue, Pay By, Storage Fee, Total To Collect, chase columns ("Needs IT (M2)") and
+the "Record chase" form posting to `PATCH /carres-delivery/payment-chase/:so`. Backend needed. Blocks Google Sheet replacement.
 
 M3. **Payment slip verified.** Backend must: per-payment "verified by PIC" flag, reversible by Finance. Blocks: yes.
 
@@ -191,7 +193,8 @@ actual delivered date as separate fields with history. Frontend: first/new Cust.
 shown apart. Backend: add the two logistic fields + pickup date. Test: book, confirm, change date; each kept. Blocks: yes.
 
 D8. (R) **Old records marked delivered without a DO** (ChatGPT: 20 in the old Delivered tab, 0 completed). Frontend done:
-"Old record · Check delivery" queue; old tabs removed. Backend: a reconcile action (close with DO folder reference, or
+"Old record · Check delivery" queue; old tabs removed; "Close with DO" / "Reopen to plan" form posting to
+`/delivery-planning/reconcile/:so`. Backend: a reconcile action (close with DO folder reference, or
 reopen to plan) with audit. Test: one TEST order closed by reconcile. Blocks: yes.
 
 D9. (C) **Release on every dispatch path.** Frontend: DO page and Loading List share one check (obligation-bound COO
@@ -207,11 +210,13 @@ verify/reject with audit (with M2, M3). Blocks: yes.
 
 S5. (R) **Service worklists by Carres step.** Houzs stages kept; Carres steps that have no stage: waiting for customer,
 waiting for supplier, under repair, pending customer confirmation. Backend: a sub-status on the case (no new stages).
-Frontend: none yet. Test: one TEST case through each step. Blocks: yes for the Issue Tracker / Service sheets.
+Frontend done: the sub-statuses Waiting for Customer, Waiting for Supplier, Under Repair, Item Ready, Pending Service
+Scheduling, Waiting Customer Confirmation (both shared lists; sub_status has no DB CHECK, so no migration). Test: one TEST case through each step. Blocks: yes for the Issue Tracker / Service sheets.
 
 S6. (R) **Service Trip fields.** Required per trip: trip type (collect from customer, to supplier, from supplier, return,
 inspection, repair, replacement, repeat visit), logistic provider, items and quantities, charges, instructions,
-confirmation, evidence, failed reason, next action, and where the item is now. Frontend: trip queues + earlier-trip gate.
+confirmation, evidence, failed reason, next action, and where the item is now. Frontend done: trip queues, earlier-trip gate,
+Delivered proof form, "Failed · try again" form posting to `/delivery-planning/assr-leg-failed`.
 Backend: fields on the ASSR leg. Upload of signed documents/photos inside the portal frame: blocked in test (M5). Blocks: yes.
 
 L1. (R) **Logistic partner workspaces and calendars** (NETS Delivery / Calendar / Service tabs). Reuse Delivery Planning
