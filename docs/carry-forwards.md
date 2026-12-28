@@ -166,7 +166,7 @@ until the named item is fixed. Unit tests are not counted as PASS.
 | 3 | KLG › Stock / Ready Stock | Inventory › Reservations | FAIL | B1 protected stock taken (CR-SO-2612-004) |
 | 4 | KLG › Service / damaged stock | Inventory lots | PASS | CR-GRN-2612-004 shows Not for sale |
 | 5 | Master › Orders | Sales Orders | UI CHECKED ONLY | E1 header status |
-| 6 | Master › Delivery | Delivery Planning (Carres Layout, queues) | BLOCKED | preview sign-in; O3 PIC; D5 logistic field |
+| 6 | Master › Delivery | Delivery Planning (Carres Layout, queues) | UI CHECKED ONLY | queues + Carres Layout seen by ChatGPT on the preview; O3 PIC empty; D5, D8 |
 | 7 | KLG › Stock Out / DO | Delivery Orders | BLOCKED | D1 DO cannot be created |
 | 8 | NETS loading list | Loading List | BLOCKED | D1, D2, D3 |
 | 9 | Delivered list | POD (phone) + Delivery Completed | BLOCKED | D1, P1, P2 |
@@ -179,6 +179,73 @@ until the named item is fixed. Unit tests are not counted as PASS.
 | 16 | Staff duty / PIC | Staff & Duties, Roles | BLOCKED | O3, R1 |
 | 17 | Tasks (WhatsApp follow-ups) | Workspace tasks | BLOCKED | S3 |
 | 18 | AutoCount | Finance | BLOCKED | R5 |
+
+**Added 28 Dec 2026 (cross-check round). Type: R = reproduced on the live portal · C = code-review risk · B = test blocked.**
+
+D7. (R) **Delivery dates kept apart.** Page: Delivery Planning, DO. Seen: one "amended delivery date" holds both the proposed
+and the confirmed logistic date; no pickup date. Required: proposed Logistic ETA, confirmed Logistic ETA, pickup date,
+actual delivered date as separate fields with history. Frontend: first/new Cust. ETA, Logistic ETA, sent out, delivered
+shown apart. Backend: add the two logistic fields + pickup date. Test: book, confirm, change date; each kept. Blocks: yes.
+
+D8. (R) **Old records marked delivered without a DO** (ChatGPT: 20 in the old Delivered tab, 0 completed). Frontend done:
+"Old record · Check delivery" queue; old tabs removed. Backend: a reconcile action (close with DO folder reference, or
+reopen to plan) with audit. Test: one TEST order closed by reconcile. Blocks: yes.
+
+D9. (C) **Release on every dispatch path.** Frontend: DO page and Loading List share one check (obligation-bound COO
+release, settings must be saved). Backend: refuse LOADED/DISPATCHED on bulk actions, auto DO and mobile when the same
+check fails; store `obligation_key` (migration `20261228T1500`). Test: bulk dispatch of a TEST order with balance is refused.
+Blocks: yes.
+
+M6. (R) **Payment worklist facts.** Page: Delivery Planning › Carres Payment Layout. Seen: no deposit, verified payments,
+other charges, last follow-up, next action/date, proof status. Required: those fields on the order; queues for overdue,
+upcoming, pending Finance verification, rejected proof, fully paid; WhatsApp templates from Settings. Frontend: Goods
+Balance, Storage Fee, Total To Collect, Payment state, Pay By, POD shown; unknown = Not checked. Backend: fields + Finance
+verify/reject with audit (with M2, M3). Blocks: yes.
+
+S5. (R) **Service worklists by Carres step.** Houzs stages kept; Carres steps that have no stage: waiting for customer,
+waiting for supplier, under repair, pending customer confirmation. Backend: a sub-status on the case (no new stages).
+Frontend: none yet. Test: one TEST case through each step. Blocks: yes for the Issue Tracker / Service sheets.
+
+S6. (R) **Service Trip fields.** Required per trip: trip type (collect from customer, to supplier, from supplier, return,
+inspection, repair, replacement, repeat visit), logistic provider, items and quantities, charges, instructions,
+confirmation, evidence, failed reason, next action, and where the item is now. Frontend: trip queues + earlier-trip gate.
+Backend: fields on the ASSR leg. Upload of signed documents/photos inside the portal frame: blocked in test (M5). Blocks: yes.
+
+L1. (R) **Logistic partner workspaces and calendars** (NETS Delivery / Calendar / Service tabs). Reuse Delivery Planning
+filtered by Assign Logistic + the Houzs calendar; partners see only their own jobs (O2). Backend: partner scope + booking
+history. Frontend: Assign Logistic filter exists on the board. Blocks: yes for the NETS sheet.
+
+T1. (R) **PIC To Do and duties from Settings** (with S3). New-order allocation, PO Duty, GRN Duty, areas, leave cover and
+reassignment from Settings; history kept; unfinished work stays visible. Backend: ops-pic route (O3) + Work items. Blocks: yes.
+
+Rp1. (R) **Reports use one lifecycle.** Frontend done on Logistic Overview (Sent out vs Delivered with proof). Backend: on-time
+and performance figures must count delivered-with-POD, verified, failed and partial separately. Blocks: no.
+
+R6. (B) **Role testing with separate accounts** (Sales, Operations, PO Duty, GRN Duty, Warehouse, Finance, COO, logistic
+partner). Needs one TEST login per role; the role matrix (page access) exists only on the PR preview. Blocks: yes.
+
+**Acceptance test report (28 Dec 2026, TEST records). PASS needs live evidence; unit tests are not counted.**
+
+| # | Scenario | Result | Evidence / reason |
+|---|---|---|---|
+| 1 | SO → PO → GRN | PASS | CR-SO-2612-002/003 → CR-PO-2612-002 → CR-GRN-2612-002 |
+| 2 | Full, partial, damaged receipt | FAIL | full + partial PASS (CR-PO-2612-003 1 of 2); damaged qty has no field (B5) |
+| 3 | Ready Stock and protected reservations | FAIL | protected stock taken by CR-SO-2612-004 (B1) |
+| 4 | Payment collection and Finance verification | BLOCKED | M2, M3, M6; slip upload not possible inside the frame |
+| 5 | Outstanding payment blocks dispatch | BLOCKED | needs a DO (D1); frontend check unit-tested only |
+| 6 | Approved COO release | BLOCKED | release route not deployed (D4, D9) |
+| 7 | Logistic booking and confirmation | BLOCKED | D5, D7 not deployed |
+| 8 | DO creation | FAIL | enum do_status error (D1) |
+| 9 | Loading and stock deducted once | BLOCKED | D1, D2 |
+| 10 | Partial and multi-leg delivery | BLOCKED | D1, O1, P1 |
+| 11 | POD upload and Operations check | BLOCKED | D1, P1, P2 |
+| 12 | Delivery Completed | BLOCKED | D1, P2 |
+| 13 | Service Note → Trip → repair → return | FAIL | ASSR/2612-001 closed early (S1; fix in PR, not deployed); S6 |
+| 14 | Repeat visits and final closure | BLOCKED | S1, S5, S6 |
+| 15 | Leave cover and reassignment | BLOCKED | O3, T1 |
+| 16 | Role permissions | BLOCKED | R1, R6 |
+| 17 | Settings change and history | BLOCKED | D4, R2 |
+| 18 | Finance and AutoCount reconciliation | NOT TESTED | R5 (Finance setup not ready) |
 
 **Earlier list**
 

@@ -29,32 +29,39 @@ control types, special schedules and business behavior; no page-local appearance
 
 ## 0.9 · Carres on the Houzs engine — delivery workflow BUILT in PR #2416 (frontend), 28 Dec 2026
 
-Sources: CARRES Portal Master Blueprint v1.0 M7–M9; Operations Handbook 24 Dec 2026; Master sheet Delivery / Payment /
-Settings tabs and NETS sheet (read 28 Dec 2026). Backend items: `docs/carry-forwards.md` › `carres-backend-register`.
+**This section supersedes every older rule in this MASTER that conflicts with it** (older Carres-portal designs below —
+unit-level tracking, a separate delivery task list, "shipped counts as delivered" — are history, not instructions).
+Sources: CARRES Portal Master Blueprint (artifact "Carres Blueprint · Houzs 整合版", parts 7–10); Operations Handbook
+24 Dec 2026; Master sheet Delivery / Payment / Service Trip / Settings tabs and NETS sheet. Backend items:
+`docs/carry-forwards.md` › `carres-backend-register`.
 
-- **Delivery Planning work queues** (Master Delivery tab bars), derived, one queue per order: Urgent · Outstation no
-  Logistic ETA · This Week · Next Week · Later Weeks · Stock Ready To Book · Waiting Stock (by Stock ETA week) · Waiting
-  Stock No ETA · Dispatched / In Transit · Delivered To Check · Delivery Completed; Payment Outstanding is a filter across
-  them. Counts on each chip; Operations PIC filter with My orders. Rules and tests: `engine/frontend/src/carres/deliveryQueues.ts`.
-  Logistic ETA = trip date, else the date confirmed with logistic; Cust. ETA in force = customer's new date, else the first.
-- **Carres Layout** on the board in the Delivery tab's order: Operations PIC · Next Step · DO · Date Out · Assign Logistic ·
-  Logistic Status · Logistic ETA · Logistic Remark · Ref · SO · Customer · Cust. ETA · Cust. New ETA · Delivery Location ·
-  Customer Request · Carres Remark · Stock · Stock ETA · PO · POD · Balance · Storage Fee · Total To Collect · Pay By ·
-  Phone · Address. Customer Request / Carres Remark are the two parts of the order's note.
+- **One delivery lifecycle** for Delivery Planning, Loading List, DO, Logistic Overview: waiting stock → stock ready to book
+  → booked (This / Next / Later week) → sent out (In Transit) → delivered, no signed DO → delivered, to check → Delivery
+  Completed. Also: Urgent, Outstation, and **Old record · Check delivery** (marked delivered/shipped before the Portal with
+  no DO here — never auto-completed, never urgent). A part delivery is never completed. Rules + tests:
+  `engine/frontend/src/carres/deliveryQueues.ts`. The old Pending Delivery / Pending Schedule / Overdue / Delivered tabs are
+  removed from the board (they showed shipped as delivered).
+- **Dates kept apart**: first Cust. ETA, new Cust. ETA, Logistic ETA (trip date, else date confirmed with logistic), sent out
+  date, delivered date. Proposed vs confirmed logistic date and pickup date need backend fields (D7).
+- **Stock ETA** = the date the last missing line lands (all goods needed), unknown when any missing line has no PO date.
+- **Local / Outstation areas** are a Setting (Delivery & Payment), not hard-coded.
+- **Carres Layout** is the board's default for a user with no saved layout; the Carres Payment Layout is the Payment tab.
+- **Next Step** names the real problem (logistic date passed, Cust. ETA reached, no Stock ETA, part delivered, money).
 - **Assign Logistic is its own field**, not the lorry's company; a change asks the reason and is logged (backend D5).
-- **Shipped is not delivered**: a DO that left KLG keeps the order In Transit; a DO back delivered with proof is To Check;
-  only Operations' check makes it Delivery Completed (backend D6, P2).
-- **Release check** (SO and DO pages, Loading List): Balance (incl. storage fee), stock, address, phone. Unknown data blocks.
-  The COO's release covers only the balance it approved and never clears stock, address or phone. DO Confirm and Loading
-  List Scan wait for it (server enforcement: backend D3).
-- **Storage fee**: one charge per group per Ref — Sofa; Mattress and Bed Frame together. Days 1–14 free, 15–21 waived,
-  then Sofa RM200/14 days, Mattress / Bed Frame RM150/30 days; all values in Settings. Handbook example RM57.14 tested.
-- **POD**: the phone POD (also opened from the DO page as Record delivery) confirms only when every item is ticked and there
-  is signed proof — a photo of the customer-signed DO (ticked as such) or the customer's signature. Anything short is sent
-  as a problem report and the order stays open (partial quantities: backend P1).
-- **Loading List**: grouped by pickup day; each DO shows logistic company and Release OK / Do not load.
-- **Settings › Coverage & Fleet › Delivery & Payment**: pay-before days, storage, extend choices, urgent days, logistic
-  providers (area, pickup days, lead days, book-by, contact, active); saves keep history (backend D4).
+- **Release check** (SO and DO pages, Loading List — same function): goods balance + storage fee, stock, address, phone,
+  saved settings. Unknown data or unsaved settings block. A COO release covers only its own obligation (order + goods
+  balance + agreed dates) and at most the amount approved; any change needs a new release, even for the same amount.
+  Server enforcement on every dispatch path: backend D3.
+- **Money columns**: Goods Balance, Storage Fee, Other Charges (backend M4), Total To Collect, Payment (Paid / Owing /
+  Overdue / Not checked). Unknown payment is never shown as paid.
+- **Storage fee**: one charge per group per Ref — Sofa; Mattress and Bed Frame together; values in Settings.
+- **POD**: confirms only with every item ticked and signed proof; otherwise a problem report, order stays open.
+- **Logistic Overview**: "Sent out" (DO issued) and "Delivered with proof" (DO back delivered / signed / invoiced) are
+  separate figures; dispatch is never reported as delivery.
+- **Service Trips** on Delivery Planning: Need date / Follow up / Scheduled / Waiting earlier trip / Done; a later trip waits
+  for earlier trips of the same case.
+- **Reused from Houzs unchanged**: Delivery Planning board, Loading List, DO, phone POD, Logistic Overview, Regions,
+  Service Cases stages and Reopen. **Modified**: the items above. **New (backend)**: register D3–D7, M2–M5, P1–P2, S1–S4.
 
 ## 1 · Mission and ownership
 
