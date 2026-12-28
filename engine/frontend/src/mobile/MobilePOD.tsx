@@ -156,6 +156,8 @@ export function MobilePOD({ docNo, companyCode = null, onBack, onDone }: { docNo
 
   // Checklist — which line items the driver has ticked as delivered.
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  /* Carres (28 Dec 2026): the crew says one photo shows the customer-signed DO. Operations checks it later. */
+  const [signedDoPhoto, setSignedDoPhoto] = useState(false);
   const deliveredCount = items.reduce((n, it) => n + (ticked[it.id] ? 1 : 0), 0);
 
   // Signature pad + GPS + photo (captured locally — see file header).
@@ -204,10 +206,19 @@ export function MobilePOD({ docNo, companyCode = null, onBack, onDone }: { docNo
     }
     const issueError = issueOn ? deliveryIssueDraftError(issueDraft) : null;
     if (issueError) { setActionError(issueError); return; }
-    const notes: string[] = [];
+    /* Carres (28 Dec 2026, ChatGPT review §12): a delivery is closed only when EVERY item is ticked and
+       there is signed proof (a clear photo of the customer-signed DO, or the customer's signature here).
+       Anything less is not "delivered": report the problem below and the order stays open for the office.
+       A partial delivery cannot be saved as delivered until IT adds per-line quantities. */
     if (deliveredCount < items.length) {
-      notes.push(`Only ${deliveredCount} of ${items.length} items are ticked.`);
+      setActionError(`Only ${deliveredCount} of ${items.length} items are ticked. Tick every item the customer got. If an item was not delivered, use "Delivered with issue" › Send report and do not confirm.`);
+      return;
     }
+    if (!hasSignature && !signedDoPhoto) {
+      setActionError('Take a clear photo of the signed DO and tick "One photo shows the signed DO", or ask the customer to sign above. If the customer will not sign, use "Delivered with issue" › Send report.');
+      return;
+    }
+    const notes: string[] = [];
     /* NAMED, NOT REFUSED. A customer can decline to sign and a phone can be
        denied a location fix indoors — the server already treats a bad reading
        as droppable rather than fatal, so blocking the close here would be
@@ -450,6 +461,12 @@ export function MobilePOD({ docNo, companyCode = null, onBack, onDone }: { docNo
             <div style={{ margin: "18px 0 0" }}>
               <FieldPhotos api={photos} disabled={busy || delivered} title="Delivery photos" />
             </div>
+            {!delivered && (
+              <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, fontSize: 12.5, color: "var(--ink)" }}>
+                <input type="checkbox" checked={signedDoPhoto} disabled={busy} onChange={(e) => setSignedDoPhoto(e.target.checked)} />
+                One photo shows the signed DO
+              </label>
+            )}
 
             {/* Customer signature — design signature pad (canvas keeps the real capture). */}
             <div className="fld-l" style={{ margin: "18px 0 8px" }}>Customer signature</div>
@@ -500,9 +517,9 @@ export function MobilePOD({ docNo, companyCode = null, onBack, onDone }: { docNo
                   <DeliveryIssueForm value={issueDraft} onChange={setIssueDraft} disabled={busy} />
                   <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                     <button type="button" className="btn-ghost" disabled={busy} onClick={() => { setIssueOn(false); setIssueDraft(EMPTY_ISSUE_DRAFT); }} style={{ flex: 1 }}>No problem</button>
-                    {delivered && <button type="button" className="btn" disabled={busy} onClick={sendIssueOnly} style={{ flex: 1 }}>{busy ? "Sending…" : "Send report"}</button>}
+                    <button type="button" className="btn" disabled={busy} onClick={sendIssueOnly} style={{ flex: 1 }}>{busy ? "Sending…" : "Send report"}</button>
                   </div>
-                  {!delivered && <div style={{ fontSize: 11, color: "var(--mut)", marginTop: 8 }}>The delivery is still recorded as delivered; the office gets a service case with your photos.</div>}
+                  {!delivered && <div style={{ fontSize: 11, color: "var(--mut)", marginTop: 8 }}>Send report only: the delivery stays open and the office follows up. Confirm delivered only if the customer got every item.</div>}
                 </div>
               )
             )}

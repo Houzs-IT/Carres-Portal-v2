@@ -196,6 +196,9 @@ describe("MobilePOD — the customer's signature reaches the payload", () => {
     expect(screen.getByText("Signed")).toBeTruthy();
 
     await attachPhoto(container);
+    /* Carres rule (28 Dec 2026): every item ticked + signed-DO proof before Confirm. */
+    { const t = screen.getAllByText(/AKEMI-QD/)[0]; if (!t.closest(".card")?.querySelector("svg")) fireEvent.click(t); }
+    { const box = screen.queryByLabelText("One photo shows the signed DO") as HTMLInputElement | null; if (box && !box.checked) fireEvent.click(box); }
     fireEvent.click(screen.getByText("Confirm delivered →"));
 
     await waitFor(() => expect(authedFetch).toHaveBeenCalled());
@@ -224,6 +227,9 @@ describe("MobilePOD — the customer's signature reaches the payload", () => {
     expect(screen.getByText("Ask the customer to sign above")).toBeTruthy();
 
     await attachPhoto(container);
+    /* Carres rule (28 Dec 2026): every item ticked + signed-DO proof before Confirm. */
+    { const t = screen.getAllByText(/AKEMI-QD/)[0]; if (!t.closest(".card")?.querySelector("svg")) fireEvent.click(t); }
+    { const box = screen.queryByLabelText("One photo shows the signed DO") as HTMLInputElement | null; if (box && !box.checked) fireEvent.click(box); }
     fireEvent.click(screen.getByText("Confirm delivered →"));
 
     await waitFor(() => expect(authedFetch).toHaveBeenCalled());
@@ -245,10 +251,33 @@ describe("MobilePOD — the customer's signature reaches the payload", () => {
     expect(screen.getByText("Ask the customer to sign above")).toBeTruthy();
 
     await attachPhoto(container);
+    /* Carres rule (28 Dec 2026): every item ticked + signed-DO proof before Confirm. */
+    { const t = screen.getAllByText(/AKEMI-QD/)[0]; if (!t.closest(".card")?.querySelector("svg")) fireEvent.click(t); }
+    { const box = screen.queryByLabelText("One photo shows the signed DO") as HTMLInputElement | null; if (box && !box.checked) fireEvent.click(box); }
     fireEvent.click(screen.getByText("Confirm delivered →"));
 
     await waitFor(() => expect(authedFetch).toHaveBeenCalled());
     expect(sentBody()).not.toHaveProperty("signatureData");
+  });
+
+  it("Carres: refuses to close while an item is not ticked, and sends nothing", async () => {
+    const { container } = wrap();
+    await attachPhoto(container);
+    { const box = screen.queryByLabelText("One photo shows the signed DO") as HTMLInputElement | null; if (box && !box.checked) fireEvent.click(box); }
+    fireEvent.click(screen.getByText("Confirm delivered →"));
+    expect(await screen.findByText(/Only 0 of 1 items are ticked/)).toBeTruthy();
+    const writes = (authedFetch.mock.calls as Array<[string, RequestInit | undefined]>).filter(([, init]) => init?.method && init.method !== "GET");
+    expect(writes).toEqual([]);
+  });
+
+  it("Carres: refuses to close with no signed DO photo and no signature, and sends nothing", async () => {
+    const { container } = wrap();
+    await attachPhoto(container);
+    { const t = screen.getAllByText(/AKEMI-QD/)[0]; if (!t.closest(".card")?.querySelector("svg")) fireEvent.click(t); }
+    fireEvent.click(screen.getByText("Confirm delivered →"));
+    expect(await screen.findByText(/Take a clear photo of the signed DO/)).toBeTruthy();
+    const writes = (authedFetch.mock.calls as Array<[string, RequestInit | undefined]>).filter(([, init]) => init?.method && init.method !== "GET");
+    expect(writes).toEqual([]);
   });
 
   it("refuses to close a delivery without a photo, and sends nothing", async () => {
@@ -257,6 +286,9 @@ describe("MobilePOD — the customer's signature reaches the payload", () => {
     wrap();
     // The re-list of photos uploaded before a reload finds none.
     await waitFor(() => expect(screen.queryByText(/Checking for photos you already uploaded/)).toBeNull());
+    /* Carres rule (28 Dec 2026): every item ticked + signed-DO proof before Confirm. */
+    { const t = screen.getAllByText(/AKEMI-QD/)[0]; if (!t.closest(".card")?.querySelector("svg")) fireEvent.click(t); }
+    { const box = screen.queryByLabelText("One photo shows the signed DO") as HTMLInputElement | null; if (box && !box.checked) fireEvent.click(box); }
     fireEvent.click(screen.getByText("Confirm delivered →"));
     expect(await screen.findByText(/Take a POD photo first/)).toBeTruthy();
     // Nothing WRITTEN (the screen's reads, e.g. the DO's reported issues, may run).
@@ -272,6 +304,9 @@ describe("MobilePOD — the customer's signature reaches the payload", () => {
     wrap();
     expect(await screen.findByText("Uploaded")).toBeTruthy();
     expect(listFieldPhotos).toHaveBeenCalledWith("do:do-uuid-1");
+    /* Carres rule (28 Dec 2026): every item ticked + signed-DO proof before Confirm. */
+    { const t = screen.getAllByText(/AKEMI-QD/)[0]; if (!t.closest(".card")?.querySelector("svg")) fireEvent.click(t); }
+    { const box = screen.queryByLabelText("One photo shows the signed DO") as HTMLInputElement | null; if (box && !box.checked) fireEvent.click(box); }
     fireEvent.click(screen.getByText("Confirm delivered →"));
     await waitFor(() => expect(authedFetch).toHaveBeenCalled());
     expect(sentBody().podKey).toBe("slips/2026/11/before-reload.jpg");
