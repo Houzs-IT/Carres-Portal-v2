@@ -856,7 +856,7 @@ export const Mrp = () => {
     <div className="space-y-4">
       <PageHeader dense
         // Carres: the full name, owner 16 Nov 2026
-        title="Material Resource Planning · Stock Status Report"
+        title="MRP · Stock Status"
         actions={
           <>
             {/* Group 1 — VIEW SWITCH: segmented toggle, one connected control with
@@ -990,7 +990,20 @@ export const Mrp = () => {
 
       {/* Filters — switchable date basis drives the window; Warehouse over
           Category on the right. Category sub-filter only on the General tab. */}
-      <div className={styles.filterRow}>
+      {/* Carres list look (28 Dec 2026): the filters sit in the table's own toolbar (toolbarLead), as on Sales Orders. */}
+      {/* Report table — the shared DataTable. Top-level rows are Models / SOs /
+          colour variants (the `columns` above); the Model -> Variant -> SO
+          drilldown renders inside expandable.render (ModelDrilldown). Frozen
+          header, per-column funnel filters, sort, column show/hide, CSV export
+          and Reset layout all come from DataTable — the parity the owner asked
+          for, and the freeze that never worked on the hand-built table. */}
+      <DataTable<ModelGroup>
+        tableId="mrp"
+        documentLabel="MRP · Stock Status"
+        /* Fixed column widths (owner 2026-09-11): resizing a column grows only
+           that column and scrolls horizontally, instead of squeezing the others. */
+        fixedColumnWidths
+        toolbarLead={<div className={styles.filterRow} style={{ margin: 0 }}>
         {/* Search (owner 2026-09-11) moved into the DataTable toolbar (its
             `search` slot) so it sits with the column funnels / Reset, like every
             other list. Still client-side narrowing of the current tab — the
@@ -1042,20 +1055,7 @@ export const Mrp = () => {
           </select>
         </label>
         {/* Category sub-filter removed — each tab IS its own category now (M1). */}
-      </div>
-
-      {/* Report table — the shared DataTable. Top-level rows are Models / SOs /
-          colour variants (the `columns` above); the Model -> Variant -> SO
-          drilldown renders inside expandable.render (ModelDrilldown). Frozen
-          header, per-column funnel filters, sort, column show/hide, CSV export
-          and Reset layout all come from DataTable — the parity the owner asked
-          for, and the freeze that never worked on the hand-built table. */}
-      <DataTable<ModelGroup>
-        tableId="mrp"
-        documentLabel="MRP · Stock Status"
-        /* Fixed column widths (owner 2026-09-11): resizing a column grows only
-           that column and scrolls horizontally, instead of squeezing the others. */
-        fixedColumnWidths
+        </div>}
         columns={columns}
         rows={data ? displayModels : null}
         loading={q.isLoading}
