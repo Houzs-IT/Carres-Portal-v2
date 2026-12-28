@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carresQueueOf, queueWeekLabel, weekStart, type QueueInput } from './deliveryQueues';
+import { carresQueueOf, earliestOpenLegByCase, queueWeekLabel, serviceTripQueueOf, weekStart, type QueueInput } from './deliveryQueues';
 
 const today = '2026-12-28'; // Monday
 const base: QueueInput = { row_type: 'so', status: 'IN_PRODUCTION', region: 'KL', customer_state: 'Selangor', remaining_qty: 1, delivery_orders: [] };
@@ -41,5 +41,24 @@ describe('Carres Delivery Planning queues (Master Delivery tab bars)', () => {
   it('service / manual rows and cancelled orders are not in the queues', () => {
     expect(carresQueueOf({ ...base, row_type: 'assr' }, today)).toBeNull();
     expect(carresQueueOf({ ...base, status: 'CANCELLED' }, today)).toBeNull();
+  });
+});
+
+describe('Service Trips (Master Service Trip tab)', () => {
+  const rows = [
+    { assr_id: 9, job_kind: 'customer_pickup', delivery_state: 'PENDING_SCHEDULE', amended_delivery_date: null },
+    { assr_id: 9, job_kind: 'inspection', delivery_state: 'PENDING_SCHEDULE', amended_delivery_date: '2027-01-04' },
+    { assr_id: 9, job_kind: 'delivery', delivery_state: 'PENDING_SCHEDULE', amended_delivery_date: null },
+  ];
+  const open = earliestOpenLegByCase(rows);
+  const q = (i: number) => serviceTripQueueOf(rows[i]!, today, (open.get(9) ?? Infinity) < ({ customer_pickup: 1, inspection: 2, delivery: 3 } as Record<string, number>)[rows[i]!.job_kind]!);
+  it('trip 1 needs a date; trips 2 and 3 wait for it, even with a date', () => {
+    expect(q(0)).toBe('TRIP_NEED_DATE');
+    expect(q(1)).toBe('TRIP_WAITING');
+    expect(q(2)).toBe('TRIP_WAITING');
+  });
+  it('date passed and not done → Follow up; delivered → Done', () => {
+    expect(serviceTripQueueOf({ amended_delivery_date: '2026-12-20' }, today, false)).toBe('TRIP_FOLLOW_UP');
+    expect(serviceTripQueueOf({ delivery_state: 'DELIVERED' }, today, true)).toBe('TRIP_DONE');
   });
 });

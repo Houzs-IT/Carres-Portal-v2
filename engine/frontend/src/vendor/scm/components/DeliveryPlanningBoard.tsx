@@ -23,7 +23,7 @@
 import { soBalanceAlert } from '../../../carres/soWorkView';
 import { usePrompt } from './PromptDialog';
 import { DEFAULT_CARRES_DELIVERY, orderStorageFee, useCarresDeliverySettings } from '../../../carres/deliveryRules';
-import { CARRES_QUEUE_HINT, CARRES_QUEUE_LABEL, CARRES_QUEUE_ORDER, carresQueueOf, custEtaOf, hasBalance, logisticEtaOf, queueWeekLabel, type CarresQueue } from '../../../carres/deliveryQueues';
+import { CARRES_QUEUE_HINT, CARRES_QUEUE_LABEL, CARRES_QUEUE_ORDER, carresQueueOf, custEtaOf, earliestOpenLegByCase, serviceTripQueueOf, TRIP_ORDER, hasBalance, logisticEtaOf, queueWeekLabel, type CarresQueue } from '../../../carres/deliveryQueues';
 import { useSoExtrasByDoc } from '../../../carres/soExtras';
 import { useAuth } from '../../../auth/AuthContext';
 import { carresDateText } from '../../../carres/carresDate';
@@ -1096,7 +1096,13 @@ export function DeliveryPlanningBoard({
   const queueByKey = useMemo(() => {
     const m = new Map<string, CarresQueue | null>();
     if (!carresOn) return m;
+    const openLeg = earliestOpenLegByCase(orders.filter((o) => o.row_type === 'assr'));
     for (const o of orders) {
+      if (o.row_type === 'assr') {  // Service Trip rows: their own queues, later trips wait for earlier ones
+        const rank = TRIP_ORDER[o.job_kind ?? ''] ?? 9;
+        m.set(rowIdOf(o), serviceTripQueueOf(o, todayMyt, o.assr_id != null && (openLeg.get(o.assr_id) ?? Infinity) < rank));
+        continue;
+      }
       const x = soExtras.byDoc[o.so_doc_no];
       m.set(rowIdOf(o), carresQueueOf({ ...o, stockEta: x?.stockEta ?? null }, todayMyt, carresSettings.urgentDays));
     }

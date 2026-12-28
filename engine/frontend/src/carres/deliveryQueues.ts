@@ -9,11 +9,14 @@
 export type CarresQueue =
   | 'URGENT' | 'OUTSTATION' | 'THIS_WEEK' | 'NEXT_WEEK' | 'LATER'
   | 'TO_BOOK' | 'WAITING_STOCK' | 'WAITING_NO_ETA'
-  | 'IN_TRANSIT' | 'TO_VERIFY' | 'COMPLETED';
+  | 'IN_TRANSIT' | 'TO_VERIFY' | 'COMPLETED'
+  /* Service Trips (Master "Service Trip" tab): one row per Service Case leg. */
+  | 'TRIP_NEED_DATE' | 'TRIP_SCHEDULED' | 'TRIP_FOLLOW_UP' | 'TRIP_WAITING' | 'TRIP_DONE';
 
 export const CARRES_QUEUE_ORDER: CarresQueue[] = [
   'URGENT', 'OUTSTATION', 'THIS_WEEK', 'NEXT_WEEK', 'LATER', 'TO_BOOK',
   'WAITING_STOCK', 'WAITING_NO_ETA', 'IN_TRANSIT', 'TO_VERIFY', 'COMPLETED',
+  'TRIP_NEED_DATE', 'TRIP_FOLLOW_UP', 'TRIP_SCHEDULED', 'TRIP_WAITING', 'TRIP_DONE',
 ];
 
 export const CARRES_QUEUE_LABEL: Record<CarresQueue, string> = {
@@ -28,6 +31,11 @@ export const CARRES_QUEUE_LABEL: Record<CarresQueue, string> = {
   IN_TRANSIT: 'Dispatched / In Transit',
   TO_VERIFY: 'Delivered · To Check',
   COMPLETED: 'Delivery Completed',
+  TRIP_NEED_DATE: 'Service Trip · Need date',
+  TRIP_FOLLOW_UP: 'Service Trip · Follow up',
+  TRIP_SCHEDULED: 'Service Trip · Scheduled',
+  TRIP_WAITING: 'Service Trip · Waiting earlier trip',
+  TRIP_DONE: 'Service Trip · Done',
 };
 
 /** One plain line under the queue name: what the PIC does next (Primary 5 English). */
@@ -43,6 +51,11 @@ export const CARRES_QUEUE_HINT: Record<CarresQueue, string> = {
   IN_TRANSIT: 'Goods left KLG. Wait for signed DO',
   TO_VERIFY: 'Check the signed DO and photos',
   COMPLETED: 'Done',
+  TRIP_NEED_DATE: 'Ask logistic for a date',
+  TRIP_FOLLOW_UP: 'Date passed. Done already?',
+  TRIP_SCHEDULED: 'Date given by logistic',
+  TRIP_WAITING: 'Earlier trip of this case not done yet',
+  TRIP_DONE: 'Trip done. Case closes only when the customer says fixed',
 };
 
 /** The facts the queue needs (a subset of the Delivery Planning row + the order's Stock ETA). */
@@ -136,3 +149,35 @@ export function queueWeekLabel(q: QueueInput, queue: CarresQueue | null): string
 
 /** Payment Outstanding: a balance is still owed (a filter across the queues). */
 export const hasBalance = (q: QueueInput) => (balanceOf(q) ?? 0) > 0;
+
+/* ── Service Trips ─────────────────────────────────────────────────────────────────────────────
+   A Service Case has up to three legs, in this order: customer pickup → inspection → delivery
+   (the board's job_kind). A later trip waits until every earlier trip of the same case is done. */
+export const TRIP_ORDER: Record<string, number> = { customer_pickup: 1, inspection: 2, delivery: 3 };
+
+export type TripInput = {
+  job_kind?: string | null;
+  delivery_state?: string | null;
+  amended_delivery_date?: string | null;
+  trip_date?: string | null;
+};
+
+/** The queue of one Service Case leg. `earlierOpen` = an earlier leg of the same case is not done. */
+export function serviceTripQueueOf(t: TripInput, today: string, earlierOpen: boolean): CarresQueue {
+  if ((t.delivery_state ?? '').toUpperCase() === 'DELIVERED') return 'TRIP_DONE';
+  if (earlierOpen) return 'TRIP_WAITING';
+  const d = day(t.trip_date) ?? day(t.amended_delivery_date);
+  if (!d) return 'TRIP_NEED_DATE';
+  return d < today ? 'TRIP_FOLLOW_UP' : 'TRIP_SCHEDULED';
+}
+
+/** For each case, the rank of its earliest leg that is not done (Infinity when all are done). */
+export function earliestOpenLegByCase(rows: Array<TripInput & { assr_id?: number | null }>): Map<number, number> {
+  const m = new Map<number, number>();
+  for (const r of rows) {
+    if (r.assr_id == null || (r.delivery_state ?? '').toUpperCase() === 'DELIVERED') continue;
+    const rank = TRIP_ORDER[r.job_kind ?? ''] ?? 9;
+    m.set(r.assr_id, Math.min(m.get(r.assr_id) ?? Infinity, rank));
+  }
+  return m;
+}
