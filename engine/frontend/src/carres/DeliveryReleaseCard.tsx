@@ -2,7 +2,7 @@
    Shown on the Delivery Order. "Confirm" (Draft → Loaded) is the hand-over, so the page
    disables it while any red word is left. Only the COO may let a balance go unpaid; the
    release is kept with its reason. The backend must also refuse the hand-over (IT). */
-import { custEtaOf, logisticEtaOf } from './deliveryQueues';
+import { custEtaOf, goodsBalanceOf, logisticEtaOf } from './deliveryQueues';
 import { useState } from 'react';
 import { useDeliveryPlanning } from '../vendor/scm/lib/delivery-planning-queries';
 import {
@@ -32,7 +32,7 @@ export function useCarresRelease(h: DoLike | null, items: ItemLike[]) {
   const until = h?.delivered_at ? h.delivered_at.slice(0, 10) : todayMyt();
   const fee = s ? orderStorageFee(day1, until, items.map((i) => i.item_group ?? null), s) : { sen: 0, chargeDays: 0, dayNumber: 0 };
   const balanceSen = (row?.balance_sen_live ?? row?.balance_sen ?? 0) + fee.sen;
-  const rawGoods = row ? (row.balance_sen_live ?? row.balance_sen ?? null) : null;
+  const rawGoods = row ? goodsBalanceOf(row) : null; // no order amount = not checked
   const obligationKey = row ? obligationKeyOf(row.so_doc_no, rawGoods, custEtaOf(row), logisticEtaOf(row)) : null;
   const releasedIn = release.data ? { by: release.data.released_by ?? '', reason: release.data.reason, balanceSen: release.data.balance_sen, obligationKey: release.data.obligation_key ?? null } : null;
   const covered = releaseCovers({ released: releasedIn, obligationKey, balanceSen });
@@ -44,7 +44,7 @@ export function useCarresRelease(h: DoLike | null, items: ItemLike[]) {
   else if (dp.isError) problems = ['Order not checked: Delivery Planning could not load'];
   else if (!row) problems = ['Order not checked: not on Delivery Planning'];
   else {
-    const rawBalance = row.balance_sen_live ?? row.balance_sen;
+    const rawBalance = goodsBalanceOf(row);
     const stock = (row.stock_status ?? '').toUpperCase();
     problems = releaseProblems({
       balanceSen: typeof rawBalance === 'number' ? rawBalance + fee.sen : null,

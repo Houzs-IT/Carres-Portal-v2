@@ -79,6 +79,8 @@ export type QueueInput = {
   delivery_orders?: Array<{ status: string }> | null;
   balance_sen?: number | null;
   balance_sen_live?: number | null;
+  /** Order amount. An order with no amount (0) has no payment to check: never shown as paid. */
+  local_total_sen?: number | null;
   /** Earliest PO date still to land for a line that is not ready (null = no Stock ETA). */
   stockEta?: string | null;
   /** The board's own state and old delivery marks (imported orders carry these without a DO). */
@@ -117,6 +119,8 @@ export const logisticEtaOf = (q: QueueInput) => day(q.trip_date) ?? day(q.amende
 /** Cust. ETA in force: the customer's new date when they asked for one, else the first date. */
 export const custEtaOf = (q: QueueInput) => day(q.amend_date_from_customer) ?? day(q.customer_delivery_date);
 export const balanceOf = (q: QueueInput) => q.balance_sen_live ?? q.balance_sen ?? null;
+/** Goods balance to collect: null (not checked) when it cannot be read or the order has no amount. */
+export const goodsBalanceOf = (q: QueueInput) => ((q.local_total_sen ?? 1) <= 0 ? null : balanceOf(q));
 
 /**
  * Which queue an order sits in today. Shipping is never delivery: an order whose DO has left KLG
@@ -169,7 +173,7 @@ export function queueWeekLabel(q: QueueInput, queue: CarresQueue | null): string
 /** Payment Outstanding (a filter across the queues): goods balance owed, a storage fee owed, or the payment
  *  could not be checked. Unknown is shown, never treated as paid. */
 export const hasBalance = (q: QueueInput, storageSen = 0) => {
-  const b = balanceOf(q);
+  const b = goodsBalanceOf(q);
   return b == null || b > 0 || storageSen > 0;
 };
 
@@ -193,8 +197,8 @@ export function nextStepText(q: QueueInput, queue: CarresQueue | null, today: st
   const left = q.remaining_qty ?? 0;
   if (delivered > 0 && left > 0) parts.push(`Part delivered: ${left} left`);
   if (!['COMPLETED', 'RECONCILE'].includes(queue) && (q.row_type ?? 'so') === 'so') {
-    const b = balanceOf(q);
-    if (b == null) parts.push('Payment not checked');
+    const b = goodsBalanceOf(q);
+    if (b == null) parts.push((q.local_total_sen ?? 1) <= 0 ? 'Order has no amount' : 'Payment not checked');
     else if (b + storageSen > 0) parts.push(`Collect ${rmText(b + storageSen)}`);
   }
   return parts.join(' · ');

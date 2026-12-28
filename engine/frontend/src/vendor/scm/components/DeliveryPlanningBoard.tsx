@@ -24,7 +24,7 @@ import { soBalanceAlert } from '../../../carres/soWorkView';
 import { usePrompt } from './PromptDialog';
 import { CARRES_DEFAULT_LAYOUT } from '../lib/deliveryPlanningLayouts';
 import { DEFAULT_CARRES_DELIVERY, orderStorageFee, useCarresDeliverySettings } from '../../../carres/deliveryRules';
-import { CARRES_QUEUE_HINT, CARRES_QUEUE_LABEL, CARRES_QUEUE_ORDER, carresQueueOf, custEtaOf, earliestOpenLegByCase, serviceTripQueueOf, TRIP_ORDER, hasBalance, logisticEtaOf, nextStepText, queueWeekLabel, type CarresQueue } from '../../../carres/deliveryQueues';
+import { CARRES_QUEUE_HINT, CARRES_QUEUE_LABEL, CARRES_QUEUE_ORDER, carresQueueOf, custEtaOf, earliestOpenLegByCase, serviceTripQueueOf, TRIP_ORDER, hasBalance, goodsBalanceOf, logisticEtaOf, nextStepText, queueWeekLabel, type CarresQueue } from '../../../carres/deliveryQueues';
 import { useSoExtrasByDoc } from '../../../carres/soExtras';
 import { useAuth } from '../../../auth/AuthContext';
 import { carresDateText } from '../../../carres/carresDate';
@@ -1887,7 +1887,8 @@ export function DeliveryPlanningBoard({
        balance and the storage fee are both 0 (Finance verification of slips is backend item M3). */
     const payState = (o: PlanningOrder) => {
       if (o.row_type !== 'so') return '';
-      const b = o.balance_sen_live ?? o.balance_sen ?? null;
+      if ((o.local_total_sen ?? 0) <= 0) return 'No amount';
+      const b = goodsBalanceOf(o);
       if (b == null) return 'Not checked';
       const d = payBy(o);
       if (b + feeOf(o).sen <= 0) return 'Paid';
@@ -1998,11 +1999,12 @@ export function DeliveryPlanningBoard({
         key: 'goods_balance', label: 'Goods Balance', width: 120,
         accessor: (o) => {
           if (o.row_type !== 'so') return <NotApplicable />;
-          const b = o.balance_sen_live ?? o.balance_sen ?? null;
+          if ((o.local_total_sen ?? 0) <= 0) return <span className="text-err">No amount</span>;
+          const b = goodsBalanceOf(o);
           return b == null ? <span className="text-err">Not checked</span> : b > 0 ? fmtSen(b) : <span className="text-ink-muted">Paid</span>;
         },
-        numberValue: (o) => (o.balance_sen_live ?? o.balance_sen ?? 0) / 100,
-        exportValue: (o) => { const b = o.balance_sen_live ?? o.balance_sen ?? null; return b == null ? 'Not checked' : (b / 100).toFixed(2); },
+        numberValue: (o) => (goodsBalanceOf(o) ?? 0) / 100,
+        exportValue: (o) => { if ((o.local_total_sen ?? 0) <= 0) return 'No amount'; const b = goodsBalanceOf(o); return b == null ? 'Not checked' : (b / 100).toFixed(2); },
       },
       {
         key: 'payment_status', label: 'Payment', width: 120, groupable: true,

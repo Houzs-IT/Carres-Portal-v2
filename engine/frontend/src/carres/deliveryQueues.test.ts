@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carresQueueOf, earliestOpenLegByCase, nextStepText, queueWeekLabel, serviceTripQueueOf, weekStart, type QueueInput } from './deliveryQueues';
+import { carresQueueOf, earliestOpenLegByCase, hasBalance, nextStepText, queueWeekLabel, serviceTripQueueOf, weekStart, type QueueInput } from './deliveryQueues';
 
 const today = '2026-12-28'; // Monday
 const base: QueueInput = { row_type: 'so', status: 'IN_PRODUCTION', region: 'KL', customer_state: 'Selangor', remaining_qty: 1, delivery_orders: [] };
@@ -84,5 +84,13 @@ describe('one delivery lifecycle (28 Dec 2026)', () => {
   it('Next Step names the real problem and the money', () => {
     expect(nextStepText({ ...base, balance_sen: 5000 }, 'URGENT', today)).toMatch(/Stock ready.*Book logistic · Collect RM50.00/);
     expect(nextStepText({ ...base, balance_sen: null }, 'TO_BOOK', today)).toMatch(/Payment not checked/);
+  });
+});
+
+describe('order with no amount', () => {
+  it('is never shown as paid', () => {
+    const o: QueueInput = { row_type: 'so', local_total_sen: 0, balance_sen: 0 };
+    expect(hasBalance(o)).toBe(true);
+    expect(nextStepText(o, 'TO_BOOK', today)).toMatch(/Order has no amount/);
   });
 });
