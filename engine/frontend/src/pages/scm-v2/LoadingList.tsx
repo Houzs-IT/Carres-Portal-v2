@@ -138,15 +138,16 @@ export const LoadingList = () => {
               key={f.key}
               type="button"
               onClick={() => setStatus(f.key)}
-              className={`rounded px-3 py-1.5 text-sm font-medium transition ${
-                status === f.key ? 'bg-accent text-white' : 'text-ink-secondary hover:text-ink'
+              /* Carres list look: the same dark status pill as Sales Orders. */
+              className={`rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition ${
+                status === f.key ? 'bg-ink text-white' : 'text-ink-secondary hover:text-ink'
               }`}
             >
               {f.label}
             </button>
           ))}
         </div>
-        <div className="relative min-w-[220px] flex-1">
+        <div className="relative w-[288px]">
           <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-secondary" />
           <input
             value={search}
