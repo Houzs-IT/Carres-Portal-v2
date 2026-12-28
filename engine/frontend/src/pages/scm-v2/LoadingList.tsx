@@ -8,6 +8,10 @@
 // screen is the queue that tells them what to scan. Backed by GET
 // /api/scm/loading-list, whose payload carries no money by construction
 // (backend routes/loading-list.ts).
+import type { ReactNode } from 'react';
+import { useDeliveryPlanning, type PlanningOrder } from '../../vendor/scm/lib/delivery-planning-queries';
+import { releaseProblems, useDeliveryRelease } from '../../carres/deliveryRules';
+import { carresDateText } from '../../carres/carresDate';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -57,10 +61,48 @@ const useLoadingList = (status: StatusFilter) =>
     staleTime: 20_000,
   });
 
+/* Carres (28 Dec 2026): each DO's order on Delivery Planning, by DO number — for the logistic company and
+   the release check, so the warehouse sees whether the goods may go before scanning. */
+function useDpRowByDo() {
+  const dp = useDeliveryPlanning({});
+  return useMemo(() => {
+    const m = new Map<string, PlanningOrder>();
+    for (const o of dp.data?.orders ?? []) for (const d of o.delivery_orders ?? []) if (d.do_number) m.set(d.do_number, o);
+    return { byDo: m, loading: dp.isLoading, error: dp.isError };
+  }, [dp.data, dp.isLoading, dp.isError]);
+}
+
+function useLoadingRelease(row: PlanningOrder | undefined, loading: boolean): string[] | null {
+  const release = useDeliveryRelease(row?.so_doc_no);
+  if (loading || release.isLoading) return null;
+  if (!row) return ['Release not checked: order not on Delivery Planning'];
+  const bal = row.balance_sen_live ?? row.balance_sen;
+  const stock = (row.stock_status ?? '').toUpperCase();
+  return releaseProblems({
+    balanceSen: typeof bal === 'number' ? bal : null,
+    released: release.data ? { by: release.data.released_by ?? '', reason: release.data.reason, balanceSen: release.data.balance_sen } : null,
+    allLinesReady: stock === 'READY' ? true : stock === 'PENDING' ? false : null,
+    address: row.address ?? '', phone: row.phone ?? '',
+  });
+}
+
+function LoadingReleaseLine({ problems }: { problems: string[] | null }) {
+  if (problems === null) return <span className="text-ink-secondary">Checking release…</span>;
+  return problems.length === 0
+    ? <span className="font-semibold text-[var(--success,#2f7d4f)]">Release OK</span>
+    : <span className="font-semibold text-err">Do not load: {problems.join(' · ')}</span>;
+}
+
+/* One DO card's release state, shared by its line and its Scan button (the button waits for "Release OK"). */
+function WithRelease({ row, loading, children }: { row: PlanningOrder | undefined; loading: boolean; children: (p: string[] | null) => ReactNode }) {
+  return <>{children(useLoadingRelease(row, loading))}</>;
+}
+
 export const LoadingList = () => {
   const [status, setStatus] = useState<StatusFilter>('to_load');
   const [search, setSearch] = useState('');
   const listQ = useLoadingList(status);
+  const dpByDo = useDpRowByDo();
 
   const rows = useMemo(() => {
     const all = listQ.data?.deliveryOrders ?? [];
@@ -123,8 +165,19 @@ export const LoadingList = () => {
       )}
 
       <div className="space-y-3">
-        {rows.map((d) => (
-          <article key={d.id} className="overflow-hidden rounded-md border border-line bg-surface">
+        {rows.map((d, i) => {
+          const day = (d.expected_delivery_at ?? d.customer_delivery_date ?? '').slice(0, 10);
+          const prevDay = i > 0 ? (rows[i - 1]!.expected_delivery_at ?? rows[i - 1]!.customer_delivery_date ?? '').slice(0, 10) : null;
+          const dpRow = dpByDo.byDo.get(d.do_number);
+          return (
+          <div key={d.id} className="space-y-2">
+          {day !== prevDay && (
+            <div className="border-l-4 border-ink pl-2 pt-2 text-[12px] font-semibold uppercase tracking-wide text-ink">
+              {day ? `Pickup ${carresDateText(day)}` : 'No pickup date'} · {rows.filter((x) => (x.expected_delivery_at ?? x.customer_delivery_date ?? '').slice(0, 10) === day).length} DO
+            </div>
+          )}
+          <WithRelease row={dpRow} loading={dpByDo.loading}>{(problems) => (
+          <article className="overflow-hidden rounded-md border border-line bg-surface">
             {/* Header row */}
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
               <div className="min-w-0">
@@ -141,12 +194,13 @@ export const LoadingList = () => {
                     <CalendarDays size={12} /> {fmtDate(d.customer_delivery_date ?? d.expected_delivery_at)}
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <Truck size={12} /> {d.lorry_plate ?? '—'}
+                    <Truck size={12} /> {dpRow?.logistic_company ? `${dpRow.logistic_company} · ` : ''}{d.lorry_plate ?? '—'}
                     {d.crew_driver_name ? ` · ${d.crew_driver_name}` : ''}
                   </span>
                 </div>
+                <div className="mt-1 text-xs"><LoadingReleaseLine problems={problems} /></div>
               </div>
-              {(d.status ?? '').toUpperCase() === 'DRAFT' && (
+              {(d.status ?? '').toUpperCase() === 'DRAFT' && problems !== null && problems.length === 0 && (
                 <Link
                   to={`/scm/do-load?id=${d.id}`}
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-accent bg-accent/5 px-3 py-1.5 text-sm font-medium text-accent hover:bg-accent/10"
@@ -161,7 +215,7 @@ export const LoadingList = () => {
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-ink-secondary">
                   <th className="px-4 py-1.5 font-medium">Item</th>
-                  <th className="px-4 py-1.5 text-right font-medium">Qty</th>
+                  <th className="px-4 py-1.5 text-left font-medium">Qty</th>
                 </tr>
               </thead>
               <tbody>
@@ -182,7 +236,7 @@ export const LoadingList = () => {
                         </div>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-2 text-right font-mono">
+                    <td className="whitespace-nowrap px-4 py-2 text-left font-mono">
                       {l.qty ?? 0}
                       {l.uom ? <span className="ml-1 text-xs text-ink-secondary">{l.uom}</span> : ''}
                     </td>
@@ -191,7 +245,10 @@ export const LoadingList = () => {
               </tbody>
             </table>
           </article>
-        ))}
+          )}</WithRelease>
+          </div>
+          );
+        })}
       </div>
     </div>
   );
