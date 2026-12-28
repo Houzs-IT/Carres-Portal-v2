@@ -6,23 +6,23 @@ describe('storage fee (Handbook 24 Dec 2026)', () => {
     const f = storageFee('2026-10-01', '2026-10-25', 'SOFA');
     expect(f.dayNumber).toBe(25);
     expect(f.chargeDays).toBe(4);
-    expect(rm(f.sen)).toBe('RM57.14');
+    expect(rm(f.sen)).toBe('RM 57.14');
   });
   it('free and waived days cost nothing (day 21)', () => {
     expect(storageFee('2026-10-01', '2026-10-21', 'MATTRESS_BED').sen).toBe(0);
   });
   it('mattress day 22 is RM150 ÷ 30', () => {
-    expect(rm(storageFee('2026-10-01', '2026-10-22', 'MATTRESS_BED').sen)).toBe('RM5.00');
+    expect(rm(storageFee('2026-10-01', '2026-10-22', 'MATTRESS_BED').sen)).toBe('RM 5.00');
   });
   it('mattress plus bed frame under one Ref is ONE charge', () => {
     expect(storageGroupOf('Bedframe')).toBe('MATTRESS_BED');
     const f = orderStorageFee('2026-10-01', '2026-10-25', ['Mattress', 'Bedframe', 'Bedframe']);
-    expect(rm(f.sen)).toBe('RM20.00'); // 4 days × RM5.00, not twice
+    expect(rm(f.sen)).toBe('RM 20.00'); // 4 days × RM5.00, not twice
   });
   it('sofa plus mattress is two charges; accessories are free', () => {
     expect(storageGroupOf('Accessory')).toBeNull();
     const f = orderStorageFee('2026-10-01', '2026-10-25', ['Sofa', 'Sofa', 'Mattress', 'Accessory']);
-    expect(rm(f.sen)).toBe('RM77.14'); // Sofa 57.14 + Mattress/Bed Frame 20.00
+    expect(rm(f.sen)).toBe('RM 77.14'); // Sofa 57.14 + Mattress/Bed Frame 20.00
   });
   it('follows Settings', () => {
     const s = { ...DEFAULT_CARRES_DELIVERY, waiverDays: 0 };

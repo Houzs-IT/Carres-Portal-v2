@@ -1998,12 +1998,12 @@ export function DeliveryPlanningBoard({
       {
         key: 'storage_fee', label: 'Storage Fee', width: 120,
         accessor: (o) => { const f = feeOf(o); return f.sen > 0 ? <span>{fmtSen(f.sen)} <span className="text-ink-muted">· {f.chargeDays}d</span></span> : '—'; },
-        numberValue: (o) => feeOf(o).sen / 100, exportValue: (o) => (feeOf(o).sen / 100).toFixed(2),
+        numberValue: (o) => feeOf(o).sen / 100, exportValue: (o) => feeOf(o).sen / 100, exportFormat: 'money',
       },
       {
         key: 'to_collect', label: 'Total To Collect', width: 130,
         accessor: (o) => { const t = toCollect(o); return t > 0 ? <span className={owes(o) ? 'font-semibold' : ''}>{fmtSen(t)}</span> : '—'; },
-        numberValue: (o) => toCollect(o) / 100, exportValue: (o) => (toCollect(o) / 100).toFixed(2),
+        numberValue: (o) => toCollect(o) / 100, exportValue: (o) => toCollect(o) / 100, exportFormat: 'money',
       },
       {
         key: 'goods_balance', label: 'Goods Balance', width: 120,
@@ -2014,13 +2014,31 @@ export function DeliveryPlanningBoard({
           return b == null ? <span className="text-err">Not checked</span> : b > 0 ? fmtSen(b) : <span className="text-ink-muted">Paid</span>;
         },
         numberValue: (o) => (goodsBalanceOf(o) ?? 0) / 100,
-        exportValue: (o) => { if ((o.local_total_sen ?? 0) <= 0) return 'No amount'; const b = goodsBalanceOf(o); return b == null ? 'Not checked' : (b / 100).toFixed(2); },
+        exportValue: (o) => { const b = goodsBalanceOf(o); return b == null ? '' : b / 100; }, exportFormat: 'money',
       },
       {
         key: 'payment_status', label: 'Payment', width: 120, groupable: true,
         accessor: (o) => { const t = payState(o); return t ? <span className={t === 'Paid' ? 'text-ink-muted' : 'text-err'}>{t}</span> : <NotApplicable />; },
         searchValue: (o) => payState(o), groupValue: (o) => payState(o) || '(n/a)', exportValue: (o) => payState(o),
       },
+      /* Payment chase facts (Master Payment tab). The fields come with backend item M2; until the board sends
+         them the cell says so in grey — never an empty dash that looks like "nothing to chase". */
+      ...([
+        ['last_chased', 'Last Chased', 'last_chased_at', true],
+        ['customer_answer', 'Customer Answer', 'customer_answer', false],
+        ['promised_pay_date', 'Promised Pay Date', 'promised_pay_date', true],
+        ['next_action', 'Next Action', 'next_action', false],
+      ] as const).map(([key, label, field, isDate]): GridColumn<PlanningOrder> => ({
+        key, label, width: 140,
+        accessor: (o) => {
+          if (o.row_type !== 'so') return <NotApplicable />;
+          const rec = o as unknown as Record<string, string | null | undefined>;
+          if (!(field in rec)) return <span className="text-ink-muted">Needs IT (M2)</span>;
+          const v = rec[field];
+          return v ? (isDate ? carresDateText(v.slice(0, 10)) : v) : '—';
+        },
+        exportValue: (o) => String((o as unknown as Record<string, unknown>)[field] ?? ''),
+      })),
       {
         key: 'customer_request', label: 'Customer Request', width: 200,
         accessor: (o) => soExtras.byDoc[o.so_doc_no]?.customerNote || '—',

@@ -83,7 +83,7 @@ first Cust. ETA or the stock-ready date when Carres caused the delay (needs a fi
 legs; quotation, charge, waiver (with approver) and collected states. Test: Sofa 1 Oct → 25 Oct = RM57.14; Mattress + Bed
 Frame = one charge. Frontend: calculation and display done (SO, DO, Delivery Planning). Blocks: yes.
 
-M2. **Payment chase facts.** Backend must: Last Chased, Customer Answer, Promised Pay Date on the order (the Payment tab's
+M2. **Payment chase facts.** BLOCKS Google Sheet replacement (UAT round 2). Backend must: Last Chased, Customer Answer, Promised Pay Date on the order (the Payment tab's
 columns). Frontend: Payment Outstanding queue, Pay By, Storage Fee and Total To Collect done; chase fields wait. Blocks: no.
 
 M3. **Payment slip verified.** Backend must: per-payment "verified by PIC" flag, reversible by Finance. Blocks: yes.
@@ -119,11 +119,11 @@ the same. Backend must: deploy. Test: POD on a TEST case leaves it open; Complet
 S2. **Service Trips** (UAT P1-8). Frontend in this PR: Delivery Planning queues Need date / Follow up / Scheduled /
 Waiting earlier trip / Done; a later trip of the same case waits until earlier trips are delivered. Backend must: refuse
 scheduling a trip while an earlier trip is open; Tentative and "waiting logistic confirmation" need a field (today the
-leg has only a date). Test: one case, three trips. Blocks: no.
+leg has only a date). Test: one case, three trips. Blocks: yes (Google Sheet replacement), UAT round 2.
 
 S3. **Tasks from business events** (UAT P1-7). Backend must: one Work item per event (payment due, stock ready, trip date
 passed, case waiting confirmation) owned by the order's PIC, closed by the event itself, never duplicated. Frontend: the
-Workspace task table already reads Work. Blocks: no (Delivery Planning queues cover it until then).
+Workspace task table already reads Work. Blocks: yes (Google Sheet replacement) — UAT round 2 saw Team Work at 0 tasks.
 
 S4. **Issue Tracker** (UAT P1-9). Constitution says the Issue Tracker build is not authorised until the owner approves its
 UI. BLOCKED by governance; the Google Sheet stays in use. Blocks: yes for replacing that sheet.
@@ -150,7 +150,8 @@ not ready. Blocks: yes for leaving AutoCount, no for Operations.
 
 M5. **Customer Payment worklist** (UAT P1-5). Frontend in this PR: "Carres Payment Layout" + "Payment Outstanding" chip on
 Delivery Planning (PIC, stock, dates, balance, storage fee, total, Pay By). Chase facts wait for M2. Slip upload test
-(P1-6) is BLOCKED: file upload is not possible inside the portal frame from the test browser.
+(P1-6) is BLOCKED: file upload is not possible inside the portal frame from the test browser. Blocks: yes (Google Sheet
+replacement). 28 Dec: "No amount" / "Not checked" moved to their own chip "Payment · Check data" (still blocks release).
 
 
 O4. **Job Status values** (Pending, Done Schedule, Handed to Houzs PNG, Handed to Houzs SEL, Delivered, Delivered - Open SN,
@@ -226,6 +227,22 @@ and performance figures must count delivered-with-POD, verified, failed and part
 R6. (B) **Role testing with separate accounts** (Sales, Operations, PO Duty, GRN Duty, Warehouse, Finance, COO, logistic
 partner). Needs one TEST login per role; the role matrix (page access) exists only on the PR preview. Blocks: yes.
 
+S7. (R, UAT round 2) **Supplier return showed "Sent to Supplier" when only planned** (SVC-RTN-2612-0003 on ASSR/2612-002).
+Frontend fixed: the timeline says "Supplier return planned"; "Sent to Supplier" is only the recorded pickup date. Trip
+"Delivered" now needs proof (actual date, where the item is now, evidence) — frontend form + backend refusal in this PR
+(`assrLegProof`, `writeAssrLegStatus`), not deployed; back to "—" clears the actual date. Blocks: yes.
+
+S8. (R, UAT round 2) **Supplier-return rounds are not trips on Delivery Planning** (3 returns, 1 trip shown). Backend must emit
+each round's legs as board rows; frontend gate is ready. Spec: `docs/carres/IT-BACKEND-PACKAGE.md` S8. Blocks: yes.
+
+R7. (R, UAT round 2) **Role matrix corrections** — the account used on 28 Dec 17:30 can no longer edit roles (matrix is
+read-only for it), so these wait for someone with Manage roles: Driver and Logistic not configured; Sales Person POS = Edit
+(saved as None); Ops Exec and Ops Senior Service Cases › Settings = None; check each role's members (all show "2 members").
+Test with one TEST login per role (R6). Blocks: yes.
+
+**IT execution package:** `docs/carres/IT-BACKEND-PACKAGE.md` — deployment order, and per item: page/action, behaviour,
+API/DB, TEST steps, expected result, DB change, failure/rollback, go-live block.
+
 **Acceptance test report (28 Dec 2026, TEST records). PASS needs live evidence; unit tests are not counted.**
 
 | # | Scenario | Result | Evidence / reason |
@@ -237,15 +254,15 @@ partner). Needs one TEST login per role; the role matrix (page access) exists on
 | 5 | Outstanding payment blocks dispatch | BLOCKED | needs a DO (D1); frontend check unit-tested only |
 | 6 | Approved COO release | BLOCKED | release route not deployed (D4, D9) |
 | 7 | Logistic booking and confirmation | BLOCKED | D5, D7 not deployed |
-| 8 | DO creation | FAIL | enum do_status error (D1) |
+| 8 | DO creation | FAIL | enum do_status error again 28 Dec round 2 on CR-SO-2612-002 (D1, fix = deploy step 1) |
 | 9 | Loading and stock deducted once | BLOCKED | D1, D2 |
 | 10 | Partial and multi-leg delivery | BLOCKED | D1, O1, P1 |
 | 11 | POD upload and Operations check | BLOCKED | D1, P1, P2 |
 | 12 | Delivery Completed | BLOCKED | D1, P2 |
-| 13 | Service Note → Trip → repair → return | FAIL | ASSR/2612-001 closed early (S1; fix in PR, not deployed); S6 |
+| 13 | Service Note → Trip → repair → return | FAIL | S1 fix in PR not deployed; round 2: planned return shown as sent (S7, frontend fixed), trip Done without proof (S7, fix in PR), returns not trips (S8) |
 | 14 | Repeat visits and final closure | BLOCKED | S1, S5, S6 |
 | 15 | Leave cover and reassignment | BLOCKED | O3, T1 |
-| 16 | Role permissions | BLOCKED | roles set (R1); per-role TEST logins needed (R6) |
+| 16 | Role permissions | FAIL | round 2: Driver/Logistic not set, Sales POS None, Ops Service Settings Full (R7); logins (R6) |
 | 17 | Settings change and history | BLOCKED | D4, R2 |
 | 18 | Finance and AutoCount reconciliation | NOT TESTED | R5 (Finance setup not ready) |
 

@@ -234,11 +234,15 @@ export function PageHeader({
   back,
   beforeBack,
 }: PageHeaderProps) {
-  /* Carres (owner 2026-12-23, repeated 28 Dec 2026 "not every page applies the same"): every page header is the
-     Sales Orders header — title alone, dense. No eyebrow line and no description line on ANY page, so a page cannot
-     opt back into the old look. The props stay accepted (pages still pass them) but draw nothing. */
-  void eyebrow; void eyebrowMeta; void description; void dense;
-  eyebrow = undefined; eyebrowMeta = undefined; description = undefined; dense = true;
+  /* Carres (owner 2026-12-23, repeated 28 Dec 2026 "not every page applies the same"): every list page header is the
+     Sales Orders header — title alone, dense. No eyebrow line and no description line, enforced here so no list page
+     can opt back into the old look. The props stay accepted but draw nothing on a list page. */
+  /* Finance pages are Chew's module (Constitution: Chew rules Finance) and carry facts in their header line (period,
+     check counts), so they keep it until Chew decides. */
+  const financeHeader = typeof eyebrow === "string" && eyebrow.startsWith("Finance");
+  /* A record page (it has a Back button) keeps its line: it names what the record is (e.g. "Supplier credit note"). */
+  const recordPage = back === true || typeof back === "string";
+  if (!financeHeader && !recordPage) { eyebrow = undefined; eyebrowMeta = undefined; description = undefined; dense = true; }
   const secondary = secondaryActions ?? [];
   const hasSecondary = secondary.length > 0;
   const hasActions = !!actions || !!primaryAction || hasSecondary;

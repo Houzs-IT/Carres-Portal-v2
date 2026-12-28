@@ -23,6 +23,7 @@
 // useUpdateMfgDeliveryOrderStatus (unchanged from prior V2).
 
 import { createPortal } from "react-dom";
+import { LazySlot } from "../../components/LazySlot";
 import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useDocumentFlow } from "../../vendor/scm/lib/flow-queries";
@@ -1514,10 +1515,10 @@ export function DeliveryOrderDetailV2() {
               {podOpen && deliveryOrder.do_number && createPortal(
                 <div className="fixed inset-0 z-[1000] flex justify-center bg-black/40" role="dialog" aria-label="Record delivery" onClick={(e) => { if (e.target === e.currentTarget) setPodOpen(false); }}>
                   <div className="h-full w-full max-w-[480px] overflow-y-auto bg-surface">
-                    <Suspense fallback={null}>
+                    <LazySlot resetKey={deliveryOrder.do_number} fallback={null}>
                       <MobilePOD docNo={deliveryOrder.do_number} onBack={() => setPodOpen(false)}
                         onDone={() => { setPodOpen(false); void detail.refetch(); }} />
-                    </Suspense>
+                    </LazySlot>
                   </div>
                 </div>, document.body,
               )}

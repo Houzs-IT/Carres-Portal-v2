@@ -1,3 +1,4 @@
+import { fmtMoneySen } from '../vendor/shared/format';
 // Carres delivery rules (Blueprint v1.0 M8 + M9, Operations Handbook 24 Dec 2026).
 // One place for the release check before a Delivery Order goes to logistics and for the storage fee.
 // The numbers are Settings (Settings › Delivery & Payment); DEFAULT_CARRES_DELIVERY holds the
@@ -167,7 +168,7 @@ export function releaseCovers(i: Pick<ReleaseInput, 'released' | 'obligationKey'
 }
 
 /** "RM57.14" */
-export const rm = (sen: number) => `RM${(sen / 100).toFixed(2)}`;
+export const rm = (sen: number) => fmtMoneySen(sen); // the one money look: "RM 57.14"
 
 // ── Saved settings and the COO release (backend: engine/backend/src/scm/routes/carres-delivery.ts) ──
 

@@ -14,6 +14,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { detail, perms } = vi.hoisted(() => ({ detail: vi.fn(), perms: new Set<string>() }));
 
+/* Carres release card (balance, storage fee, COO release) reads its own queries; these tests are about
+   the order page's own buttons, so the card is stubbed like the page's other data hooks. */
+vi.mock("../../carres/DeliveryReleaseCard", () => ({
+  DeliveryReleaseCard: () => null,
+  useCarresRelease: () => ({ problems: [], loading: false }),
+}));
 vi.mock("../../vendor/scm/lib/sales-order-queries", () => ({
   useMfgSalesOrderDetail: detail,
   useSalesOrderAuditLog: () => ({ data: [], isLoading: false, isError: false, error: null }),

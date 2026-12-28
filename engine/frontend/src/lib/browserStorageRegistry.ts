@@ -58,6 +58,7 @@ export const BROWSER_STORAGE_KEY_REGISTRY: readonly StorageKeyRegistration[] = [
   // Carres: the portal's phone flag for this tab (carres/embed.ts), so a reload inside the frame keeps the phone app.
   { id: "carres-embed-phone", classification: "TRANSIENT", storage: ["sessionStorage"], keyFamily: "carres:phone", matches: exact("carres:phone") },
   // Carres: a supplier person's column and sort choices on the Supplier Platform lists (carres/supplier/ListTable.tsx).
+  { id: "carres-dp-view", classification: "DEVICE_PREF", storage: ["localStorage"], keyFamily: "carres-dp-queue / carres-dp-pic (Delivery Planning's chosen Carres queue and Operations PIC filter)", matches: (k) => k === "carres-dp-queue" || k === "carres-dp-pic" },
   { id: "carres-supplier-list-prefs", classification: "DEVICE_PREF", storage: ["localStorage"], keyFamily: "carres.supplier.list.<list>", matches: prefix("carres.supplier.list.") },
   { id: "active-company", classification: "AUTH", storage: ["localStorage", "sessionStorage"], keyFamily: "houzs.activeCompanyId.v2 (durable, keyed u<user>) + houzs.activeCompanyId.tab (this tab) + pre-v2 ownerless keys, cleanup only", matches: prefix("houzs.activeCompanyId") },
   { id: "remembered-login", classification: "AUTH", storage: ["localStorage"], keyFamily: "houzs:login:lastEmail:v1 (+ legacy aliases)", matches: (key) => ["houzs:login:lastEmail:v1", "auth:lastEmail", "houzs_remember_email"].includes(key) },
@@ -292,5 +293,7 @@ export const PRODUCTION_STORAGE_CALLERS = [
   // range, finance-statement-widths): the list's pin, the last range picked and
   // the statement column widths — no identity data.
   "pages/scm-v2/reports/reportPrefs.ts",
+  // Carres: Delivery Planning keeps the chosen queue and Operations PIC filter (carres-dp-view). No identity data.
+  "vendor/scm/components/DeliveryPlanningBoard.tsx",
   "vendor/scm/components/dataGridLayoutStorage.ts",
 ] as const;

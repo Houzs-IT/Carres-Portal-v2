@@ -82,7 +82,7 @@ describe('one delivery lifecycle (28 Dec 2026)', () => {
     expect(carresQueueOf(o, today, 10, ['KUALA LUMPUR', 'PERAK'])).toBe('WAITING_NO_ETA');
   });
   it('Next Step names the real problem and the money', () => {
-    expect(nextStepText({ ...base, balance_sen: 5000 }, 'URGENT', today)).toMatch(/Stock in, Cust. ETA .*Book logistic · Collect RM50.00/);
+    expect(nextStepText({ ...base, balance_sen: 5000 }, 'URGENT', today)).toMatch(/Stock in, Cust. ETA .*Book logistic · Collect RM 50.00/);
     expect(nextStepText({ ...base, balance_sen: null }, 'TO_BOOK', today)).toMatch(/Payment not checked/);
   });
 });

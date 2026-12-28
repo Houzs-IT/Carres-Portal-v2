@@ -1,3 +1,4 @@
+import { fmtMoneySen } from '../vendor/shared/format';
 import { carresDateText } from './carresDate';
 // Carres work queues on Delivery Planning — the Master sheet's Delivery tab bars, derived from
 // the Portal's own order data (no second list of orders). One order sits in one queue at a time;
@@ -29,7 +30,7 @@ export const CARRES_QUEUE_LABEL: Record<CarresQueue, string> = {
   TO_BOOK: 'Stock Ready · To Book',
   WAITING_STOCK: 'Waiting Stock',
   WAITING_NO_ETA: 'Waiting Stock · No ETA',
-  IN_TRANSIT: 'Dispatched / In Transit',
+  IN_TRANSIT: 'Sent out / In Transit',
   NO_POD: 'Delivered · No signed DO',
   TO_VERIFY: 'Delivered · To Check',
   COMPLETED: 'Delivery Completed',
@@ -178,7 +179,7 @@ export const hasBalance = (q: QueueInput, storageSen = 0) => {
   return b == null || b > 0 || storageSen > 0;
 };
 
-const rmText = (sen: number) => `RM${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const rmText = (sen: number) => fmtMoneySen(sen);
 const fmtDay = (iso: string) => carresDateText(iso); // the one Portal date format: "21 Nov, Sat"
 
 /** The Next Step cell: what to do and the real problem behind it, in short plain words. */

@@ -1121,6 +1121,8 @@ export type ScheduleDeliveryVars = {
      2026-11-06). Writes the leg's actual_* / cancelled_* marker; leg-only, never
      closes the case. Cancelled drops the leg off the board. */
   assrLegStatus?: 'delivered' | 'cancelled' | 'pending';
+  /* Carres (28 Dec 2026): Delivered needs its proof — actual date, where the item is now, evidence. */
+  assrLegProof?: { actualDate: string; custody: 'customer' | 'logistic' | 'klg' | 'supplier'; evidence: string };
   /* Trip wiring: the origin warehouse for a find-or-created trip, or an explicit
      trip to append to. warehouseId lets the Phase 3 drawer pin the trip origin to
      the routed depot; both were already accepted by the backend schedule schema. */
@@ -1159,13 +1161,14 @@ export type ScheduleDeliveryResult = {
 export function useScheduleDelivery() {
   const qc = useQueryClient();
   return useMutation<ScheduleDeliveryResult, Error, ScheduleDeliveryVars, { snapshots: Array<[readonly unknown[], PlanningResponse]> }>({
-    mutationFn: ({ type, id, scheduleDate, deliveryState, assrLegStatus, driverId, lorryId, helper1Id, helper2Id, jobKind, warehouseId, tripId, tripDate, stopNo, etaOffsetS, legDistanceM, legDurationS, threePlCostSen }) => {
+    mutationFn: ({ type, id, scheduleDate, deliveryState, assrLegStatus, assrLegProof, driverId, lorryId, helper1Id, helper2Id, jobKind, warehouseId, tripId, tripDate, stopNo, etaOffsetS, legDistanceM, legDurationS, threePlCostSen }) => {
       /* Only include keys the caller actually set, so an unrelated field is never
          nulled out by an inline single-field edit. */
       const body: Record<string, unknown> = {};
       if (scheduleDate !== undefined) body.scheduleDate = scheduleDate;
       if (deliveryState !== undefined) body.deliveryState = deliveryState;
       if (assrLegStatus !== undefined) body.assrLegStatus = assrLegStatus;
+      if (assrLegProof !== undefined) body.assrLegProof = assrLegProof;
       if (driverId !== undefined) body.driverId = driverId;
       if (lorryId !== undefined) body.lorryId = lorryId;
       if (helper1Id !== undefined) body.helper1Id = helper1Id;
