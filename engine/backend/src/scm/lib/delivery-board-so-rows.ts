@@ -58,7 +58,7 @@ export type SoRowCtx = {
   deliveryStates: readonly string[];
   deriveState: (input: {
     storedOverride: string | null | undefined; status: string | null | undefined;
-    readiness: { isShipReady: boolean }; delivered: number; remaining: number;
+    readiness: { isShipReady: boolean }; delivered: number; remaining: number; deliveredProof?: boolean;
     effectiveDD: string | null | undefined; amendedDD: string | null | undefined; salesExemptionExpiry: string | null; today: string;
   }) => DeliveryState;
   daysLeft: (fromISO: string, toISO: string | null | undefined) => number | null;
@@ -111,8 +111,10 @@ export function assembleSoOrders(soRows: SoHeaderRow[], m: SoBoardMaps, x: SoRow
     const salesExemptionExpiry = soExemptionExpiryOf({
       sales_exemption_expiry: frozenExpiry, ac_sales_exemption_expiry: m.acExpiryByDoc.get(docNo) ?? null, customer_delivery_date: customerDD,
     });
+    /* Carres: only a DO that came back delivered proves delivery (shipped quantity alone does not). */
+    const deliveredProof = (m.doByDoc.get(docNo) ?? []).some((d) => ['DELIVERED', 'SIGNED', 'INVOICED'].includes(String(d.status ?? '').toUpperCase()));
     const state: DeliveryState = x.deriveState({
-      storedOverride: stored, status, readiness, delivered, remaining, effectiveDD, amendedDD, salesExemptionExpiry, today: x.today,
+      storedOverride: stored, status, readiness, delivered, remaining, effectiveDD, amendedDD, salesExemptionExpiry, today: x.today, deliveredProof,
     });
 
     /* Region(s) for this SO = its customer-STATE bucket(s) from the config
@@ -218,7 +220,7 @@ export function assembleSoOrders(soRows: SoHeaderRow[], m: SoBoardMaps, x: SoRow
       delivery_message_status: r.deliveryMessageStatus ?? r.delivery_message_status ?? null,
       disposal_request: r.disposalRequest ?? r.disposal_request ?? null,
       dp_remark: r.dpRemark ?? r.dp_remark ?? null,
-      logistic_company: r.logisticCompany ?? r.logistic_company ?? null,
+      ...({ logistic_company: r.logisticCompany ?? r.logistic_company ?? null } as { logistic_company?: string | null }), // Carres: optional so ASSR/DP rows need not carry it
       remark_locked: false,
       // HC DO-execution raw-data fields — from the latest DO, null when this SO
       // has no (non-DRAFT/CANCELLED) DO yet.

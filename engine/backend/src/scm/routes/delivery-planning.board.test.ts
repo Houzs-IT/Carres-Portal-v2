@@ -479,6 +479,9 @@ describe('derivePlanningState — a manual Pending Schedule', () => {
   });
   it('gives way to Delivered', () => {
     expect(derivePlanningState({ ...base, storedOverride: 'PENDING_SCHEDULE', delivered: 1, remaining: 0 })).toBe('DELIVERED');
+    // Carres: shipped in full but no DO back delivered → still on the board, not DELIVERED.
+    expect(derivePlanningState({ ...base, storedOverride: 'PENDING_SCHEDULE', delivered: 1, remaining: 0, deliveredProof: false })).toBe('PENDING_SCHEDULE');
+    expect(derivePlanningState({ ...base, storedOverride: null, delivered: 1, remaining: 0, deliveredProof: true })).toBe('DELIVERED');
   });
 });
 

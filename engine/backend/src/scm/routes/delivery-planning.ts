@@ -176,13 +176,17 @@ export function derivePlanningState(input: {
   amendedDD: string | null | undefined;
   salesExemptionExpiry: string | null;
   today: string;
+  /* Carres (28 Dec 2026): shipped is not delivered. When the caller knows the order's DOs, pass whether
+     one came back DELIVERED / SIGNED / INVOICED; a fully shipped order without one stays on the board
+     (goods on the lorry). Omitted (SO list, agents) → the old quantity rule. */
+  deliveredProof?: boolean;
 }): DeliveryState {
-  const { storedOverride, status, readiness, delivered, remaining, effectiveDD, amendedDD, salesExemptionExpiry, today } = input;
+  const { storedOverride, status, readiness, delivered, remaining, effectiveDD, amendedDD, salesExemptionExpiry, today, deliveredProof } = input;
   const stored = storedOverride ?? null;
   /* Delivered beats a manual override: an order moved early into Pending
      Schedule must still leave the queue once it is handed over. */
   const st = String(status ?? '').toUpperCase();
-  if (st === 'DELIVERED' || (delivered > 0 && remaining <= 0)) return 'DELIVERED';
+  if (st === 'DELIVERED' || (delivered > 0 && remaining <= 0 && deliveredProof !== false)) return 'DELIVERED';
   if (stored && (DELIVERY_STATES as string[]).includes(stored)) return stored as DeliveryState;
 
   /* "Ready to ship" gate — see summariseReadiness.isShipReady. The narrowed
