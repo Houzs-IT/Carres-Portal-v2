@@ -451,8 +451,21 @@ export async function createAssrCase(
   // precedence over the admin default.
   let defaultAssigneeId: number | null = null;
   let defaultAssignee2Id: number | null = null;
-  if (input.assigned_to != null) {
-    defaultAssigneeId = input.assigned_to;
+  /* Carres (28 Dec 2026): a case belongs to its order's Operations PIC. When intake picked nobody, take the
+     Sales Order's PIC (scm.mfg_sales_orders.operations_pic_id → scm.staff.user_id); the admin default below is
+     only the fallback. A missing link (no PIC yet, migration not applied) leaves it to that fallback. */
+  let orderPicId: number | null = null;
+  if (input.assigned_to == null && input.doc_no) {
+    try {
+      const r = await env.DB.prepare(
+        `SELECT st.user_id AS uid FROM scm.mfg_sales_orders so JOIN scm.staff st ON st.id = so.operations_pic_id
+          WHERE so.doc_no = ? AND st.user_id IS NOT NULL LIMIT 1`
+      ).bind(input.doc_no).first<{ uid: number | null }>();
+      orderPicId = r?.uid ?? null;
+    } catch { orderPicId = null; }
+  }
+  if (input.assigned_to != null || orderPicId != null) {
+    defaultAssigneeId = input.assigned_to ?? orderPicId;
   } else {
     try {
       const rows = await env.DB.prepare(

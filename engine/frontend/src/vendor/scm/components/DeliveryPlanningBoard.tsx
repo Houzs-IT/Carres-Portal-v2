@@ -1112,7 +1112,9 @@ export function DeliveryPlanningBoard({
   const picNames = useMemo(() => [...new Set(orders.map(picOf).filter(Boolean))].sort(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [orders, soExtras.opsPicName]);
-  const picMatch = (o: PlanningOrder) => !carresPic || (carresPic === '__me' ? picOf(o).toLowerCase() === me && me !== '' : picOf(o) === carresPic);
+  const picMatch = (o: PlanningOrder) => !carresPic
+    || (carresPic === '__me' ? picOf(o).toLowerCase() === me && me !== ''
+      : carresPic === '__none' ? !picOf(o) : picOf(o) === carresPic);
   const queueCounts = useMemo(() => {
     const c: Record<string, number> = { ALL: 0, PAY: 0 };
     for (const o of orders) {
@@ -2097,6 +2099,7 @@ export function DeliveryPlanningBoard({
             <select className="h-7 rounded-md border border-border bg-surface px-2 text-[12.5px]" value={carresPic} onChange={(e) => pickPic(e.target.value)} aria-label="Operations PIC">
               <option value="">All orders</option>
               <option value="__me">My orders</option>
+              <option value="__none">No PIC (needs an owner)</option>
               {picNames.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
             {!soExtras.complete && <span className="text-ink-muted">Loading order details…</span>}
