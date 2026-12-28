@@ -23,6 +23,8 @@
 import { soBalanceAlert } from '../../../carres/soWorkView';
 import { usePrompt } from './PromptDialog';
 import { CARRES_DEFAULT_LAYOUT } from '../lib/deliveryPlanningLayouts';
+import { CarresFormDialog } from '../../../carres/CarresFormDialog';
+import { carresWrite } from '../../../carres/pendingBackend';
 import { DEFAULT_CARRES_DELIVERY, orderStorageFee, useCarresDeliverySettings } from '../../../carres/deliveryRules';
 import { CARRES_QUEUE_HINT, CARRES_QUEUE_LABEL, CARRES_QUEUE_ORDER, carresQueueOf, custEtaOf, earliestOpenLegByCase, serviceTripQueueOf, TRIP_ORDER, hasBalance, goodsBalanceOf, logisticEtaOf, nextStepText, queueWeekLabel, type CarresQueue } from '../../../carres/deliveryQueues';
 import { useSoExtrasByDoc } from '../../../carres/soExtras';
@@ -1124,6 +1126,11 @@ export function DeliveryPlanningBoard({
   /* Payment Outstanding = a real amount the customer owes (goods balance or storage fee). An order with no amount or a
      balance that cannot be read is a data problem, listed apart as "Payment · Check data" — never shown as a debt.
      Both still block release (the release check fails safe on unknown money). */
+  /* Carres row actions (payment chase, old-record reconcile). The forms are real; their saves go to the endpoints in
+     docs/carres/IT-BACKEND-PACKAGE.md (M2, D8) and say "Not saved — needs IT" until those are live. */
+  const [carresDialog, setCarresDialog] = useState<null | { kind: 'chase' | 'reconcile-close' | 'reconcile-reopen'; o: PlanningOrder }>(null);
+  const openDialogRef = useRef(setCarresDialog);
+  openDialogRef.current = setCarresDialog;
   const owes = (o: PlanningOrder) => {
     if (o.row_type !== 'so') return false;
     const g = goodsBalanceOf(o);
@@ -1916,6 +1923,18 @@ export function DeliveryPlanningBoard({
             <span className="inline-flex flex-col items-start leading-tight">
               <span className={`text-[12.5px] font-semibold ${red ? 'text-err' : 'text-ink'}`}>{CARRES_QUEUE_LABEL[k]}</span>
               <span className="text-[11.5px] text-ink-muted">{wk ? `${wk} · ` : ''}{nextStepText({ ...o, stockEta: soExtras.byDoc[o.so_doc_no]?.stockEta ?? null }, k, todayMyt, storageByKey.get(rowIdOf(o)) ?? 0, carresSettings.urgentDays)}</span>
+              {/* Carres actions on the row itself (Jess: a row's problem is handled on its row). */}
+              {o.row_type === 'so' && (
+                <span className="mt-0.5 flex gap-2 text-[11.5px]" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                  {k === 'RECONCILE' && <>
+                    <button type="button" className="text-primary underline" onClick={() => openDialogRef.current({ kind: 'reconcile-close', o })}>Close with DO</button>
+                    <button type="button" className="text-primary underline" onClick={() => openDialogRef.current({ kind: 'reconcile-reopen', o })}>Reopen to plan</button>
+                  </>}
+                  {k !== 'RECONCILE' && k !== 'COMPLETED' && (owes(o) || payDataProblem(o)) && (
+                    <button type="button" className="text-primary underline" onClick={() => openDialogRef.current({ kind: 'chase', o })}>Record chase</button>
+                  )}
+                </span>
+              )}
             </span>
           );
         },
@@ -2071,8 +2090,38 @@ export function DeliveryPlanningBoard({
     return allColumns.map((c) => c.key).filter((k) => !keep.has(k));
   }, [allColumns, visibleColumnsOverride]);
 
+  const dlg = carresDialog;
+  const today = todayMyt;
   return (
     <div className="space-y-4">
+      {dlg?.kind === 'chase' && (
+        <CarresFormDialog title={`Record chase · ${dlg.o.so_doc_no}`} intro="What the customer said about paying."
+          fields={[
+            { key: 'customerAnswer', label: 'Customer answer', kind: 'text', placeholder: 'e.g. Will pay balance on Friday', min: 3 },
+            { key: 'promisedPayDate', label: 'Promised pay date', kind: 'date', min: today, optional: true },
+            { key: 'nextAction', label: 'Next action', kind: 'text', placeholder: 'e.g. Check bank on Friday', min: 3 },
+            { key: 'nextActionDate', label: 'Next action date', kind: 'date', min: today },
+          ]}
+          onSave={(v) => carresWrite(`/carres-delivery/payment-chase/${encodeURIComponent(dlg.o.so_doc_no)}`, v, 'M2', 'PATCH')}
+          onClose={() => setCarresDialog(null)} />
+      )}
+      {dlg?.kind === 'reconcile-close' && (
+        <CarresFormDialog title={`Close old record · ${dlg.o.so_doc_no}`} intro="Only when the signed DO is in the DO folder."
+          fields={[
+            { key: 'reference', label: 'DO number or DO folder file', kind: 'text', placeholder: 'e.g. DL0650 signed DO 4 Dec', min: 3 },
+            { key: 'reason', label: 'Note', kind: 'text', optional: true },
+          ]}
+          saveLabel="Close as delivered"
+          onSave={(v) => carresWrite(`/delivery-planning/reconcile/${encodeURIComponent(dlg.o.so_doc_no)}`, { action: 'close', ...v }, 'D8')}
+          onClose={() => setCarresDialog(null)} />
+      )}
+      {dlg?.kind === 'reconcile-reopen' && (
+        <CarresFormDialog title={`Reopen to plan · ${dlg.o.so_doc_no}`} intro="The goods were not delivered. The order goes back to planning."
+          fields={[{ key: 'reason', label: 'Why', kind: 'text', placeholder: 'e.g. No signed DO, customer still waiting', min: 3 }]}
+          saveLabel="Reopen"
+          onSave={(v) => carresWrite(`/delivery-planning/reconcile/${encodeURIComponent(dlg.o.so_doc_no)}`, { action: 'reopen', ...v }, 'D8')}
+          onClose={() => setCarresDialog(null)} />
+      )}
       {/* 4 STATE TABS (top row) — only on the full board (DeliveryPlanning).
           Pending Delivery / Pending Schedule / Overdue / Delivered, with counts.
           OVERDUE keeps its red tone so a backlog reads at a glance. */}

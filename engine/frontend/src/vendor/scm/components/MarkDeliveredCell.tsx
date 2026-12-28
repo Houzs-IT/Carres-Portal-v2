@@ -9,6 +9,8 @@
    its size ceiling. */
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { CarresFormDialog } from '../../../carres/CarresFormDialog';
+import { carresWrite } from '../../../carres/pendingBackend';
 import type { PlanningOrder, useScheduleDelivery } from '../lib/delivery-planning-queries';
 
 export type MarkDeliveredSchedule = ReturnType<typeof useScheduleDelivery>['mutate'];
@@ -25,6 +27,7 @@ const CUSTODY: Array<[string, string]> = [
    photo on the case). Nothing is saved until the form is complete. Back to "—" clears the actual date. */
 export function MarkDeliveredCell({ order, onSchedule }: { order: PlanningOrder; onSchedule: MarkDeliveredSchedule }) {
   const [asking, setAsking] = useState(false);
+  const [failing, setFailing] = useState(false);
   const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
   const [custody, setCustody] = useState('');
@@ -44,6 +47,7 @@ export function MarkDeliveredCell({ order, onSchedule }: { order: PlanningOrder;
         onChange={(e) => {
           const v = e.target.value as 'delivered' | 'cancelled' | 'pending';
           if (v === 'delivered') { setAsking(true); return; }
+          if ((v as string) === 'failed') { setFailing(true); return; }
           send(v);
         }}
         style={{ width: '100%', fontSize: 12, padding: '3px 6px', border: '1px solid var(--line, #d1d5db)', borderRadius: 6, background: 'var(--c-paper, var(--hz-c-surface))', color: 'var(--c-ink, #30332b)' }}
@@ -51,7 +55,19 @@ export function MarkDeliveredCell({ order, onSchedule }: { order: PlanningOrder;
         <option value="pending">—</option>
         <option value="delivered">Delivered</option>
         <option value="cancelled">Cancelled</option>
+        <option value="failed">Failed · try again</option>
       </select>
+      {failing && (
+        <CarresFormDialog title="Trip failed" intro="The trip did not happen or was not finished. The same PIC follows up."
+          fields={[
+            { key: 'reason', label: 'What went wrong', kind: 'text', placeholder: 'e.g. Customer not home', min: 3 },
+            { key: 'custody', label: 'Where is the item now?', kind: 'select', options: CUSTODY },
+            { key: 'nextAction', label: 'Next action', kind: 'text', placeholder: 'e.g. New date with logistic', min: 3 },
+          ]}
+          saveLabel="Save as failed"
+          onSave={(v) => carresWrite('/delivery-planning/assr-leg-failed', { assrId: order.assr_id, jobKind: order.job_kind, ...v }, 'S6')}
+          onClose={() => setFailing(false)} />
+      )}
       {asking && createPortal(
         <div role="dialog" aria-label="Record this trip as done" onClick={() => setAsking(false)}
           style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

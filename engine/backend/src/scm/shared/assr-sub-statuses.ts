@@ -28,6 +28,20 @@ export interface AssrSubStatusDef {
  * them seeds the FIRST entry; every other stage carries NULL.
  */
 export const ASSR_SUB_STATUSES: Record<string, AssrSubStatusDef[]> = {
+  // Carres (28 Dec 2026, UAT S5): the Carres service worklist steps, kept inside Houzs's stages (no new stage).
+  pending_solution: [
+    { key: "pending_solution", label: "Pending Solution" },
+    { key: "waiting_customer", label: "Waiting for Customer" },
+    { key: "waiting_supplier", label: "Waiting for Supplier" },
+  ],
+  pending_item_ready: [
+    { key: "under_repair", label: "Under Repair" },
+    { key: "item_ready", label: "Item Ready" },
+  ],
+  pending_delivery_service: [
+    { key: "pending_scheduling", label: "Pending Service Scheduling" },
+    { key: "pending_customer_confirmation", label: "Waiting Customer Confirmation" },
+  ],
   under_verification: [
     { key: "pending_inspection", label: "Pending Inspection" },
     { key: "qc_issue_result", label: "QC Issue Result" },

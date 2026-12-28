@@ -24,6 +24,8 @@
 
 import { createPortal } from "react-dom";
 import { LazySlot } from "../../components/LazySlot";
+import { CarresFormDialog } from "../../carres/CarresFormDialog";
+import { carresWrite } from "../../carres/pendingBackend";
 import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useDocumentFlow } from "../../vendor/scm/lib/flow-queries";
@@ -645,6 +647,7 @@ export function DeliveryOrderDetailV2() {
   /* Carres (Blueprint M8): the PIC records the delivery from the signed DO photo the partner sends,
      on the same POD screen the crew uses (photo of the signed note is the proof). */
   const [podOpen, setPodOpen] = useState(false);
+  const [verifyOpen, setVerifyOpen] = useState(false); // Carres P2: Operations check of the signed DO
 
   const totalQty = useMemo(
     () => items.reduce((sum, l) => sum + Number(l.qty ?? 0), 0),
@@ -1521,6 +1524,26 @@ export function DeliveryOrderDetailV2() {
                     </LazySlot>
                   </div>
                 </div>, document.body,
+              )}
+              {/* Carres P2: Delivery Completed only after Operations checks the signed DO (backend item P2). */}
+              {doIsDelivered(deliveryOrder) && (
+                (deliveryOrder as unknown as { delivery_verified_at?: string | null }).delivery_verified_at
+                  ? <div className="rounded-lg border border-border bg-surface p-3 text-[12.5px] text-ink">Operations checked the signed DO · Delivery Completed</div>
+                  : <button type="button" onClick={() => setVerifyOpen(true)}
+                      className="h-9 w-full rounded-lg border border-border bg-surface text-[12.5px] font-semibold text-ink hover:bg-surface-dim">
+                      Operations check: signed DO is correct
+                    </button>
+              )}
+              {verifyOpen && (
+                <CarresFormDialog title={`Operations check · ${deliveryOrder.do_number ?? ''}`}
+                  intro="Open the signed DO photo first. Every item and quantity must match."
+                  fields={[
+                    { key: 'result', label: 'Result', kind: 'select', options: [['ok', 'All items and quantities match'], ['problem', 'Something is wrong']] },
+                    { key: 'note', label: 'Note', kind: 'text', optional: true },
+                  ]}
+                  saveLabel="Save check"
+                  onSave={async (v) => { await carresWrite(`/delivery-orders/${deliveryOrder.id}/carres-verify`, v, 'P2'); void detail.refetch(); }}
+                  onClose={() => setVerifyOpen(false)} />
               )}
               <DoEarlierPodAttempts doId={deliveryOrder.id} docNo={deliveryOrder.do_number || `DO ${deliveryOrder.id.slice(0, 8)}`} />
 
