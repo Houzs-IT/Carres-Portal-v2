@@ -21,6 +21,7 @@
 // ----------------------------------------------------------------------------
 
 import { soBalanceAlert } from '../../../carres/soWorkView';
+import { usePrompt } from './PromptDialog';
 import { DEFAULT_CARRES_DELIVERY, orderStorageFee, useCarresDeliverySettings } from '../../../carres/deliveryRules';
 import { CARRES_QUEUE_HINT, CARRES_QUEUE_LABEL, CARRES_QUEUE_ORDER, carresQueueOf, custEtaOf, hasBalance, logisticEtaOf, queueWeekLabel, type CarresQueue } from '../../../carres/deliveryQueues';
 import { useSoExtrasByDoc } from '../../../carres/soExtras';
@@ -950,6 +951,7 @@ export function DeliveryPlanningBoard({
   resetFilters,
 }: DeliveryPlanningBoardProps) {
   const askConfirm = useConfirm();
+  const askReason = usePrompt(); // Carres: a reason when the logistic company changes
   const notify = useNotify();
   /* Salesperson column — agent text / salesperson_id resolved against the staff
      roster, same helper as the SO list (never renders a raw UUID). */
@@ -1896,12 +1898,19 @@ export function DeliveryPlanningBoard({
                 value={cur}
                 aria-label="Assign Logistic"
                 onClick={(e) => e.stopPropagation()}
-                onChange={(e) => {
-                  const next = e.target.value;
+                onChange={async (e) => {
+                  const sel = e.target;
+                  const next = sel.value;
                   let reason: string | null = null;
                   if (cur && next !== cur) {
-                    reason = window.prompt(`Why change ${cur} to ${next || 'nobody'}?`)?.trim() || null;
-                    if (!reason) { e.target.value = cur; return; }
+                    sel.value = cur; // stays until a reason is given
+                    reason = (await askReason({
+                      title: `Change ${cur} to ${next || 'nobody'}?`,
+                      placeholder: 'Why? (e.g. NETS cannot meet the date)',
+                      confirmLabel: 'Change logistic',
+                      validate: (v) => (v.trim().length < 3 ? 'Write the reason' : null),
+                    }))?.trim() || null;
+                    if (!reason) return;
                   }
                   updateFieldsRef.current.mutate(
                     { type: 'so', id: o.so_doc_no, logisticCompany: next || null, logisticChangeReason: reason },
