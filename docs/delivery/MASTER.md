@@ -27,24 +27,34 @@ control types, special schedules and business behavior; no page-local appearance
 > second truth. Current implementation may lag this target; existing code, old Cards or legacy write
 > doors do not regain authority by existing.
 
-## 0.9 · Houzs-engine release check, storage fee and office POD — BUILT (frontend, PR #2416, 25 Dec 2026)
+## 0.9 · Carres on the Houzs engine — delivery workflow BUILT in PR #2416 (frontend), 28 Dec 2026
 
-Source: CARRES Portal Master Blueprint v1.0 M8–M9; Operations Handbook 24 Dec 2026.
+Sources: CARRES Portal Master Blueprint v1.0 M7–M9; Operations Handbook 24 Dec 2026; Master sheet Delivery / Payment /
+Settings tabs and NETS sheet (read 28 Dec 2026). Backend items: `docs/carry-forwards.md` › `carres-backend-register`.
 
-- **Release for delivery** card on the Sales Order and the Delivery Order: Balance (balance + storage fee), Storage
-  fee, Storage Day 1, and the red words that block the hand-over: `Balance not paid` · `Stock not ready` ·
-  `No address` · `No phone`. On the DO, `Confirm` (Draft → Loaded = hand-over to logistics) is disabled with the
-  reason while any red word is left. Only the COO may record `Release with balance not paid` with a reason.
-- **Storage fee**: Day 1 = first Cust. ETA; free days, waived days and rate per product group from Settings
-  (14 / 7; Sofa RM200 per 14 days, Mattress and Bed Frame RM150 per 30 days); one charge per product group per order.
-  Rule and tests: `engine/frontend/src/carres/deliveryRules.ts` (Handbook example RM57.14).
-- **Delivery Planning**: `Balance not paid` under the Stock pill once Cust. ETA is within the pay-before days.
-- **Settings**: Coverage & Fleet › `Delivery & Payment` (pay-before days, storage, extend choices, partner pickup days).
-- **Office POD**: DO page › `Record delivery (signed DO photo)` opens the crew's Proof-of-Delivery screen, so the PIC
-  records the delivery from the signed DO the partner sends.
-- **Not yet (backend, IT)**: saving Settings and the COO release (route + table written, not deployed), the server-side
-  hand-over refusal, the storage-fee charge line, partner Delivered waiting for Operations. Register:
-  `docs/carry-forwards.md` › `carres-backend-register`.
+- **Delivery Planning work queues** (Master Delivery tab bars), derived, one queue per order: Urgent · Outstation no
+  Logistic ETA · This Week · Next Week · Later Weeks · Stock Ready To Book · Waiting Stock (by Stock ETA week) · Waiting
+  Stock No ETA · Dispatched / In Transit · Delivered To Check · Delivery Completed; Payment Outstanding is a filter across
+  them. Counts on each chip; Operations PIC filter with My orders. Rules and tests: `engine/frontend/src/carres/deliveryQueues.ts`.
+  Logistic ETA = trip date, else the date confirmed with logistic; Cust. ETA in force = customer's new date, else the first.
+- **Carres Layout** on the board in the Delivery tab's order: Operations PIC · Next Step · DO · Date Out · Assign Logistic ·
+  Logistic Status · Logistic ETA · Logistic Remark · Ref · SO · Customer · Cust. ETA · Cust. New ETA · Delivery Location ·
+  Customer Request · Carres Remark · Stock · Stock ETA · PO · POD · Balance · Storage Fee · Total To Collect · Pay By ·
+  Phone · Address. Customer Request / Carres Remark are the two parts of the order's note.
+- **Assign Logistic is its own field**, not the lorry's company; a change asks the reason and is logged (backend D5).
+- **Shipped is not delivered**: a DO that left KLG keeps the order In Transit; a DO back delivered with proof is To Check;
+  only Operations' check makes it Delivery Completed (backend D6, P2).
+- **Release check** (SO and DO pages, Loading List): Balance (incl. storage fee), stock, address, phone. Unknown data blocks.
+  The COO's release covers only the balance it approved and never clears stock, address or phone. DO Confirm and Loading
+  List Scan wait for it (server enforcement: backend D3).
+- **Storage fee**: one charge per group per Ref — Sofa; Mattress and Bed Frame together. Days 1–14 free, 15–21 waived,
+  then Sofa RM200/14 days, Mattress / Bed Frame RM150/30 days; all values in Settings. Handbook example RM57.14 tested.
+- **POD**: the phone POD (also opened from the DO page as Record delivery) confirms only when every item is ticked and there
+  is signed proof — a photo of the customer-signed DO (ticked as such) or the customer's signature. Anything short is sent
+  as a problem report and the order stays open (partial quantities: backend P1).
+- **Loading List**: grouped by pickup day; each DO shows logistic company and Release OK / Do not load.
+- **Settings › Coverage & Fleet › Delivery & Payment**: pay-before days, storage, extend choices, urgent days, logistic
+  providers (area, pickup days, lead days, book-by, contact, active); saves keep history (backend D4).
 
 ## 1 · Mission and ownership
 
