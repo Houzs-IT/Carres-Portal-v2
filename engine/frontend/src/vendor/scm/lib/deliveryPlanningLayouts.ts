@@ -37,7 +37,7 @@ const BASE_ORDER: readonly string[] = [
   "vessel_voyage", "etd_port_klang", "bs_delivery_date", "esb_remarks",
   "bs_remarks", "ctn",
   /* Carres columns (28 Dec 2026), hidden in the Houzs layouts. */
-  "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "customer_request", "carres_remark",
+  "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark",
 ];
 
 /** EM Order — the two 3PL legs (ESB sea freight, BS last mile) sit right after
@@ -56,7 +56,7 @@ const EM_ORDER: readonly string[] = [
   "time_range", "time_confirmed", "departure_at", "arrival_at", "trip_no",
   "lorry", "driver", "driver_ic", "driver_contact", "driver_2", "helper_1",
   "helper_2",
-  "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "customer_request", "carres_remark",
+  "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark",
 ];
 
 const layout = (order: readonly string[], hidden: readonly string[]): StoredLayout => ({
@@ -77,7 +77,7 @@ const CARRES_VISIBLE: readonly string[] = [
   "operations_pic", "carres_queue", "do", "shipout_date", "logistic_company", "delivery_message_status",
   "logistic_eta", "dp_remark", "so_ref", "so_doc_no", "debtor_name", "customer_delivery_date",
   "amend_date_from_customer", "region", "customer_request", "carres_remark", "stock_remark", "stock_eta",
-  "po_nos", "pod", "balance_sen", "pay_by", "phone", "address",
+  "po_nos", "pod", "balance_sen", "storage_fee", "to_collect", "pay_by", "phone", "address",
 ];
 const CARRES_ORDER: readonly string[] = [...CARRES_VISIBLE, ...BASE_ORDER.filter((k) => !CARRES_VISIBLE.includes(k))];
 
@@ -98,7 +98,7 @@ export const DELIVERY_PLANNING_LAYOUT_PRESETS: LayoutSeed[] = [
       "arrives_em_warehouse_date", "em_delivery_status", "consignment_no",
       "vessel_voyage", "etd_port_klang", "bs_delivery_date", "esb_remarks",
       "bs_remarks", "ctn",
-      "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "customer_request", "carres_remark",
+      "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark",
     ]),
   },
   {
@@ -109,7 +109,7 @@ export const DELIVERY_PLANNING_LAYOUT_PRESETS: LayoutSeed[] = [
       "arrives_em_warehouse_date", "em_delivery_status", "consignment_no",
       "vessel_voyage", "etd_port_klang", "bs_delivery_date", "esb_remarks",
       "bs_remarks", "ctn",
-      "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "customer_request", "carres_remark",
+      "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark",
     ]),
   },
   {
@@ -122,7 +122,7 @@ export const DELIVERY_PLANNING_LAYOUT_PRESETS: LayoutSeed[] = [
       "helper_2", "eta_arriving_port", "arrives_em_warehouse_date",
       "em_delivery_status", "consignment_no", "vessel_voyage", "etd_port_klang",
       "bs_delivery_date", "esb_remarks", "bs_remarks", "ctn",
-      "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "customer_request", "carres_remark",
+      "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark",
     ]),
   },
   {
@@ -134,7 +134,7 @@ export const DELIVERY_PLANNING_LAYOUT_PRESETS: LayoutSeed[] = [
       "warehouse", "time_range", "time_confirmed", "departure_at",
       "arrival_at", "trip_no", "lorry", "driver", "driver_ic",
       "driver_contact", "driver_2", "helper_1", "helper_2",
-      "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "customer_request", "carres_remark",
+      "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark",
     ]),
   },
 ];

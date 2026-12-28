@@ -21,7 +21,7 @@
 // ----------------------------------------------------------------------------
 
 import { soBalanceAlert } from '../../../carres/soWorkView';
-import { DEFAULT_CARRES_DELIVERY, useCarresDeliverySettings } from '../../../carres/deliveryRules';
+import { DEFAULT_CARRES_DELIVERY, orderStorageFee, useCarresDeliverySettings } from '../../../carres/deliveryRules';
 import { CARRES_QUEUE_HINT, CARRES_QUEUE_LABEL, CARRES_QUEUE_ORDER, carresQueueOf, custEtaOf, hasBalance, logisticEtaOf, queueWeekLabel, type CarresQueue } from '../../../carres/deliveryQueues';
 import { useSoExtrasByDoc } from '../../../carres/soExtras';
 import { useAuth } from '../../../auth/AuthContext';
@@ -1854,6 +1854,11 @@ export function DeliveryPlanningBoard({
       if (!eta) return null;
       return new Date(Date.parse(`${eta}T00:00:00Z`) - carresSettings.payBeforeDays * 86_400_000).toISOString().slice(0, 10);
     };
+    /* Storage fee so far (Day 1 = first Cust. ETA; Carres-caused delay needs a backend field). Delivered
+       orders stop counting at the delivered date. */
+    const feeOf = (o: PlanningOrder) => orderStorageFee(o.customer_delivery_date, (o.delivered_at ?? '').slice(0, 10) || todayMyt,
+      soExtras.byDoc[o.so_doc_no]?.categories ?? [], carresSettings);
+    const toCollect = (o: PlanningOrder) => Math.max(0, (o.balance_sen_live ?? o.balance_sen ?? 0)) + feeOf(o).sen;
     return [
       {
         key: 'carres_queue', label: 'Next Step', width: 190, groupable: true,
@@ -1939,6 +1944,16 @@ export function DeliveryPlanningBoard({
         dateValue: (o) => payBy(o), sortFn: (a, b) => (payBy(a) ?? '9').localeCompare(payBy(b) ?? '9'), exportValue: (o) => payBy(o) ?? '',
       },
       {
+        key: 'storage_fee', label: 'Storage Fee', width: 120,
+        accessor: (o) => { const f = feeOf(o); return f.sen > 0 ? <span>{fmtSen(f.sen)} <span className="text-ink-muted">· {f.chargeDays}d</span></span> : '—'; },
+        numberValue: (o) => feeOf(o).sen / 100, exportValue: (o) => (feeOf(o).sen / 100).toFixed(2),
+      },
+      {
+        key: 'to_collect', label: 'Total To Collect', width: 130,
+        accessor: (o) => { const t = toCollect(o); return t > 0 ? <span className={hasBalance(o) ? 'font-semibold' : ''}>{fmtSen(t)}</span> : '—'; },
+        numberValue: (o) => toCollect(o) / 100, exportValue: (o) => (toCollect(o) / 100).toFixed(2),
+      },
+      {
         key: 'customer_request', label: 'Customer Request', width: 200,
         accessor: (o) => soExtras.byDoc[o.so_doc_no]?.customerNote || '—',
         searchValue: (o) => soExtras.byDoc[o.so_doc_no]?.customerNote ?? '', exportValue: (o) => soExtras.byDoc[o.so_doc_no]?.customerNote ?? '',
@@ -1950,7 +1965,7 @@ export function DeliveryPlanningBoard({
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [carresOn, queueByKey, soExtras.byDoc, soExtras.opsPicName, activeProviders, carrierOfPlate, carresSettings.payBeforeDays, todayMyt]);
+  }, [carresOn, queueByKey, soExtras.byDoc, soExtras.opsPicName, activeProviders, carrierOfPlate, carresSettings, todayMyt]);
   const allColumns = useMemo(() => [...carresColumns, ...columns], [carresColumns, columns]);
 
   /* Map-open column narrowing: everything NOT in the override hides at render
