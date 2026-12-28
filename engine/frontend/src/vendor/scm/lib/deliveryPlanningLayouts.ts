@@ -81,11 +81,24 @@ const CARRES_VISIBLE: readonly string[] = [
 ];
 const CARRES_ORDER: readonly string[] = [...CARRES_VISIBLE, ...BASE_ORDER.filter((k) => !CARRES_VISIBLE.includes(k))];
 
+/** Carres Payment Layout (28 Dec 2026) — the Master sheet's Payment tab on the same order rows (no second
+ *  ledger): who chases, stock and dates, and the money to collect. Use with the "Payment Outstanding" chip. */
+const CARRES_PAY_VISIBLE: readonly string[] = [
+  "operations_pic", "so_ref", "so_doc_no", "debtor_name", "phone", "stock_remark", "stock_eta", "logistic_company",
+  "customer_delivery_date", "logistic_eta", "balance_sen", "storage_fee", "to_collect", "pay_by", "carres_remark",
+];
+const CARRES_PAY_ORDER: readonly string[] = [...CARRES_PAY_VISIBLE, ...BASE_ORDER.filter((k) => !CARRES_PAY_VISIBLE.includes(k))];
+
 export const DELIVERY_PLANNING_LAYOUT_PRESETS: LayoutSeed[] = [
   {
     id: "carres",
     label: "Carres Layout",
     layout: layout(CARRES_ORDER, CARRES_ORDER.filter((k) => !CARRES_VISIBLE.includes(k))),
+  },
+  {
+    id: "carres-payment",
+    label: "Carres Payment Layout",
+    layout: layout(CARRES_PAY_ORDER, CARRES_PAY_ORDER.filter((k) => !CARRES_PAY_VISIBLE.includes(k))),
   },
   {
     id: "delivery-date",
