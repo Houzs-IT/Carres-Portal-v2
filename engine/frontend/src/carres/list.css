@@ -117,3 +117,12 @@
   background-color: rgb(var(--hz-surface-dim));
   border-bottom: 1px solid var(--hz-c-border-strong);
 }
+
+/* Every table on every page, not only DataTable lists (owner 28 Dec 2026: "not every page applies the same"):
+   left aligned, numbers and money too. This file is loaded with the app (components/DataTable.tsx imports it). */
+table th.text-right,
+table td.text-right,
+table th.text-center,
+table td.text-center {
+  text-align: left !important;
+}

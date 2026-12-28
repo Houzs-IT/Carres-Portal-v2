@@ -400,9 +400,7 @@ export function FleetDay() {
           day stepper and Print on the right. */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-brand text-accent">
-            <span className="h-px w-[22px] bg-accent" />Delivery
-          </div>
+          {/* Carres list look: title alone, no eyebrow line (owner 23 Dec 2026, again 28 Dec). */}
           <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ink">Last Mile Delivery</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
