@@ -44,6 +44,7 @@ export type SoHeaderRow = {
   // Delivery-planning admin free-text fields (owner 2026-09-22). dual-read.
   disposal_request: string | null; disposalRequest?: string | null;
   dp_remark: string | null; dpRemark?: string | null;
+  logistic_company?: string | null; logisticCompany?: string | null;
 };
 
 type DeliveryState = 'PENDING_DELIVERY' | 'PENDING_SCHEDULE' | 'OVERDUE' | 'DELIVERED';
@@ -217,6 +218,7 @@ export function assembleSoOrders(soRows: SoHeaderRow[], m: SoBoardMaps, x: SoRow
       delivery_message_status: r.deliveryMessageStatus ?? r.delivery_message_status ?? null,
       disposal_request: r.disposalRequest ?? r.disposal_request ?? null,
       dp_remark: r.dpRemark ?? r.dp_remark ?? null,
+      logistic_company: r.logisticCompany ?? r.logistic_company ?? null,
       remark_locked: false,
       // HC DO-execution raw-data fields — from the latest DO, null when this SO
       // has no (non-DRAFT/CANCELLED) DO yet.

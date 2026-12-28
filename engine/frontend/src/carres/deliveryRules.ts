@@ -22,8 +22,24 @@ export type CarresDeliverySettings = {
   extendChoices: number[];
   /** Who may release a Delivery Order with a balance unpaid. */
   releaseApprover: string;
-  /** Partner pickup days, e.g. { TEOW: ['Mon','Fri'] }. */
-  partnerPickupDays: Record<string, string[]>;
+  /** Urgent = Cust. ETA within this many days (sheet Settings picUrgentDays). */
+  urgentDays: number;
+  /** Logistic providers (sheet Settings "Logistic" list + Handbook routes). */
+  providers: LogisticProvider[];
+};
+
+export type LogisticProvider = {
+  name: string;
+  /** Where they deliver, plain words (e.g. "Klang Valley", "Penang, Kedah"). */
+  area: string;
+  /** Days they pick up from KLG. */
+  pickupDays: string[];
+  /** Working days from pickup to the customer. */
+  leadDays: number;
+  /** Latest time to book for the next pickup, e.g. "12:00 day before". */
+  cutoff: string;
+  contact: string;
+  active: boolean;
 };
 
 export const DEFAULT_CARRES_DELIVERY: CarresDeliverySettings = {
@@ -36,7 +52,21 @@ export const DEFAULT_CARRES_DELIVERY: CarresDeliverySettings = {
   },
   extendChoices: [7, 14, 21],
   releaseApprover: 'COO',
-  partnerPickupDays: { TEOW: ['Mon', 'Fri'], TT: ['Wed'] },
+  urgentDays: 10,
+  /* Starting values from the Master sheet Settings (28 Dec 2026) and the Handbook routes; every
+     field is edited in Settings, nothing here is fixed in code. */
+  providers: [
+    { name: 'NETS', area: 'Klang Valley', pickupDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], leadDays: 1, cutoff: '', contact: '', active: true },
+    { name: 'AL', area: 'Outstation', pickupDays: [], leadDays: 0, cutoff: '', contact: '', active: true },
+    { name: 'TEOW', area: 'Johor', pickupDays: ['Mon', 'Fri'], leadDays: 0, cutoff: '', contact: '', active: true },
+    { name: 'TT', area: 'Outstation', pickupDays: ['Wed'], leadDays: 0, cutoff: '', contact: '', active: true },
+    { name: 'Houzs PNG', area: 'Penang', pickupDays: [], leadDays: 0, cutoff: '', contact: '', active: true },
+    { name: 'Houzs SEL', area: 'Selangor', pickupDays: [], leadDays: 0, cutoff: '', contact: '', active: true },
+    { name: 'EU', area: 'East Malaysia', pickupDays: [], leadDays: 0, cutoff: '', contact: '', active: true },
+    { name: 'YAW', area: 'Outstation', pickupDays: [], leadDays: 0, cutoff: '', contact: '', active: true },
+    { name: 'TSDD', area: 'Klang Valley', pickupDays: [], leadDays: 0, cutoff: '', contact: '', active: true },
+    { name: 'Lalamove', area: 'Klang Valley', pickupDays: [], leadDays: 0, cutoff: '', contact: '', active: true },
+  ],
 };
 
 const DAY = 86_400_000;
@@ -132,7 +162,8 @@ export const useCarresDeliverySettings = () => useQuery({
     try {
       const r = await authedFetch<CarresDeliverySettingsResponse>('/carres-delivery/settings');
       const rates = { ...DEFAULT_CARRES_DELIVERY.storageRates, ...(r.settings?.storageRates ?? {}) };
-      return { ...r, settings: { ...DEFAULT_CARRES_DELIVERY, ...r.settings, storageRates: { SOFA: rates.SOFA, MATTRESS_BED: rates.MATTRESS_BED } } };
+      const saved = r.settings as Partial<CarresDeliverySettings> | undefined;
+      return { ...r, settings: { ...DEFAULT_CARRES_DELIVERY, ...saved, providers: saved?.providers?.length ? saved.providers : DEFAULT_CARRES_DELIVERY.providers, storageRates: { SOFA: rates.SOFA, MATTRESS_BED: rates.MATTRESS_BED } } };
     } catch {
       return { canManage: false, canRelease: false, settings: DEFAULT_CARRES_DELIVERY, updatedAt: null, notLive: true };
     }

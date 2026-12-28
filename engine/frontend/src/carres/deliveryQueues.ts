@@ -1,0 +1,138 @@
+// Carres work queues on Delivery Planning — the Master sheet's Delivery tab bars, derived from
+// the Portal's own order data (no second list of orders). One order sits in one queue at a time;
+// "Payment Outstanding" is a filter across queues, not a queue of its own.
+//
+// Sheet bars (28 Dec 2026): URGENT · OUTSTATION no Logistic ETA · THIS WEEK · NEXT WEEK · WEEK … ·
+// TO BOOK · WAITING STOCK (by Stock ETA week) · WAITING STOCK no Stock ETA · DELIVERED (pick Done).
+// The Portal adds the two steps the sheet cannot see: Dispatched / In Transit and Delivery Completed.
+
+export type CarresQueue =
+  | 'URGENT' | 'OUTSTATION' | 'THIS_WEEK' | 'NEXT_WEEK' | 'LATER'
+  | 'TO_BOOK' | 'WAITING_STOCK' | 'WAITING_NO_ETA'
+  | 'IN_TRANSIT' | 'TO_VERIFY' | 'COMPLETED';
+
+export const CARRES_QUEUE_ORDER: CarresQueue[] = [
+  'URGENT', 'OUTSTATION', 'THIS_WEEK', 'NEXT_WEEK', 'LATER', 'TO_BOOK',
+  'WAITING_STOCK', 'WAITING_NO_ETA', 'IN_TRANSIT', 'TO_VERIFY', 'COMPLETED',
+];
+
+export const CARRES_QUEUE_LABEL: Record<CarresQueue, string> = {
+  URGENT: 'Urgent',
+  OUTSTATION: 'Outstation · no Logistic ETA',
+  THIS_WEEK: 'This Week',
+  NEXT_WEEK: 'Next Week',
+  LATER: 'Later Weeks',
+  TO_BOOK: 'Stock Ready · To Book',
+  WAITING_STOCK: 'Waiting Stock',
+  WAITING_NO_ETA: 'Waiting Stock · No ETA',
+  IN_TRANSIT: 'Dispatched / In Transit',
+  TO_VERIFY: 'Delivered · To Check',
+  COMPLETED: 'Delivery Completed',
+};
+
+/** One plain line under the queue name: what the PIC does next (Primary 5 English). */
+export const CARRES_QUEUE_HINT: Record<CarresQueue, string> = {
+  URGENT: 'Call the customer or logistic now',
+  OUTSTATION: 'Book the outstation logistic',
+  THIS_WEEK: 'Logistic date this week',
+  NEXT_WEEK: 'Logistic date next week',
+  LATER: 'Logistic date after next week',
+  TO_BOOK: 'Stock is in. Ask logistic for a date',
+  WAITING_STOCK: 'Stock coming. Book logistic early',
+  WAITING_NO_ETA: 'Ask supplier for Stock ETA',
+  IN_TRANSIT: 'Goods left KLG. Wait for signed DO',
+  TO_VERIFY: 'Check the signed DO and photos',
+  COMPLETED: 'Done',
+};
+
+/** The facts the queue needs (a subset of the Delivery Planning row + the order's Stock ETA). */
+export type QueueInput = {
+  row_type?: string | null;
+  status?: string | null;
+  stock_status?: string | null;
+  customer_delivery_date?: string | null;
+  amend_date_from_customer?: string | null;
+  amended_delivery_date?: string | null;
+  trip_date?: string | null;
+  region?: string | null;
+  customer_state?: string | null;
+  remaining_qty?: number | null;
+  delivered_qty?: number | null;
+  has_pod?: boolean | null;
+  delivery_orders?: Array<{ status: string }> | null;
+  balance_sen?: number | null;
+  balance_sen_live?: number | null;
+  /** Earliest PO date still to land for a line that is not ready (null = no Stock ETA). */
+  stockEta?: string | null;
+  /** Operations has checked the signed DO (backend field; absent until IT adds it). */
+  delivery_verified?: boolean | null;
+};
+
+const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : null);
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** Monday of the week that holds `iso` (weeks run Mon – Sun, as in the sheet). */
+export function weekStart(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return addDays(iso, -((d.getUTCDay() + 6) % 7));
+}
+
+const KLANG_VALLEY = ['KUALA LUMPUR', 'SELANGOR', 'PUTRAJAYA', 'WILAYAH PERSEKUTUAN'];
+export const isOutstation = (q: QueueInput) => {
+  const r = (q.region ?? '').toUpperCase();
+  if (r.includes('KL') || r.includes('KLANG')) return false;
+  const s = (q.customer_state ?? '').toUpperCase();
+  return s !== '' ? !KLANG_VALLEY.some((k) => s.includes(k)) : r !== '';
+};
+
+const SHIPPED = ['LOADED', 'DISPATCHED', 'IN_TRANSIT'];
+const DONE_DO = ['DELIVERED', 'SIGNED', 'INVOICED'];
+
+/** The Logistic ETA: the trip date when on a trip, else the date we confirmed with logistic. */
+export const logisticEtaOf = (q: QueueInput) => day(q.trip_date) ?? day(q.amended_delivery_date);
+/** Cust. ETA in force: the customer's new date when they asked for one, else the first date. */
+export const custEtaOf = (q: QueueInput) => day(q.amend_date_from_customer) ?? day(q.customer_delivery_date);
+export const balanceOf = (q: QueueInput) => q.balance_sen_live ?? q.balance_sen ?? null;
+
+/**
+ * Which queue an order sits in today. Shipping is never delivery: an order whose DO has left KLG
+ * stays "Dispatched / In Transit" until a DO comes back delivered with proof; it is "Delivered ·
+ * To Check" until Operations accepts the proof, and only then "Delivery Completed".
+ */
+export function carresQueueOf(q: QueueInput, today: string, urgentDays = 10): CarresQueue | null {
+  if ((q.row_type ?? 'so') !== 'so') return null;
+  if (['CANCELLED', 'DRAFT'].includes((q.status ?? '').toUpperCase())) return null;
+  const dos = q.delivery_orders ?? [];
+  const remaining = q.remaining_qty ?? 1;
+  const doneDos = dos.filter((d) => DONE_DO.includes((d.status ?? '').toUpperCase()));
+  if (remaining <= 0 && doneDos.length > 0) return q.delivery_verified ? 'COMPLETED' : 'TO_VERIFY';
+  if (dos.some((d) => SHIPPED.includes((d.status ?? '').toUpperCase()))) return 'IN_TRANSIT';
+  if (remaining <= 0 && dos.length > 0) return 'IN_TRANSIT'; // shipped in full but no delivered DO yet
+
+  const ready = (q.stock_status ?? '').toUpperCase() === 'READY';
+  const logEta = logisticEtaOf(q);
+  const cust = custEtaOf(q);
+  if (logEta) {
+    if (logEta < today) return 'URGENT'; // logistic date passed and not shipped: follow up
+    const w = weekStart(today);
+    if (logEta < addDays(w, 7)) return 'THIS_WEEK';
+    if (logEta < addDays(w, 14)) return 'NEXT_WEEK';
+    return 'LATER';
+  }
+  if (ready && cust && cust <= addDays(today, 0)) return 'URGENT';
+  if (!ready && !q.stockEta && cust && cust <= addDays(today, urgentDays)) return 'URGENT';
+  if (isOutstation(q)) return 'OUTSTATION';
+  if (ready) return 'TO_BOOK';
+  return q.stockEta ? 'WAITING_STOCK' : 'WAITING_NO_ETA';
+}
+
+/** "Week 11 Jan" style sub-group for the week queues and Waiting Stock (by Stock ETA). */
+export function queueWeekLabel(q: QueueInput, queue: CarresQueue | null): string {
+  const d = queue === 'WAITING_STOCK' ? day(q.stockEta) : queue === 'LATER' ? logisticEtaOf(q) : null;
+  if (!d) return '';
+  const w = weekStart(d);
+  const fmt = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return `Week ${fmt(w)} – ${fmt(addDays(w, 6))}`;
+}
+
+/** Payment Outstanding: a balance is still owed (a filter across the queues). */
+export const hasBalance = (q: QueueInput) => (balanceOf(q) ?? 0) > 0;

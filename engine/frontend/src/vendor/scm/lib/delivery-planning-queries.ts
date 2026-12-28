@@ -170,6 +170,9 @@ export type PlanningOrder = {
   /* Delivery-planning admin free-text fields (owner 2026-09-22). SO rows only. */
   disposal_request: string | null;
   dp_remark: string | null;
+  /* Carres (28 Dec 2026): the logistics company booked for the order, set on its own — not derived from
+     a lorry plate. Absent until IT deploys migration 20261228T1100; the board then falls back to the lorry. */
+  logistic_company?: string | null;
   balance_sen: number;
   /* Live balance (= local_total − Σpayments, from the SO-list payment-totals
      view); null when the view has no row → fall back to balance_sen. */
@@ -494,6 +497,9 @@ export type HcFieldsPatch = {
   replacementDisposal?: string | null;
   referral?: string | null;
   deliveryMessageStatus?: string | null;  // one of MESSAGE_STATUSES, or '' / null to clear
+  /* Carres (28 Dec 2026): the logistics company, set on its own (no lorry needed), and why it changed. */
+  logisticCompany?: string | null;
+  logisticChangeReason?: string | null;
   disposalRequest?: string | null;
   dpRemark?: string | null;
   amendReason?: string | null;
@@ -581,6 +587,7 @@ const SO_FIELD_COLUMNS = [
   ['disposalRequest', 'disposal_request'],
   ['dpRemark', 'dp_remark'],
   ['amendReason', 'amend_reason'],
+  ['logisticCompany', 'logistic_company'],
 ] as const satisfies ReadonlyArray<readonly [keyof HcFieldsPatch, keyof PlanningOrder]>;
 
 export function useUpdateDeliveryFields() {

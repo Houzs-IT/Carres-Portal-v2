@@ -22,6 +22,10 @@
 
 import { soBalanceAlert } from '../../../carres/soWorkView';
 import { DEFAULT_CARRES_DELIVERY, useCarresDeliverySettings } from '../../../carres/deliveryRules';
+import { CARRES_QUEUE_HINT, CARRES_QUEUE_LABEL, CARRES_QUEUE_ORDER, carresQueueOf, custEtaOf, hasBalance, logisticEtaOf, queueWeekLabel, type CarresQueue } from '../../../carres/deliveryQueues';
+import { useSoExtrasByDoc } from '../../../carres/soExtras';
+import { useAuth } from '../../../auth/AuthContext';
+import { carresDateText } from '../../../carres/carresDate';
 import { useMemo, useState, useEffect, useRef, useCallback, createContext, useContext, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useUpdateTrip } from '../lib/trips-queries';
@@ -1080,10 +1084,57 @@ export function DeliveryPlanningBoard({
   /* Apply the active state tab in the client (the fetch already region-scoped).
      When there is no tab row (Trips), the passed orders are already the single
      PENDING_SCHEDULE set, so show them as-is. */
-  const rows = useMemo<PlanningOrder[]>(
-    () => (!stateTabs || activeState === 'ALL' ? orders : orders.filter((o) => o.delivery_state === activeState)),
-    [orders, stateTabs, activeState],
-  );
+  /* ── Carres work queues (Master sheet Delivery tab, 28 Dec 2026) — full board only. Derived from the
+     order data; Payment Outstanding and My Orders / PIC are filters across the queues. ────────────── */
+  const carresOn = !!stateTabs;
+  const carresSettings = useCarresDeliverySettings().data?.settings ?? DEFAULT_CARRES_DELIVERY;
+  const soExtras = useSoExtrasByDoc(carresOn);
+  const me = useAuth().user?.name?.trim().toLowerCase() ?? '';
+  const todayMyt = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
+  const queueByKey = useMemo(() => {
+    const m = new Map<string, CarresQueue | null>();
+    if (!carresOn) return m;
+    for (const o of orders) {
+      const x = soExtras.byDoc[o.so_doc_no];
+      m.set(rowIdOf(o), carresQueueOf({ ...o, stockEta: x?.stockEta ?? null }, todayMyt, carresSettings.urgentDays));
+    }
+    return m;
+  }, [carresOn, orders, soExtras.byDoc, todayMyt, carresSettings.urgentDays]);
+  const [carresQueue, setCarresQueue] = useState<'ALL' | 'PAY' | CarresQueue>(() => {
+    try { return (localStorage.getItem('carres-dp-queue') as 'ALL' | 'PAY' | CarresQueue | null) ?? 'ALL'; } catch { return 'ALL'; }
+  });
+  const [carresPic, setCarresPic] = useState<string>(() => { try { return localStorage.getItem('carres-dp-pic') ?? ''; } catch { return ''; } });
+  const pickQueue = (q: 'ALL' | 'PAY' | CarresQueue) => { setCarresQueue(q); try { localStorage.setItem('carres-dp-queue', q); } catch { /* private mode */ } };
+  const pickPic = (p: string) => { setCarresPic(p); try { localStorage.setItem('carres-dp-pic', p); } catch { /* private mode */ } };
+  const picOf = (o: PlanningOrder) => soExtras.opsPicName(o.so_doc_no);
+  const picNames = useMemo(() => [...new Set(orders.map(picOf).filter(Boolean))].sort(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [orders, soExtras.opsPicName]);
+  const picMatch = (o: PlanningOrder) => !carresPic || (carresPic === '__me' ? picOf(o).toLowerCase() === me && me !== '' : picOf(o) === carresPic);
+  const queueCounts = useMemo(() => {
+    const c: Record<string, number> = { ALL: 0, PAY: 0 };
+    for (const o of orders) {
+      const q = queueByKey.get(rowIdOf(o));
+      if (!q || !picMatch(o)) continue;
+      c.ALL += 1; c[q] = (c[q] ?? 0) + 1;
+      if (hasBalance(o)) c.PAY += 1;
+    }
+    return c;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders, queueByKey, carresPic, me, soExtras.opsPicName]);
+
+  const rows = useMemo<PlanningOrder[]>(() => {
+    let r = !stateTabs || activeState === 'ALL' ? orders : orders.filter((o) => o.delivery_state === activeState);
+    if (!carresOn) return r;
+    if (carresPic) r = r.filter(picMatch);
+    if (carresQueue === 'PAY') r = r.filter(hasBalance);
+    else if (carresQueue !== 'ALL') r = r.filter((o) => queueByKey.get(rowIdOf(o)) === carresQueue);
+    /* Queue order first (as the sheet's bars), then the date that matters in that queue. */
+    const rank = (o: PlanningOrder) => { const q = queueByKey.get(rowIdOf(o)); return q ? CARRES_QUEUE_ORDER.indexOf(q) : 99; };
+    const when = (o: PlanningOrder) => logisticEtaOf(o) ?? soExtras.byDoc[o.so_doc_no]?.stockEta ?? custEtaOf(o) ?? '9999';
+    return [...r].sort((a, b) => rank(a) - rank(b) || when(a).localeCompare(when(b)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders, stateTabs, activeState, carresOn, carresQueue, carresPic, queueByKey, soExtras.byDoc, me]);
 
   const selectedSoDocNos = (): string[] => soDocNosFromSelection(selectedKeys);
   const selectedTotals = useMemo(() => selectedBillTotals(orders, selectedKeys), [orders, selectedKeys]);
@@ -1792,14 +1843,124 @@ export function DeliveryPlanningBoard({
   // omitted from the deps.)
   }, [isEmSg, drivers, lorries, helpers, msgStatuses, salespersonNameOf, pcIndex, carrierOfPlate, payBeforeDays]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /* ── Carres columns (Master Delivery tab words, 28 Dec 2026). Full board only. ────────────────── */
+  const activeProviders = useMemo(() => carresSettings.providers.filter((p) => p.active && p.name.trim()).map((p) => p.name.trim()), [carresSettings.providers]);
+  const logisticOf = (o: PlanningOrder) => o.logistic_company ?? '';
+  const carresColumns = useMemo<GridColumn<PlanningOrder>[]>(() => {
+    if (!carresOn) return [];
+    const q = (o: PlanningOrder) => queueByKey.get(rowIdOf(o)) ?? null;
+    const payBy = (o: PlanningOrder) => {
+      const eta = custEtaOf(o);
+      if (!eta) return null;
+      return new Date(Date.parse(`${eta}T00:00:00Z`) - carresSettings.payBeforeDays * 86_400_000).toISOString().slice(0, 10);
+    };
+    return [
+      {
+        key: 'carres_queue', label: 'Next Step', width: 190, groupable: true,
+        accessor: (o) => {
+          const k = q(o);
+          if (!k) return <NotApplicable />;
+          const wk = queueWeekLabel({ ...o, stockEta: soExtras.byDoc[o.so_doc_no]?.stockEta ?? null }, k);
+          const red = k === 'URGENT';
+          return (
+            <span className="inline-flex flex-col items-start leading-tight">
+              <span className={`text-[12.5px] font-semibold ${red ? 'text-err' : 'text-ink'}`}>{CARRES_QUEUE_LABEL[k]}</span>
+              <span className="text-[11.5px] text-ink-muted">{wk || CARRES_QUEUE_HINT[k]}</span>
+            </span>
+          );
+        },
+        searchValue: (o) => { const k = q(o); return k ? CARRES_QUEUE_LABEL[k] : ''; },
+        groupValue: (o) => { const k = q(o); return k ? CARRES_QUEUE_LABEL[k] : '(none)'; },
+        exportValue: (o) => { const k = q(o); return k ? CARRES_QUEUE_LABEL[k] : ''; },
+      },
+      {
+        key: 'operations_pic', label: 'Operations PIC', width: 130, groupable: true,
+        accessor: (o) => <span className="text-[12.5px]">{picOf(o) || 'Not assigned'}</span>,
+        searchValue: (o) => picOf(o), groupValue: (o) => picOf(o) || '(none)', exportValue: (o) => picOf(o),
+      },
+      {
+        key: 'logistic_company', label: 'Assign Logistic', width: 150, groupable: true,
+        accessor: (o) => {
+          if (o.row_type !== 'so') return <NotApplicable />;
+          const fromLorry = o.crew?.lorry_plate ? carrierOfPlate.get(o.crew.lorry_plate) ?? '' : '';
+          const cur = logisticOf(o);
+          return (
+            <span className="inline-flex flex-col items-start">
+              <select
+                className="h-7 max-w-[140px] rounded-md border border-border bg-surface px-1 text-[12.5px]"
+                value={cur}
+                aria-label="Assign Logistic"
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  let reason: string | null = null;
+                  if (cur && next !== cur) {
+                    reason = window.prompt(`Why change ${cur} to ${next || 'nobody'}?`)?.trim() || null;
+                    if (!reason) { e.target.value = cur; return; }
+                  }
+                  updateFieldsRef.current.mutate(
+                    { type: 'so', id: o.so_doc_no, logisticCompany: next || null, logisticChangeReason: reason },
+                    { onError: () => notify({ tone: 'error', title: 'Not saved', body: 'Assign Logistic is not on yet. IT must turn it on.' }) },
+                  );
+                }}
+              >
+                <option value="">—</option>
+                {[...new Set([...activeProviders, ...(cur ? [cur] : [])])].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+              {!cur && fromLorry && <span className="text-[11px] text-ink-muted">Lorry: {fromLorry}</span>}
+            </span>
+          );
+        },
+        searchValue: (o) => logisticOf(o), groupValue: (o) => logisticOf(o) || '(none)', exportValue: (o) => logisticOf(o),
+      },
+      {
+        key: 'logistic_eta', label: 'Logistic ETA', width: 120, sortable: true,
+        accessor: (o) => { const d = logisticEtaOf(o); return d ? carresDateText(d) : '—'; },
+        dateValue: (o) => logisticEtaOf(o), sortFn: (a, b) => (logisticEtaOf(a) ?? '9').localeCompare(logisticEtaOf(b) ?? '9'), exportValue: (o) => logisticEtaOf(o) ?? '',
+      },
+      {
+        key: 'stock_eta', label: 'Stock ETA', width: 150,
+        accessor: (o) => {
+          const x = soExtras.byDoc[o.so_doc_no];
+          if ((o.stock_status ?? '').toUpperCase() === 'READY') return <span className="text-ink-muted">In KLG</span>;
+          if (!x?.stockEta) return <span className="text-err">No Stock ETA</span>;
+          return <span>{carresDateText(x.stockEta)}{x.nextPo ? <span className="text-ink-muted"> · {x.nextPo}</span> : null}</span>;
+        },
+        dateValue: (o) => soExtras.byDoc[o.so_doc_no]?.stockEta ?? null, exportValue: (o) => soExtras.byDoc[o.so_doc_no]?.stockEta ?? '',
+      },
+      {
+        key: 'pay_by', label: 'Pay By', width: 130, sortable: true,
+        accessor: (o) => {
+          const d = payBy(o);
+          if (!d) return '—';
+          const late = hasBalance(o) && d <= todayMyt;
+          return <span>{carresDateText(d)}{late ? <span className="text-err"> · Balance not paid</span> : null}</span>;
+        },
+        dateValue: (o) => payBy(o), sortFn: (a, b) => (payBy(a) ?? '9').localeCompare(payBy(b) ?? '9'), exportValue: (o) => payBy(o) ?? '',
+      },
+      {
+        key: 'customer_request', label: 'Customer Request', width: 200,
+        accessor: (o) => soExtras.byDoc[o.so_doc_no]?.customerNote || '—',
+        searchValue: (o) => soExtras.byDoc[o.so_doc_no]?.customerNote ?? '', exportValue: (o) => soExtras.byDoc[o.so_doc_no]?.customerNote ?? '',
+      },
+      {
+        key: 'carres_remark', label: 'Carres Remark', width: 220,
+        accessor: (o) => soExtras.byDoc[o.so_doc_no]?.carresNote || '—',
+        searchValue: (o) => soExtras.byDoc[o.so_doc_no]?.carresNote ?? '', exportValue: (o) => soExtras.byDoc[o.so_doc_no]?.carresNote ?? '',
+      },
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carresOn, queueByKey, soExtras.byDoc, soExtras.opsPicName, activeProviders, carrierOfPlate, carresSettings.payBeforeDays, todayMyt]);
+  const allColumns = useMemo(() => [...carresColumns, ...columns], [carresColumns, columns]);
+
   /* Map-open column narrowing: everything NOT in the override hides at render
      time (DataGrid overlayHidden). The user's persisted layout is untouched —
      closing the map returns their own column set exactly as saved. */
   const overlayHidden = useMemo<string[] | undefined>(() => {
     if (!visibleColumnsOverride || visibleColumnsOverride.length === 0) return undefined;
     const keep = new Set(visibleColumnsOverride);
-    return columns.map((c) => c.key).filter((k) => !keep.has(k));
-  }, [columns, visibleColumnsOverride]);
+    return allColumns.map((c) => c.key).filter((k) => !keep.has(k));
+  }, [allColumns, visibleColumnsOverride]);
 
   return (
     <div className="space-y-4">
@@ -1886,6 +2047,40 @@ export function DeliveryPlanningBoard({
         ))}
       </div>
 
+      {/* Carres work queues — the Master Delivery tab bars as chips with counts. One order is in one
+          queue; Payment Outstanding cuts across them. My Orders / PIC narrows every count. */}
+      {carresOn && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([['ALL', 'All work'], ...CARRES_QUEUE_ORDER.map((k) => [k, CARRES_QUEUE_LABEL[k]] as const), ['PAY', 'Payment Outstanding']] as Array<readonly [string, string]>).map(([k, label]) => {
+              const active = carresQueue === k;
+              const n = queueCounts[k] ?? 0;
+              const red = k === 'URGENT' && n > 0;
+              return (
+                <button key={k} type="button" onClick={() => pickQueue(k as 'ALL' | 'PAY' | CarresQueue)}
+                  className={[
+                    'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[12px] font-semibold',
+                    active ? 'border-ink bg-ink text-surface' : 'border-border bg-surface text-ink-secondary hover:text-ink',
+                  ].join(' ')}>
+                  <span className={!active && red ? 'text-err' : ''}>{label}</span>
+                  <span className={['font-mono text-[11px]', active ? 'text-surface' : red ? 'text-err' : 'text-ink-muted'].join(' ')}>{n}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[12px]">
+            <span className="text-ink-muted">Operations PIC</span>
+            <select className="h-7 rounded-md border border-border bg-surface px-2 text-[12.5px]" value={carresPic} onChange={(e) => pickPic(e.target.value)} aria-label="Operations PIC">
+              <option value="">All orders</option>
+              <option value="__me">My orders</option>
+              {picNames.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+            {!soExtras.complete && <span className="text-ink-muted">Loading order details…</span>}
+            {soExtras.complete && picNames.length === 0 && <span className="text-ink-muted">Operations PIC not on yet (IT).</span>}
+          </div>
+        </div>
+      )}
+
       {!!error && !isLoading && (
         <div className="rounded-lg border border-err/40 bg-err/10 px-4 py-3 text-[13px] text-err">
           <strong>Failed to load delivery planning.</strong>{' '}
@@ -1960,7 +2155,7 @@ export function DeliveryPlanningBoard({
       <BoardPendingContext.Provider value={boardPending}>
       <DataGridCompat
         rows={rows}
-        columns={columns}
+        columns={allColumns}
         storageKey={storageKey}
         /* The queue a planner narrows is the queue they come back to: funnels on
            the four delivery boards survive a page load (owner 2026-10-05), unlike

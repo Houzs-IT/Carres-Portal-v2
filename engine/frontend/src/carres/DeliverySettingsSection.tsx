@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import {
   DEFAULT_CARRES_DELIVERY, useCarresDeliverySettings, useSaveCarresDeliverySettings,
-  type CarresDeliverySettings, type StorageGroup,
+  type CarresDeliverySettings, type LogisticProvider, type StorageGroup,
 } from './deliveryRules';
 
 const input = 'w-24 rounded-md border border-border bg-surface px-2 py-1.5 text-left text-[13px] text-ink outline-none focus:border-primary disabled:bg-surface-dim';
@@ -20,7 +20,6 @@ export function DeliverySettingsSection() {
   const { data } = useCarresDeliverySettings();
   const save = useSaveCarresDeliverySettings();
   const [s, setS] = useState<CarresDeliverySettings>(DEFAULT_CARRES_DELIVERY);
-  const [newPartner, setNewPartner] = useState('');
   useEffect(() => { if (data) setS(data.settings); }, [data]);
   if (!data) return null;
   const edit = data.canManage && !data.notLive;
@@ -89,39 +88,57 @@ export function DeliverySettingsSection() {
         </tbody>
       </table>
 
-      <div className={bar}>Partner pickup days</div>
+      <div className={bar}>Logistic</div>
       <table className="w-full table-fixed border-collapse">
-        <thead><tr><th className={th}>Partner</th>{DAYS.map((d) => <th key={d} className={th}>{d}</th>)}{edit && <th className={th} />}</tr></thead>
+        <thead>
+          <tr>
+            <th className={`${th} w-[110px]`}>Logistic</th><th className={`${th} w-[130px]`}>Area</th>
+            <th className={th}>Pickup days</th><th className={`${th} w-[80px]`}>Lead days</th>
+            <th className={`${th} w-[130px]`}>Book by</th><th className={`${th} w-[130px]`}>Contact</th>
+            <th className={`${th} w-[60px]`}>Active</th>
+          </tr>
+        </thead>
         <tbody>
-          {Object.entries(s.partnerPickupDays).map(([p, days]) => (
-            <tr key={p}>
-              <td className={td}>{p}</td>
-              {DAYS.map((d) => (
-                <td key={d} className={td}>
-                  <input type="checkbox" disabled={!edit} checked={days.includes(d)} aria-label={`${p} ${d}`}
-                    onChange={(e) => set({ partnerPickupDays: { ...s.partnerPickupDays, [p]: e.target.checked ? DAYS.filter((x) => x === d || days.includes(x)) : days.filter((x) => x !== d) } })} />
-                </td>
-              ))}
-              {edit && (
+          {s.providers.map((p, i) => {
+            const put = (x: Partial<LogisticProvider>) => set({ providers: s.providers.map((q, j) => (j === i ? { ...q, ...x } : q)) });
+            return (
+              <tr key={i}>
+                <td className={td}><input className="w-full rounded-md border border-border bg-surface px-2 py-1 text-[13px] disabled:bg-surface-dim" disabled={!edit} value={p.name} onChange={(e) => put({ name: e.target.value })} /></td>
+                <td className={td}><input className="w-full rounded-md border border-border bg-surface px-2 py-1 text-[13px] disabled:bg-surface-dim" disabled={!edit} value={p.area} onChange={(e) => put({ area: e.target.value })} /></td>
                 <td className={td}>
-                  <button type="button" className="text-[12.5px] text-ink-muted underline"
-                    onClick={() => { const n = { ...s.partnerPickupDays }; delete n[p]; set({ partnerPickupDays: n }); }}>Remove</button>
+                  <span className="flex flex-wrap gap-1.5">
+                    {DAYS.map((d) => (
+                      <label key={d} className="inline-flex items-center gap-0.5 text-[12px]">
+                        <input type="checkbox" disabled={!edit} checked={p.pickupDays.includes(d)}
+                          onChange={(e) => put({ pickupDays: e.target.checked ? DAYS.filter((x) => x === d || p.pickupDays.includes(x)) : p.pickupDays.filter((x) => x !== d) })} />{d}
+                      </label>
+                    ))}
+                  </span>
                 </td>
-              )}
-            </tr>
-          ))}
+                <td className={td}><input className="w-full rounded-md border border-border bg-surface px-2 py-1 text-[13px] disabled:bg-surface-dim" type="number" disabled={!edit} value={p.leadDays} onChange={(e) => put({ leadDays: num(e.target.value, 0, 60) })} /></td>
+                <td className={td}><input className="w-full rounded-md border border-border bg-surface px-2 py-1 text-[13px] disabled:bg-surface-dim" disabled={!edit} placeholder="12:00 day before" value={p.cutoff} onChange={(e) => put({ cutoff: e.target.value })} /></td>
+                <td className={td}><input className="w-full rounded-md border border-border bg-surface px-2 py-1 text-[13px] disabled:bg-surface-dim" disabled={!edit} value={p.contact} onChange={(e) => put({ contact: e.target.value })} /></td>
+                <td className={td}><input type="checkbox" disabled={!edit} checked={p.active} onChange={(e) => put({ active: e.target.checked })} aria-label={`${p.name} active`} /></td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       {edit && (
-        <div className="mt-2 flex items-center gap-2">
-          <input className="w-48 rounded-md border border-border bg-surface px-2 py-1.5 text-left text-[13px] text-ink outline-none focus:border-primary"
-            placeholder="Partner name" value={newPartner} onChange={(e) => setNewPartner(e.target.value)} />
-          <button type="button" className="h-8 rounded-md border border-border px-3 text-[12.5px] disabled:opacity-50"
-            disabled={!newPartner.trim()} onClick={() => { set({ partnerPickupDays: { ...s.partnerPickupDays, [newPartner.trim()]: [] } }); setNewPartner(''); }}>
-            Add partner
-          </button>
-        </div>
+        <button type="button" className="mt-2 h-8 rounded-md border border-border px-3 text-[12.5px]"
+          onClick={() => set({ providers: [...s.providers, { name: '', area: '', pickupDays: [], leadDays: 0, cutoff: '', contact: '', active: true }] })}>
+          Add logistic
+        </button>
       )}
+
+      <div className={bar}>Urgent</div>
+      <table className="w-full table-fixed border-collapse">
+        <thead><tr><th className={`${th} w-[180px]`}>Setting</th><th className={`${th} w-[140px]`}>Days</th><th className={th}>What it does</th></tr></thead>
+        <tbody>
+          {field('Urgent within', s.urgentDays, (v) => set({ urgentDays: num(v, 0, 60) }),
+            'Delivery Planning shows an order as Urgent when stock is not in, there is no Stock ETA and Cust. ETA is within these days.')}
+        </tbody>
+      </table>
 
       {edit && (
         <div className="mt-4 flex justify-start">
