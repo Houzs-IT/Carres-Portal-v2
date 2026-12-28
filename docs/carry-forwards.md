@@ -130,9 +130,11 @@ UI. BLOCKED by governance; the Google Sheet stays in use. Blocks: yes for replac
 
 **Roles, settings, data**
 
-R1. **Roles not configured** (UAT P0-3). Use the Houzs Roles & Permissions page: Operations PIC, Operations Senior,
-Warehouse, Finance, COO, Sales. Changing live roles needs the owner's yes; one UAT login per role needs accounts
-(passwords are never typed by Claude). Blocks: yes.
+R1. **Roles not configured** (UAT P0-3). DONE 28 Dec 2026 with Jess's yes, on the Houzs Role matrix (page access, saved
+live): Ops Exec = Operations PIC; Ops Senior (new, copied from Ops Exec) = Operations Senior; Storekeeper = Warehouse;
+Finance = Finance; Managing Director = COO; Sales Person = Sales. Action keys (approve, money, cancel) unchanged on the Roles
+tab. Still open: who is in each role (every role lists "2 members" — check the member lists), PO Duty / GRN Duty are duties
+of the Operations PIC (Staff & Duties), not roles; one TEST login per role (R6). Blocks: yes until R6 passes.
 
 R2. **Settings persistence** (UAT P1-10). Delivery & Payment settings save through D4 with history; until deployed the page
 is read-only with a red note. Blocks: yes.
@@ -243,7 +245,7 @@ partner). Needs one TEST login per role; the role matrix (page access) exists on
 | 13 | Service Note → Trip → repair → return | FAIL | ASSR/2612-001 closed early (S1; fix in PR, not deployed); S6 |
 | 14 | Repeat visits and final closure | BLOCKED | S1, S5, S6 |
 | 15 | Leave cover and reassignment | BLOCKED | O3, T1 |
-| 16 | Role permissions | BLOCKED | R1, R6 |
+| 16 | Role permissions | BLOCKED | roles set (R1); per-role TEST logins needed (R6) |
 | 17 | Settings change and history | BLOCKED | D4, R2 |
 | 18 | Finance and AutoCount reconciliation | NOT TESTED | R5 (Finance setup not ready) |
 
