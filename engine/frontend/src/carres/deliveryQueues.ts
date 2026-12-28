@@ -188,9 +188,10 @@ export function nextStepText(q: QueueInput, queue: CarresQueue | null, today: st
     const log = logisticEtaOf(q);
     const cust = custEtaOf(q);
     const ready = (q.stock_status ?? '').toUpperCase() === 'READY';
-    if (log && log < today) parts.push(`Logistic date ${fmtDay(log)} passed, not sent out`);
-    else if (ready && cust && cust <= today) parts.push(`Stock ready, Cust. ETA ${fmtDay(cust)} reached. Book logistic`);
-    else if (!ready && cust) parts.push(`No Stock ETA, Cust. ETA ${fmtDay(cust)} within ${urgentDays} days. Ask supplier`);
+    if (log && log < today) parts.push(`Logistic date ${fmtDay(log)} passed`);
+    else if (ready && cust && cust <= today) parts.push(`Stock in, Cust. ETA ${fmtDay(cust)}. Book logistic`);
+    else if (!ready && cust && cust < today) parts.push(`Cust. ETA ${fmtDay(cust)} passed, no Stock ETA`);
+    else if (!ready && cust) parts.push(`No Stock ETA, Cust. ETA in ${urgentDays} days or less`);
     else parts.push(CARRES_QUEUE_HINT.URGENT);
   } else parts.push(CARRES_QUEUE_HINT[queue]);
   const delivered = q.delivered_qty ?? 0;
@@ -198,7 +199,7 @@ export function nextStepText(q: QueueInput, queue: CarresQueue | null, today: st
   if (delivered > 0 && left > 0) parts.push(`Part delivered: ${left} left`);
   if (!['COMPLETED', 'RECONCILE'].includes(queue) && (q.row_type ?? 'so') === 'so') {
     const b = goodsBalanceOf(q);
-    if (b == null) parts.push((q.local_total_sen ?? 1) <= 0 ? 'Order has no amount' : 'Payment not checked');
+    if (b == null) parts.push((q.local_total_sen ?? 1) <= 0 ? 'No amount' : 'Payment not checked');
     else if (b + storageSen > 0) parts.push(`Collect ${rmText(b + storageSen)}`);
   }
   return parts.join(' · ');

@@ -82,7 +82,7 @@ describe('one delivery lifecycle (28 Dec 2026)', () => {
     expect(carresQueueOf(o, today, 10, ['KUALA LUMPUR', 'PERAK'])).toBe('WAITING_NO_ETA');
   });
   it('Next Step names the real problem and the money', () => {
-    expect(nextStepText({ ...base, balance_sen: 5000 }, 'URGENT', today)).toMatch(/Stock ready.*Book logistic · Collect RM50.00/);
+    expect(nextStepText({ ...base, balance_sen: 5000 }, 'URGENT', today)).toMatch(/Stock in, Cust. ETA .*Book logistic · Collect RM50.00/);
     expect(nextStepText({ ...base, balance_sen: null }, 'TO_BOOK', today)).toMatch(/Payment not checked/);
   });
 });
@@ -91,6 +91,6 @@ describe('order with no amount', () => {
   it('is never shown as paid', () => {
     const o: QueueInput = { row_type: 'so', local_total_sen: 0, balance_sen: 0 };
     expect(hasBalance(o)).toBe(true);
-    expect(nextStepText(o, 'TO_BOOK', today)).toMatch(/Order has no amount/);
+    expect(nextStepText(o, 'TO_BOOK', today)).toMatch(/No amount/);
   });
 });
