@@ -32,8 +32,8 @@ B6. **PO allocation chip shows the whole line against one order.** Page: PO deta
 
 **Delivery Order, loading, Stock Out**
 
-D1. **DO cannot be created** (`invalid input value for enum do_status`). Page: Delivery Orders › Transfer from Sales Order.
-Backend must: apply migration `2030_carres_so_crew_plan_status_cast.sql`. Test: DO from CR-SO-2612-002 saves. Frontend: no
+D1. **DO cannot be created** (`invalid input value for enum do_status: ""`). Page: Delivery Orders › Transfer from Sales Order.
+Seen again in the independent UAT 28 Dec (P0-1): a trigger compares `new.status` with `''`, which an enum cannot hold. Backend must: apply migration `2030_carres_so_crew_plan_status_cast.sql`. Test: DO from CR-SO-2612-002 saves. Frontend: no
 change. Blocks: yes — every delivery test below is BLOCKED until this passes on the real backend.
 
 D2. **Stock is deducted at DELIVERED, not at the physical hand-over.** Page: Loading List / DO scan. Backend must: deduct
@@ -100,11 +100,85 @@ days before Confirmed Delivery. Blocks: yes for outstation.
 O2. **Logistic partner logins.** Keep disabled until go-live. Backend must: a partner sees only its own assigned jobs and the
 customer facts needed (no prices, no Carres Remark, no other orders); its POD lands as "To Check". Blocks: no (go-live stage).
 
-O3. **Operations PIC.** Deploy the ops-pic route (owner 22 Dec). Until then the PIC column and "My orders" are empty.
-Blocks: yes.
+O3. **Operations PIC.** Deploy the ops-pic route and migration `20261222T1700` (owner 22 Dec). Until then the PIC column,
+"My orders" and "No PIC (needs an owner)" are empty. Blocks: yes.
+
+O5. **A Service Case belongs to its order's PIC** (UAT P0-4). Fixed in this PR (`services/assr.ts` createAssrCase): when
+intake picks nobody, the case takes `mfg_sales_orders.operations_pic_id → scm.staff.user_id`; the admin default is only the
+fallback. Backend must: deploy it with O3; a PIC change on the order should also move open cases (not built). Test: new case
+on a TEST order with a PIC opens with that PIC. Frontend: Delivery Planning "No PIC (needs an owner)" filter. Blocks: yes.
+
+**Service Cases, trips, tasks**
+
+S1. **Service Case closed before the customer confirmed** (UAT P0-2, evidence ASSR/2612-001 on CR-SO-2612-002 — keep it).
+Cause: a crew POD on the delivery leg moved the case to Completed. Fixed in this PR: the crew leg only writes a remark;
+`transitionStage` refuses Completed without an owner, the customer's confirmation (date, who, how) and a note of what was
+done (migration `20261228T1300`); rejected verification closes as Void. Frontend close form on desktop and phone asks for
+the same. Backend must: deploy. Test: POD on a TEST case leaves it open; Complete without confirmation is refused. Blocks: yes.
+
+S2. **Service Trips** (UAT P1-8). Frontend in this PR: Delivery Planning queues Need date / Follow up / Scheduled /
+Waiting earlier trip / Done; a later trip of the same case waits until earlier trips are delivered. Backend must: refuse
+scheduling a trip while an earlier trip is open; Tentative and "waiting logistic confirmation" need a field (today the
+leg has only a date). Test: one case, three trips. Blocks: no.
+
+S3. **Tasks from business events** (UAT P1-7). Backend must: one Work item per event (payment due, stock ready, trip date
+passed, case waiting confirmation) owned by the order's PIC, closed by the event itself, never duplicated. Frontend: the
+Workspace task table already reads Work. Blocks: no (Delivery Planning queues cover it until then).
+
+S4. **Issue Tracker** (UAT P1-9). Constitution says the Issue Tracker build is not authorised until the owner approves its
+UI. BLOCKED by governance; the Google Sheet stays in use. Blocks: yes for replacing that sheet.
+
+**Roles, settings, data**
+
+R1. **Roles not configured** (UAT P0-3). Use the Houzs Roles & Permissions page: Operations PIC, Operations Senior,
+Warehouse, Finance, COO, Sales. Changing live roles needs the owner's yes; one UAT login per role needs accounts
+(passwords are never typed by Claude). Blocks: yes.
+
+R2. **Settings persistence** (UAT P1-10). Delivery & Payment settings save through D4 with history; until deployed the page
+is read-only with a red note. Blocks: yes.
+
+R3. **Carrier rates and coverage** (UAT P1-11). Must come from the logistics rate sheets; no rate is invented. Provider list
+(area, pickup days, lead days, Book by) is in Settings; rates per area/size need a table. Blocks: no.
+
+R4. **Weekly Supplier Pickup** (UAT P1-12). Supplier Pickups page exists (Supplier Platform); a weekly plan per supplier
+pickup day (the Nice Future Pickup Plan) needs a backend list by pickup day. Blocks: yes for the Nice Future sheet.
+
+R5. **Finance setup vs AutoCount** (UAT P1-13). Chart of accounts, tax, e-invoice and payment posting are Chew's module;
+not ready. Blocks: yes for leaving AutoCount, no for Operations.
+
+M5. **Customer Payment worklist** (UAT P1-5). Frontend in this PR: "Carres Payment Layout" + "Payment Outstanding" chip on
+Delivery Planning (PIC, stock, dates, balance, storage fee, total, Pay By). Chase facts wait for M2. Slip upload test
+(P1-6) is BLOCKED: file upload is not possible inside the portal frame from the test browser.
+
 
 O4. **Job Status values** (Pending, Done Schedule, Handed to Houzs PNG, Handed to Houzs SEL, Delivered, Delivered - Open SN,
 Delivered Fail - Open SN) in the existing Delivery Message Status list (live setting; owner's word first). Blocks: no.
+
+**UAT register — Google Sheet tab → Portal page (28 Dec 2026, PR #2416 preview frontend on the production backend)**
+
+PASS = done on the real portal with TEST data. UI CHECKED ONLY = screen seen, flow not proven. BLOCKED = cannot be proven
+until the named item is fixed. Unit tests are not counted as PASS.
+
+| # | Sheet tab | Portal page | Result | Why / item |
+|---|---|---|---|---|
+| 1 | Master › PO (paste) / Supplier | Purchase Orders, SO Batch Purchase | PASS | CR-PO-2612-002, -003 (25 Dec) |
+| 2 | KLG › Stock In | Goods Received | PASS | CR-GRN-2612-002 full, -003 partial 1 of 2 |
+| 3 | KLG › Stock / Ready Stock | Inventory › Reservations | FAIL | B1 protected stock taken (CR-SO-2612-004) |
+| 4 | KLG › Service / damaged stock | Inventory lots | PASS | CR-GRN-2612-004 shows Not for sale |
+| 5 | Master › Orders | Sales Orders | UI CHECKED ONLY | E1 header status |
+| 6 | Master › Delivery | Delivery Planning (Carres Layout, queues) | BLOCKED | preview sign-in; O3 PIC; D5 logistic field |
+| 7 | KLG › Stock Out / DO | Delivery Orders | BLOCKED | D1 DO cannot be created |
+| 8 | NETS loading list | Loading List | BLOCKED | D1, D2, D3 |
+| 9 | Delivered list | POD (phone) + Delivery Completed | BLOCKED | D1, P1, P2 |
+| 10 | Master › Payment | Carres Payment Layout | BLOCKED | M2 chase facts; M5 slip upload in frame |
+| 11 | Storage / release | Delivery release card, COO release | BLOCKED | D4 not deployed |
+| 12 | Master › Service Trip | Delivery Planning Service Trip queues | BLOCKED | S2; preview sign-in |
+| 13 | Issue Tracker sheet | Service Cases (+ Issue Tracker) | FAIL | S1 premature close ASSR/2612-001 (fix in PR, not deployed); S4 |
+| 14 | Settings tabs (limits, rates, partners) | Delivery Maintenance › Delivery & Payment | BLOCKED | R2, R3 |
+| 15 | Nice Future / Hookka files | Supplier Pickups | BLOCKED | R4 |
+| 16 | Staff duty / PIC | Staff & Duties, Roles | BLOCKED | O3, R1 |
+| 17 | Tasks (WhatsApp follow-ups) | Workspace tasks | BLOCKED | S3 |
+| 18 | AutoCount | Finance | BLOCKED | R5 |
 
 **Earlier list**
 
