@@ -457,9 +457,6 @@ const BalancesTab = ({
         </button>
       </div>
 
-      <p className={styles.eyebrow}>
-        {isLoading || searching ? 'Loading…' : `${visibleRows.length} SKU rows · click a row for the per-warehouse breakdown · chevron for SOs, POs and variants`}
-      </p>
       <SearchProgress active={searching} label={search.trim() ? searchTransition.statusText : 'Loading inventory…'} />
 
       {error && !isLoading && (
@@ -944,10 +941,6 @@ const BatchesTab = ({
         <StatCard label="Modules On Hand" value={fmtQty(stats.totalQty)} />
         <StatCard label="Distinct SKUs" value={stats.skuCount} />
       </CarresSummary>
-
-      <p className={styles.eyebrow}>
-        {isLoading ? 'Loading…' : `${batches.length} open batch${batches.length === 1 ? '' : 'es'} · click a row to see component SKUs`}
-      </p>
 
       {error && !isLoading && (
         <div className={BANNER_ERR}>

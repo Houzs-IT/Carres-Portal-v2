@@ -1121,12 +1121,20 @@ export function DeliveryPlanningBoard({
     }
     return m;
   }, [carresOn, orders, soExtras.byDoc, todayMyt, carresSettings]);
-  const owes = (o: PlanningOrder) => o.row_type === 'so' && hasBalance(o, storageByKey.get(rowIdOf(o)) ?? 0);
-  const [carresQueue, setCarresQueue] = useState<'ALL' | 'PAY' | CarresQueue>(() => {
-    try { return (localStorage.getItem('carres-dp-queue') as 'ALL' | 'PAY' | CarresQueue | null) ?? 'ALL'; } catch { return 'ALL'; }
+  /* Payment Outstanding = a real amount the customer owes (goods balance or storage fee). An order with no amount or a
+     balance that cannot be read is a data problem, listed apart as "Payment · Check data" — never shown as a debt.
+     Both still block release (the release check fails safe on unknown money). */
+  const owes = (o: PlanningOrder) => {
+    if (o.row_type !== 'so') return false;
+    const g = goodsBalanceOf(o);
+    return (g != null && g > 0) || (g != null && (storageByKey.get(rowIdOf(o)) ?? 0) > 0);
+  };
+  const payDataProblem = (o: PlanningOrder) => o.row_type === 'so' && goodsBalanceOf(o) == null && !['COMPLETED', 'RECONCILE'].includes(queueByKey.get(rowIdOf(o)) ?? '');
+  const [carresQueue, setCarresQueue] = useState<'ALL' | 'PAY' | 'PAYDATA' | CarresQueue>(() => {
+    try { return (localStorage.getItem('carres-dp-queue') as 'ALL' | 'PAY' | 'PAYDATA' | CarresQueue | null) ?? 'ALL'; } catch { return 'ALL'; }
   });
   const [carresPic, setCarresPic] = useState<string>(() => { try { return localStorage.getItem('carres-dp-pic') ?? ''; } catch { return ''; } });
-  const pickQueue = (q: 'ALL' | 'PAY' | CarresQueue) => { setCarresQueue(q); try { localStorage.setItem('carres-dp-queue', q); } catch { /* private mode */ } };
+  const pickQueue = (q: 'ALL' | 'PAY' | 'PAYDATA' | CarresQueue) => { setCarresQueue(q); try { localStorage.setItem('carres-dp-queue', q); } catch { /* private mode */ } };
   const pickPic = (p: string) => { setCarresPic(p); try { localStorage.setItem('carres-dp-pic', p); } catch { /* private mode */ } };
   const picOf = (o: PlanningOrder) => soExtras.opsPicName(o.so_doc_no);
   const picNames = useMemo(() => [...new Set(orders.map(picOf).filter(Boolean))].sort(),
@@ -1136,12 +1144,13 @@ export function DeliveryPlanningBoard({
     || (carresPic === '__me' ? picOf(o).toLowerCase() === me && me !== ''
       : carresPic === '__none' ? !picOf(o) : picOf(o) === carresPic);
   const queueCounts = useMemo(() => {
-    const c: Record<string, number> = { ALL: 0, PAY: 0 };
+    const c: Record<string, number> = { ALL: 0, PAY: 0, PAYDATA: 0 };
     for (const o of orders) {
       const q = queueByKey.get(rowIdOf(o));
       if (!q || !picMatch(o)) continue;
       c.ALL += 1; c[q] = (c[q] ?? 0) + 1;
       if (owes(o)) c.PAY += 1;
+      if (payDataProblem(o)) c.PAYDATA += 1;
     }
     return c;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1152,6 +1161,7 @@ export function DeliveryPlanningBoard({
     if (!carresOn) return r;
     if (carresPic) r = r.filter(picMatch);
     if (carresQueue === 'PAY') r = r.filter(owes);
+    if (carresQueue === 'PAYDATA') r = r.filter(payDataProblem);
     else if (carresQueue !== 'ALL') r = r.filter((o) => queueByKey.get(rowIdOf(o)) === carresQueue);
     /* Queue order first (as the sheet's bars), then the date that matters in that queue. */
     const rank = (o: PlanningOrder) => { const q = queueByKey.get(rowIdOf(o)); return q ? CARRES_QUEUE_ORDER.indexOf(q) : 99; };
@@ -1631,7 +1641,7 @@ export function DeliveryPlanningBoard({
       searchValue: (o) => o.time_range ?? '',
     },
     {
-      key: 'time_confirmed', label: 'Time Confirmed', width: 130, align: 'right', defaultHidden: true,
+      key: 'time_confirmed', label: 'Time Confirmed', width: 130, align: 'left', defaultHidden: true,
       accessor: (o) => (o.time_confirmed == null ? '—' : o.time_confirmed ? 'Yes' : 'No'),
       searchValue: (o) => (o.time_confirmed == null ? '' : o.time_confirmed ? 'Yes' : 'No'),
     },
@@ -1783,7 +1793,7 @@ export function DeliveryPlanningBoard({
          Balance beside it: the outstanding balance is a finance lookup, but the
          order's value is a planning fact. n/a on job rows (their total is a
          structural 0, and RM 0.00 would read as a paid-up order). */
-      key: 'total_amount', label: 'Total Amount', width: 140, align: 'right', sortable: true,
+      key: 'total_amount', label: 'Total Amount', width: 140, align: 'left', sortable: true,
       accessor: (o) => (o.row_type !== 'so' ? <NotApplicable /> : (
         <span style={MONEY_STYLE}>{fmtSen(o.local_total_sen)}</span>
       )),
@@ -1798,7 +1808,7 @@ export function DeliveryPlanningBoard({
          what a dispatcher actually needs from the money side — already rides on
          the row; the raw balance is a finance figure, and it is 0 on every ASSR /
          DP / project row by construction. */
-      key: 'balance_sen', label: 'Balance', width: 130, align: 'right', sortable: true,
+      key: 'balance_sen', label: 'Balance', width: 130, align: 'left', sortable: true,
       /* Below zero is an OVER-COLLECTION, not a settled row — it must not share
          the muted grey that means "nothing owed" (owner 2026-08-16); a live
          balance reads in the SO list's ink since the 2026-08-19 restyle. */
@@ -2075,12 +2085,12 @@ export function DeliveryPlanningBoard({
       {carresOn && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            {([['ALL', 'All work'], ...CARRES_QUEUE_ORDER.map((k) => [k, CARRES_QUEUE_LABEL[k]] as const), ['PAY', 'Payment Outstanding']] as Array<readonly [string, string]>).map(([k, label]) => {
+            {([['ALL', 'All work'], ...CARRES_QUEUE_ORDER.map((k) => [k, CARRES_QUEUE_LABEL[k]] as const), ['PAY', 'Payment Outstanding'], ['PAYDATA', 'Payment · Check data']] as Array<readonly [string, string]>).map(([k, label]) => {
               const active = carresQueue === k;
               const n = queueCounts[k] ?? 0;
               const red = k === 'URGENT' && n > 0;
               return (
-                <button key={k} type="button" onClick={() => pickQueue(k as 'ALL' | 'PAY' | CarresQueue)}
+                <button key={k} type="button" onClick={() => pickQueue(k as 'ALL' | 'PAY' | 'PAYDATA' | CarresQueue)}
                   className={[
                     'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[12px] font-semibold',
                     active ? 'border-ink bg-ink text-surface' : 'border-border bg-surface text-ink-secondary hover:text-ink',
@@ -2203,7 +2213,8 @@ export function DeliveryPlanningBoard({
         rowKey={rowIdOf}
         /* The full board scrolls its tabs and toolbar away so the grid fills the
            screen (owner 2026-10-26); the embedded Trips panel keeps its toolbar. */
-        freezeFrom={stateTabs ? 'table' : 'toolbar'}
+        /* Carres list look: the toolbar (Summary, search, Columns, Export) sits in the table box, as on Sales Orders. */
+        freezeFrom="toolbar"
         searchPlaceholder={searchPlaceholder}
         /* User-controlled grouping (owner 2026-10-24, "like Google Sheets"):
            default OFF (no forced group). The operator groups by a column of his

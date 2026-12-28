@@ -175,7 +175,9 @@ function describeActivity(activity: TimelineActivity, role: TimelineRole, userNa
     case "survey_submitted":
       return { status: { label: `Rated ${target}/5`, tone: "green" }, remarks: note };
     case "supplier_return_opened":
-      return { status: { label: "Sent to Supplier", tone: "purple" }, remarks: note };
+      // Carres 28 Dec 2026: opening a supplier return is a PLAN, not a movement. "Sent to Supplier" is only the
+      // recorded pickup date on the return itself (pickup_at), never this event.
+      return { status: { label: "Supplier return planned", tone: "purple" }, remarks: note };
     case "assignment":
       return { status: null, remarks: `Assigned to ${userName(userNames, target)}` };
     case "assignment_2":

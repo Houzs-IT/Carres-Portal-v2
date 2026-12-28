@@ -356,9 +356,6 @@ export const PurchaseConsignmentOrders = () => {
         onChange={(v) => setStatus(v as StatusFilter)}
       />
 
-      <p className={styles.eyebrow}>
-        {isLoading ? 'Loading…' : `${rows.length} purchase consignment orders`}
-      </p>
 
       {error && !isLoading && (
         <div className={styles.bannerWarn}>

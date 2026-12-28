@@ -35,6 +35,7 @@ import { useStickyFilters } from '../../hooks/useStickyFilters';
 import { MapPinned, Truck, Plus, MessageSquare, CalendarClock, ChevronDown, RefreshCw } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { PageHeader } from '../../components/Layout';
+import { CarresSummary } from '../../carres/summarySlot';
 import { AnchoredMenu } from '../../components/AnchoredMenu';
 import { DeliveryFieldsDrawer } from '../../vendor/scm/components/DeliveryFieldsDrawer';
 import { NewDpOrderDrawer } from '../../vendor/scm/components/NewDpOrderDrawer';
@@ -582,8 +583,12 @@ export const DeliveryPlanning = () => {
         }
       />
 
-      <BoardLoadStatus updatedAt={bands.updatedAt} bands={bands} onRefresh={boardRefresh.refreshNow} />
-      <AutoDoWaitingCard />{/* Carres: why a Delivery Order has not opened by itself */}
+      {/* Carres list look (owner 2026-12-23, again 28 Dec): nothing between the tabs and the table but the tabs.
+          The load time and the "Delivery Orders not opened yet" card sit behind the table's Summary button. */}
+      <CarresSummary>
+        <BoardLoadStatus updatedAt={bands.updatedAt} bands={bands} onRefresh={boardRefresh.refreshNow} />
+        <AutoDoWaitingCard />{/* Carres: why a Delivery Order has not opened by itself */}
+      </CarresSummary>
       <JobDetailPanel target={jobPanel} onClose={() => setJobPanel(null)} />
       <DeliveryPlanningBoard
         orders={allOrders}

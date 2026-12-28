@@ -1,3 +1,4 @@
+import { carresDateText } from './carresDate';
 // Carres work queues on Delivery Planning — the Master sheet's Delivery tab bars, derived from
 // the Portal's own order data (no second list of orders). One order sits in one queue at a time;
 // "Payment Outstanding" is a filter across queues, not a queue of its own.
@@ -178,7 +179,7 @@ export const hasBalance = (q: QueueInput, storageSen = 0) => {
 };
 
 const rmText = (sen: number) => `RM${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const fmtDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', weekday: 'short', timeZone: 'UTC' });
+const fmtDay = (iso: string) => carresDateText(iso); // the one Portal date format: "21 Nov, Sat"
 
 /** The Next Step cell: what to do and the real problem behind it, in short plain words. */
 export function nextStepText(q: QueueInput, queue: CarresQueue | null, today: string, storageSen = 0, urgentDays = 10): string {

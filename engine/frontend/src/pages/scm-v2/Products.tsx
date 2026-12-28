@@ -959,11 +959,6 @@ const SkuMasterTab = () => {
         Only SKUs with no supplier binding{unboundInView != null ? ` (${unboundInView})` : ''}
       </label>
 
-      <p className={styles.eyebrow}>
-        {isLoading
-          ? 'Loading products…'
-          : `${rows.length} products · Production configs from SKU sheet`}
-      </p>
 
       {error && !isLoading && (
         <div className={styles.bannerErr}>

@@ -410,9 +410,6 @@ export const PurchaseConsignmentReceives = () => {
         }
       />
 
-      <p className={styles.eyebrow}>
-        {isLoading ? 'Loading…' : `${rows.length} purchase consignment receives`}
-      </p>
 
       {error && !isLoading && (
         <div className={styles.bannerWarn}>

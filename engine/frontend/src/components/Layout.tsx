@@ -234,6 +234,11 @@ export function PageHeader({
   back,
   beforeBack,
 }: PageHeaderProps) {
+  /* Carres (owner 2026-12-23, repeated 28 Dec 2026 "not every page applies the same"): every page header is the
+     Sales Orders header — title alone, dense. No eyebrow line and no description line on ANY page, so a page cannot
+     opt back into the old look. The props stay accepted (pages still pass them) but draw nothing. */
+  void eyebrow; void eyebrowMeta; void description; void dense;
+  eyebrow = undefined; eyebrowMeta = undefined; description = undefined; dense = true;
   const secondary = secondaryActions ?? [];
   const hasSecondary = secondary.length > 0;
   const hasActions = !!actions || !!primaryAction || hasSecondary;
