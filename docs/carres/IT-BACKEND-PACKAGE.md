@@ -108,21 +108,27 @@ board code selects `logistic_company`.
 7. A confirmed date before the pickup date is refused. Rollback: drop the new columns.
 8. Yes.
 
-### D8 · Old records marked delivered without a DO — BE needed · blocks go-live
-1. Delivery Planning › "Old record · Check delivery" queue (FE done).
+### D8 · Old records marked delivered without a DO — FE done (buttons + form) · BE needed · blocks go-live
+1. Delivery Planning › "Old record · Check delivery" queue › Next Step cell › "Close with DO" / "Reopen to plan" (FE done:
+   form with DO folder reference + reason, both required; until the endpoint exists the form shows "Not saved. This needs
+   the IT backend item D8").
 2. A reconcile action: close with the DO folder reference, or reopen to plan. Never automatic.
-3. `POST /api/scm/delivery-planning/reconcile/:soDocNo` {action: close|reopen, reference, reason}; audit row.
+3. `POST /api/scm/delivery-planning/reconcile/:soDocNo` body `{action: "close"|"reopen", reference: string, reason: string}`
+   (exact body the frontend sends); 200 → the frontend refetches the board; audit row.
 4. One of the 18 TEST rows in the queue › close with "DO folder 2026-06".
 5. Row leaves the queue, shows Delivery Completed with the reference.
 6. Order state + one audit row.
 7. Missing reference → 400. Rollback: reopen action.
 8. Yes.
 
-### P1 / P2 · POD and Operations check — BE needed · blocks go-live
-1. Phone POD › Confirm; DO › Operations check.
+### P1 / P2 · POD and Operations check — FE done (button + form) · BE needed · blocks go-live
+1. Phone POD › Confirm; Delivery Order detail › "Operations check: signed DO is correct" (FE done, shown once the DO is
+   delivered; form: result OK / Problem + note; shows "Operations checked …" when `delivery_verified_at` is set).
 2. The server accepts DELIVERED only with every line's delivered quantity and a signed DO photo or signature; Operations then
    sets `delivery_verified` (by, at). Only then Delivery Completed.
-3. Status endpoint validates lines + proof; new columns `delivery_verified_by`, `delivery_verified_at`.
+3. Status endpoint validates lines + proof; new columns `delivery_verified_by`, `delivery_verified_at`,
+   `delivery_verified_result`, `delivery_verified_note`; endpoint `POST /api/scm/delivery-orders/:id/carres-verify`
+   body `{result: "ok"|"problem", note: string}` (exact body the frontend sends); return the DO with the new columns.
 4. TEST DO › Confirm with one line unticked; then with all lines and a photo; then Operations check.
 5. First refused; second Delivered · To Check; third Delivery Completed.
 6. DO status, POD files, verified columns.
@@ -140,14 +146,18 @@ board code selects `logistic_company`.
 7. Waiver needs the approver from Settings. Rollback: void the charge line.
 8. Yes.
 
-### M2 / M3 / M5 / M6 · Payment chase and verification — BE needed · blocks Google Sheet replacement
-1. Delivery Planning › Carres Payment Layout, "Payment Outstanding", "Payment · Check data" (FE done).
+### M2 / M3 / M5 / M6 · Payment chase and verification — FE done (columns, chips, Record chase form) · BE needed · blocks Google Sheet replacement
+1. Delivery Planning › Carres Payment Layout, "Payment Outstanding", "Payment · Check data", Next Step cell › "Record
+   chase" (FE done; the chase columns read "Needs IT (M2)" until the fields arrive on the board row).
 2. Per order: Last Chased (date, by), Customer Answer, Promised Pay Date, Next Action + date; per payment: slip file, status
    Pending check / Verified / Rejected (by, at, reason) by Finance with audit; deposit and verified totals; other charges.
    An uploaded slip is never treated as paid. Verified payment updates the balance used by the board, Sales Orders and
    release in the same request.
 3. Columns on `mfg_sales_orders`: `last_chased_at`, `last_chased_by`, `customer_answer`, `promised_pay_date`,
-   `next_action`, `next_action_date`; table `scm.payment_verifications`; endpoints `PATCH …/payment-chase`,
+   `next_action`, `next_action_date`; table `scm.payment_verifications`; endpoints
+   `PATCH /api/scm/carres-delivery/payment-chase/:soDocNo` body `{customerAnswer, promisedPayDate (yyyy-mm-dd|null),
+   nextAction, nextActionDate (yyyy-mm-dd|null)}` (exact body the frontend sends; server stamps last_chased_at/by), and
+   the board row must return `last_chased_at`, `customer_answer`, `promised_pay_date`, `next_action`; 
    `POST /payments/:id/verify|reject`.
 4. TEST order RM500 balance › record chase › upload slip RM500 › Finance verify.
 5. Queue Pending check → Verified; balance 0; order leaves Payment Outstanding; release allowed.
@@ -186,14 +196,19 @@ board code selects `logistic_company`.
 7. Refusal saves nothing. Evidence case ASSR/2612-001 stays as found. Rollback: drop the 4 columns.
 8. Yes.
 
-### S2 / S6 / S7 · Service Trips are real movements — BE in PR (proof) + BE needed (fields) · blocks Google Sheet replacement
+### S2 / S6 / S7 · Service Trips are real movements — FE done · BE in PR (proof) + BE needed (fields, Failed) · blocks Google Sheet replacement
 1. Delivery Planning › service leg "Delivered" (FE done: proof form), Service Case › supplier returns.
 2. A leg is Delivered only with actual date (not after today), where the item is now, and the evidence; back to "—" clears
    the actual date. Opening a supplier return is a plan (timeline "Supplier return planned", FE done), not "Sent to
    Supplier"; "Sent to Supplier" is only the recorded pickup date. Each trip carries type, provider, items, charges,
    instructions, confirmation, failed reason, next action.
 3. In PR: `assrLegProof` on the schedule endpoint, `writeAssrLegStatus` refuses without it. Needed: leg fields
-   (`trip_type`, `provider`, `custody`, `failed_reason`, `next_action`), a custody history table.
+   (`trip_type`, `provider`, `custody`, `failed_reason`, `next_action`), a custody history table, and
+   `POST /api/scm/delivery-planning/assr-leg-failed` body `{caseId, leg, reason, custody, nextAction}` (exact body the
+   frontend's "Failed · try again" form sends): the leg goes back to unscheduled with the reason and custody logged.
+   Carres service steps are already Houzs sub-statuses (FE + shared list done, no DB change: sub_status has no CHECK):
+   Pending Solution › Waiting for Customer / Waiting for Supplier; Pending Item Ready › Under Repair / Item Ready;
+   Pending Delivery Service › Pending Service Scheduling / Waiting Customer Confirmation.
 4. TEST case › pickup leg Scheduled › choose Delivered without proof (API call without `assrLegProof`).
 5. 400 "Delivered needs the actual date…"; with proof → Delivered on that date, activity line names custody and proof.
 6. `actual_*` column = given date; one activity row.
@@ -286,3 +301,9 @@ board code selects `logistic_company`.
 | 16 | Role permissions | R1 R6 | accounts needed |
 | 17 | Settings change + history | D4 | Int. pending |
 | 18 | Finance / AutoCount | R5 | Finance owner |
+
+## D. Frontend contract rule (all items above)
+Every Carres save button calls the endpoint named in its item. Until that endpoint is deployed the frontend shows
+"Not saved. This needs the IT backend item <ID>" (404/405/501) and never shows success. When IT deploys an endpoint, no
+frontend change is needed if the body and response match this package.
+
