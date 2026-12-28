@@ -1346,13 +1346,9 @@ function StageStatStrip({
         />
       </CarresSummary>
 
-      {/* Stage funnel — click a stage to filter; click again (or All) to clear. */}
-      <div className="rounded-xl border border-border bg-surface p-4 shadow-stone">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="text-[13px] font-bold text-ink">Stage funnel</div>
-          <span className="font-mono text-[10px] text-ink-muted">click to filter</span>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      {/* Stage filter in the Sales Orders look (Carres, 28 Dec 2026): one row of status pills with counts, not a box of
+          cards. Same stages, counts, overdue counts and descriptions (on hover); click a stage to filter, again to clear. */}
+      <div className="flex flex-wrap items-center gap-0.5 self-start rounded-md border border-border bg-surface p-0.5">
           {[
             { value: "ALL" as StageFilter, label: "All", desc: "All stages", total: allTotal, breached: stages.reduce((n, st) => n + (byStage.get(st.value)?.breached ?? 0), 0) },
             ...stages.map((s) => {
@@ -1391,49 +1387,25 @@ function StageStatStrip({
             return (
               <button
                 key={s.value}
+                type="button"
+                title={s.desc || undefined}
                 onClick={() => onPick(isActive ? "ALL" : s.value)}
                 className={cn(
-                  "rounded-lg border px-3.5 py-2.5 text-left transition-colors",
-                  isActive
-                    ? "border-primary bg-primary-soft"
-                    : "border-border bg-surface-2 hover:border-primary/40",
+                  "inline-flex items-center gap-1.5 whitespace-nowrap rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
+                  isActive ? "bg-ink text-white" : empty ? "text-ink-muted" : "text-ink-secondary hover:bg-surface-2 hover:text-ink",
                 )}
               >
-                <span className="flex items-center gap-1.5">
-                  <span
-                    className={cn(
-                      "font-mono text-[13px] font-bold leading-none",
-                      isActive ? "text-primary" : empty ? "text-ink-muted/60" : "text-ink",
-                    )}
-                  >
-                    {ready ? s.total : "—"}
-                  </span>
-                  <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />
-                  {/* How many of them are past the stage's target days (owner
-                      2026-10-20), as the Quality Overview's tabs show it. */}
-                  {ready && s.breached > 0 && (
-                    <span className="rounded-full bg-err px-1.5 py-px font-mono text-[10px] font-bold leading-none text-white" title={`${s.breached} of ${s.total} past the stage's target days`}>
-                      {s.breached} overdue
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={cn(
-                    "mt-1 block text-[12px] font-semibold leading-tight",
-                    empty && !isActive ? "text-ink-muted" : "text-ink",
-                  )}
-                >
-                  {s.label}
-                </span>
-                {s.desc && (
-                  <span className="mt-0.5 block text-[10px] leading-tight text-ink-muted">
-                    {s.desc}
+                <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />
+                {s.label}
+                <span className={cn("font-mono", isActive ? "text-white/80" : "text-ink-muted")}>{ready ? s.total : "—"}</span>
+                {ready && s.breached > 0 && (
+                  <span className="rounded-full bg-err px-1.5 py-px font-mono text-[10px] font-bold normal-case leading-none text-white" title={`${s.breached} of ${s.total} past the stage's target days`}>
+                    {s.breached} overdue
                   </span>
                 )}
               </button>
             );
           })}
-        </div>
       </div>
     </div>
   );

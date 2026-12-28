@@ -11,6 +11,7 @@
 // here is a labelled placeholder). The page keeps the scm.transportation.last_mile
 // gate (applied on the route) and the real Google-Maps panel.
 // ----------------------------------------------------------------------------
+import { CarresSummary } from '../../carres/summarySlot';
 import { fmtDrive, fmtKm, legLabelsByRef, useRoadDay } from '../../vendor/scm/lib/lorry-routes-queries';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -429,7 +430,8 @@ export function FleetDay() {
         </div>
       </div>
 
-      <FleetDayStats stats={stats} />
+      {/* Carres: no KPI boxes above the page; the day's figures sit behind the Summary button (owner 23 Dec 2026). */}
+      <CarresSummary><FleetDayStats stats={stats} /></CarresSummary>
 
       <TabStrip<Tab>
         value={tab}
