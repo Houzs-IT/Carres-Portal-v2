@@ -8,7 +8,7 @@ type Tone = 'ok' | 'err' | 'default';
  *  value / POD rate. One white row of seven (design handoff v2, Layout A): the
  *  cells auto-fit so on a wide screen all seven sit in a single line with large
  *  tabular numbers, wrapping only when the viewport is narrow. */
-export function FleetDayStats({ stats }: { stats: DayStats }) {
+export function FleetDayStats({ stats, asLines = false }: { stats: DayStats; asLines?: boolean }) {
   const items: Array<{ label: string; value: string | number; tone?: Tone }> = [
     { label: 'Lorries', value: stats.lorries },
     { label: 'Drops', value: stats.drops },
@@ -18,6 +18,20 @@ export function FleetDayStats({ stats }: { stats: DayStats }) {
     { label: 'Total value', value: fmtSen(stats.totalSen) },
     { label: 'POD rate', value: stats.podRatePct == null ? '—' : `${stats.podRatePct}%`, tone: stats.podRatePct === 100 ? 'ok' : 'default' },
   ];
+  const toneCls = (t?: Tone) => cn(t === 'ok' && 'text-synced', t === 'err' && 'text-err', (!t || t === 'default') && 'text-ink');
+  if (asLines) {
+    // Carres Summary panel: one line per figure, label left, figure right (as StatCard draws inside the panel).
+    return (
+      <div className="flex flex-col">
+        {items.map((s, i) => (
+          <div key={i} className="flex items-center justify-between border-b border-border-subtle py-1.5 text-[12.5px] last:border-b-0">
+            <span className="text-ink-secondary">{s.label}</span>
+            <span className={cn('font-semibold tabular-nums', toneCls(s.tone))}>{s.value}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <div
       className="grid overflow-hidden rounded-lg border border-border bg-surface shadow-stone"
