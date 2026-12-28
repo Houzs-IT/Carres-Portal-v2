@@ -33,7 +33,7 @@ const DROPPED = ["delivery_state", "arrangement_stage", "em_delivered_date", "da
  *  since 2026-10-19: the "POD" column shows; "Delivered At" is added hidden). */
 const EXPECTED = [
   { id: "carres", label: "Carres Layout", visible: 27 },
-  { id: "carres-payment", label: "Carres Payment Layout", visible: 23 },
+  { id: "carres-payment", label: "Carres Payment Layout", visible: 24 },
   { id: "delivery-date", label: "Delivery Date", visible: 30 },
   { id: "delivery-details", label: "Delivery Details", visible: 43 },
   { id: "sg-order", label: "SG Order", visible: 31 },

@@ -90,7 +90,8 @@ export const CARRES_DEFAULT_LAYOUT = { order: CARRES_ORDER, visible: new Set(CAR
 const CARRES_PAY_VISIBLE: readonly string[] = [
   "operations_pic", "so_ref", "so_doc_no", "debtor_name", "phone", "stock_remark", "stock_eta", "logistic_company",
   "customer_delivery_date", "amend_date_from_customer", "logistic_eta", "total_amount", "goods_balance", "storage_fee",
-  "to_collect", "payment_status", "pay_by", "last_chased", "customer_answer", "promised_pay_date", "next_action", "pod",
+  "to_collect", "payment_status", "pay_by", "last_chased", "customer_answer", "promised_pay_date", "next_action",
+  /* Next Step carries the "Record chase" button (29 Dec 2026). */ "carres_queue", "pod",
   "carres_remark",
 ];
 const CARRES_PAY_ORDER: readonly string[] = [...CARRES_PAY_VISIBLE, ...BASE_ORDER.filter((k) => !CARRES_PAY_VISIBLE.includes(k))];
