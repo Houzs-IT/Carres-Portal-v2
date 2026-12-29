@@ -34,7 +34,6 @@ import { useStateWarehouseMappings } from "../vendor/scm/lib/state-warehouse-que
 import { todayMyt } from "../vendor/scm/lib/dates";
 import { addressLineProps } from "../lib/acColumnWidths";
 import { deriveProcessingDate } from "../lib/processingDate";
-import { paymentMethodCodeForValue } from "../vendor/scm/lib/payment-methods";
 import { companyRequiresStockLocation } from "../vendor/scm/lib/so-form-validate";
 import { useBranding } from "../hooks/useBranding";
 import { newIdempotencyKey, idempotentInit, useIdempotencyKey } from "../lib/idempotency";
@@ -100,12 +99,12 @@ import { FabricField, MobileFabricPicker } from "./MobileFabricPicker";
    entering "Edit Draft" REMOVED the pencil + trash the previous screen showed. */
 import { RecordedPaymentsList, type RecordedPayment } from "./RecordedPayments";
 /* The pre-create payment row editor lives in ./MobileSoPayCard (moved out at the size ceiling). */
-import { slipDateProblem } from "../vendor/scm/components/PaymentsTable";
+import { draftMethodFields, labelToApi, slipDateProblem } from "../vendor/scm/components/PaymentsTable";
 import { PayCard, type Payment } from "./MobileSoPayCard";
 import { SLIP_REQUIRED_REASON, slipMissingProblem } from "../vendor/scm/lib/payment-slip-gate";
 import { askNewSoBackdateReason, isBackdateRequestRow, sendNewSoBackdateRequests } from "../vendor/scm/lib/new-so-backdate";
-/* Money moved from a cancelled order (docs/bugs/0933): the method option, its pick, the body, the seed. */
-import { convertedBody, rmInput, useMobileConvertSources, type MobileConvertPrefill } from "./MobileOrderMoney";
+/* Money moved from a cancelled order (docs/bugs/0933): the method option, its pick, the seed. */
+import { rmInput, useMobileConvertSources, type MobileConvertPrefill } from "./MobileOrderMoney";
 import { CONVERT_LABEL } from "../vendor/scm/lib/so-money-queries";
 import { useFabricLibrary } from "../vendor/scm/lib/queries";
 import { activeOptions, maintPickerValues, restrictPricedToPool, restrictStringsToPool } from "../vendor/shared/maintenance-pools";
@@ -404,6 +403,7 @@ function buildItemBody(l: LineItem, datePinned = false): Record<string, unknown>
     /* Create items[] AND POST /:docNo/items: a TYPED 0 is free, an untouched 0 is unpriced. */
     ...zeroPriceClaim(toSen(l.price), l.priceAuthored === true),
     lineDeliveryDate: l.ddate || null, lineDeliveryDateOverridden: datePinned,
+    remark: l.remark.trim(),
     ...(Object.keys(variants).length ? { variants } : {}),
   };
 }
@@ -550,15 +550,6 @@ function newPayment(collectedBy = ""): Payment {
     slipName: "", slipSession: "", slipPhase: "",
   };
 }
-
-// Payment-row method label → backend enum: use the SHARED map
-// (paymentMethodCodeForValue, payment-methods.ts) so desktop + mobile can't
-// drift on method codes. "Online" surfaces as the "transfer" code.
-// 'One Shot' → null (no installment term); 'N months' → N.
-const planToMonths = (label: string): number | null => {
-  const m = /^(\d+)\s*month/i.exec(String(label).trim());
-  return m ? Number(m[1]) : null;
-};
 
 type VariantPools = {
   ready: boolean; // maintenance config loaded (pools meaningful)
@@ -1687,26 +1678,22 @@ export function MobileNewSO({
     let firstError = "";
     const requests: Array<Record<string, unknown>> = [];
     for (const p of rows) {
-      const code = paymentMethodCodeForValue(p.method) ?? "cash";
-      const body: Record<string, unknown> = {
-        paidAt: p.date,
-        method: code,
-        amountSen: toSen(p.amount),
-        accountSheet: p.account.trim() || null,
-        approvalCode: p.approval.trim() || null,
-        collectedBy: p.collectedBy || null,
-        // '' when no slip was attached — send null, not an empty session id.
-        uploadSessionId: p.slipSession || null,
-      };
-      if (code === "merchant") { body.merchantProvider = p.bank || null; body.installmentMonths = planToMonths(p.plan); }
-      else if (code === "installment") { body.merchantProvider = p.bank || null; body.installmentMonths = planToMonths(p.plan); }
-      else if (code === "transfer") { body.onlineType = p.online || null; }
-      /* A converted row posts only its source and amount — the server fixes the day and the collector. */
-      const posted = p.method === CONVERT_LABEL ? convertedBody(p.convertedFromDocNo ?? "", toSen(p.amount)) : body;
-      if (isBackdateRow(p)) { requests.push(body); continue; }
       try {
+        const { method } = labelToApi(p.method);
+        const body: Record<string, unknown> = {
+          paidAt: p.date,
+          method,
+          amountSen: toSen(p.amount),
+          accountSheet: p.account.trim() || null,
+          approvalCode: p.approval.trim() || null,
+          collectedBy: p.collectedBy || null,
+          // '' when no slip was attached — send null, not an empty session id.
+          uploadSessionId: p.slipSession || null,
+          ...draftMethodFields(method, { merchantProvider: p.bank, installmentMonthsLabel: p.plan, onlineType: p.online, convertedFromDocNo: p.convertedFromDocNo }),
+        };
+        if (isBackdateRow(p)) { requests.push(body); continue; }
         await authedFetch(`/mfg-sales-orders/${encodeURIComponent(createdDocNo)}/payments`,
-          idempotentInit(p.idempotencyKey, { method: "POST", body: JSON.stringify(posted) }));
+          idempotentInit(p.idempotencyKey, { method: "POST", body: JSON.stringify(body) }));
       } catch (e) {
         failed += 1;
         if (!firstError && e instanceof Error && e.message) firstError = e.message;
@@ -1785,6 +1772,7 @@ export function MobileNewSO({
     ...zeroPriceClaim(toSen(l.price), l.priceAuthored === true),
     ...(deferLineDateToHeader({ storedProcessingDate: origProcDate, overridden: ddateOverrides.has(l.key) }) ? {} : { lineDeliveryDate: l.ddate || null, lineDeliveryDateOverridden: datePinned(l) }),
     variants: buildVariants(l),
+    remark: l.remark.trim(),
   });
 
   const canonJson = (o: unknown): string => {
@@ -1803,6 +1791,7 @@ export function MobileNewSO({
     if (l.name.trim() !== (snap.description ?? "").trim()) return true;
     if (!deferLineDateToHeader({ storedProcessingDate: origProcDate, overridden: ddateOverrides.has(l.key) }) && (l.ddate || "") !== ((snap.line_delivery_date ?? "").slice(0, 10))) return true; // a cascaded date is the header save's (so-line-date-defer)
     if (canonJson(buildVariants(l)) !== canonJson(snap.variants ?? {})) return true;
+    if (l.remark.trim() !== storedLineRemark(snap.remark, snap.variants).trim()) return true;
     return false;
   };
 

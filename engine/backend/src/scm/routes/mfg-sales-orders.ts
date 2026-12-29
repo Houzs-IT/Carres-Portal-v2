@@ -7826,6 +7826,7 @@ mfgSalesOrders.post('/:docNo/items', async (c) => {
         ? { ...(stripFreeItem(it.variants) as Record<string, unknown> | null ?? {}), freeItem: addLineFreeItem }
         : ((stripFreeItem(it.variants) as Record<string, unknown> | null) ?? null),
     ),
+    remark: soLineRemark({ remark: it.remark, variants: it.variants }),
     unit_cost_sen: unitCost,
     line_cost_sen: lineCost,
     line_margin_sen: lineTotal - lineCost,
@@ -7922,9 +7923,6 @@ mfgSalesOrders.post('/:docNo/items', async (c) => {
           leg_price_sen:           i === 0 ? (recomputed.leg_price_sen ?? 0) : 0,
           special_order_price_sen: i === 0 ? (recomputed.special_order_sen ?? 0) : 0,
           custom_specials:         recomputed.custom_specials ?? null,
-          remark: typeof sharedVariants.remark === 'string' && (sharedVariants.remark as string).trim() !== ''
-            ? (sharedVariants.remark as string).trim()
-            : null,
         };
       });
       /* Owner 2026-07-23 — auto-derive branding from product catalog on the
@@ -10642,7 +10640,8 @@ registerPaymentsListRoutes(mfgSalesOrders);
    onlineType field carries the Online sub-type (Bank Transfer / TNG /
    Cheque / DuitNow). */
 const paymentCreateSchema = z.object({
-  paidAt:             z.string().min(1),
+  // A converted row may send none: its day comes from the cancelled order. Any other row is refused below.
+  paidAt:             z.preprocess((v) => v || undefined, z.string().min(1).optional()),
   /* 2026-06-06 payment-method unify — 'installment' joins the manual route.
      It was already a first-class method on the POS deposit path (SO create
      writes method='installment' raw); now Finance can record installment
@@ -10771,6 +10770,8 @@ export const postSoPaymentHandler = async (c: any) => {
     if (!g.ok) return c.json({ error: g.error, message: g.message }, g.status);
     plan = g.plan;
   }
+  const paidAt = plan ? plan.paidAt : p.paidAt;
+  if (!paidAt) return c.json({ error: 'invalid_body', issues: [{ path: ['paidAt'], message: 'Required' }] }, 400);
   /* Everything above only READ, so each refusal there released the form's
      Idempotency-Key (noWriteUntilMarked) and its corrected Save can go through.
      From here on a retry under the same key replays — never a second payment. */
@@ -10780,7 +10781,7 @@ export const postSoPaymentHandler = async (c: any) => {
      shape as the pre-factoring inline code. */
   const { payment, errorMessage } = await recordSoPaymentRow(sb, {
     docNo,
-    paidAt:            plan ? plan.paidAt : p.paidAt,
+    paidAt,
     method:            p.method,
     ...(plan ? { convertedFromDocNo: plan.fromDocNo } : {}),
     merchantProvider:  p.merchantProvider,
