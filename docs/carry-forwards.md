@@ -82,16 +82,19 @@ P3. **Upload failure keeps the evidence.** Phone POD keeps the captured photos a
 M1. **Storage fee as one charge line.** Backend must: one fee per group per Ref (Sofa; Mattress + Bed Frame together), Day 1 =
 first Cust. ETA or the stock-ready date when Carres caused the delay (needs a field), never charged twice over several DOs or
 legs; quotation, charge, waiver (with approver) and collected states. Test: Sofa 1 Oct → 25 Oct = RM57.14; Mattress + Bed
-Frame = one charge. Frontend: calculation and display done (SO, DO, Delivery Planning). Blocks: yes.
+Frame = one charge. Frontend done: calculation and display (SO, DO, Delivery Planning), "Waive storage" form, waiver approver
+in Settings. Blocks: yes.
 
 M2. **Payment chase facts.** BLOCKS Google Sheet replacement (UAT round 2). Backend must: Last Chased, Customer Answer, Promised Pay Date on the order (the Payment tab's
 columns). Frontend done: Payment Outstanding queue, Pay By, Storage Fee, Total To Collect, chase columns ("Needs IT (M2)") and
 the "Record chase" form posting to `PATCH /carres-delivery/payment-chase/:so`. Backend needed. Blocks Google Sheet replacement.
 
-M3. **Payment slip verified.** Backend must: per-payment "verified by PIC" flag, reversible by Finance. Blocks: yes.
+M3. **Payment slip verified.** Backend must: per-payment "verified by PIC" flag, reversible by Finance. Frontend done: "Upload slip"
+(M5) and "Check payment" with Verify / Reject (reason), chips "Payment · Finance check" / "Payment · Slip rejected". Blocks: yes.
 
 M4. **Delivery charges** (staircase, disposal, same-day cancel, customer-caused failed delivery) as Settings + charge lines;
-never charged automatically for Carres or logistic errors. Blocks: no.
+never charged automatically for Carres or logistic errors. Frontend done: "Add charge" form and the rates in Settings ›
+Delivery & Payment › Other charges. Backend needed. Blocks: no.
 
 **Outstation, partners, PIC**
 

@@ -135,8 +135,10 @@ board code selects `logistic_company`.
 7. Upload failure keeps the photos and refuses Confirm (P3). Rollback: drop verified columns.
 8. Yes.
 
-### M1 · Storage fee as one charge — BE needed · blocks go-live
-1. Release card, Payment layout.
+### M1 · Storage fee as one charge — FE done (Waive storage form, Settings approver) · BE needed · blocks go-live
+1. Release card, Payment layout; Delivery Planning Next Step › "Waive storage" (FE done: amount + reason; Settings ›
+   Delivery & Payment › "Only the <waiveApprover> can approve a storage fee waiver"; `waiveApprover` is in the settings
+   schema in this PR). Endpoint: `POST /api/scm/carres-delivery/storage-waiver/:soDocNo` body `{waiveSen, reason}`.
 2. One fee per group per Ref (Sofa; Mattress + Bed Frame together); Day 1 = first Cust. ETA; free days, rates and waiver from
    Settings; once charged it becomes a charge line and is not counted twice.
 3. Charge line on the order (`charge_type = storage`), waiver record (who, reason).
@@ -146,7 +148,7 @@ board code selects `logistic_company`.
 7. Waiver needs the approver from Settings. Rollback: void the charge line.
 8. Yes.
 
-### M2 / M3 / M5 / M6 · Payment chase and verification — FE done (columns, chips, Record chase form) · BE needed · blocks Google Sheet replacement
+### M2 / M3 / M5 / M6 · Payment chase and verification — FE done (columns, chips, Record chase, Upload slip, Check payment with Verify/Reject) · BE needed · blocks Google Sheet replacement
 1. Delivery Planning › Carres Payment Layout, "Payment Outstanding", "Payment · Check data", Next Step cell › "Record
    chase" (FE done; the chase columns read "Needs IT (M2)" until the fields arrive on the board row).
 2. Per order: Last Chased (date, by), Customer Answer, Promised Pay Date, Next Action + date; per payment: slip file, status
@@ -157,7 +159,12 @@ board code selects `logistic_company`.
    `next_action`, `next_action_date`; table `scm.payment_verifications`; endpoints
    `PATCH /api/scm/carres-delivery/payment-chase/:soDocNo` body `{customerAnswer, promisedPayDate (yyyy-mm-dd|null),
    nextAction, nextActionDate (yyyy-mm-dd|null)}` (exact body the frontend sends; server stamps last_chased_at/by), and
-   the board row must return `last_chased_at`, `customer_answer`, `promised_pay_date`, `next_action`; 
+   the board row must return `last_chased_at`, `customer_answer`, `promised_pay_date`, `next_action`, and
+   `payment_check_status` (latest slip: pending_check | verified | rejected) for the chips "Payment · Finance check" and
+   "Payment · Slip rejected". Slips: `POST /api/scm/carres-delivery/payment-slips/:soDocNo` multipart
+   `{amount, amountSen, paidOn, method, note, slip (file)}` (M5); `GET …/payment-slips/:soDocNo` → `{slips: [{id, paid_on,
+   amount_sen, method, status, file_url, checked_by, checked_at, reject_reason}]}`; `POST …/payment-slips/:id/verify` `{}`
+   and `POST …/payment-slips/:id/reject` `{reason}` (M3, Finance only); 
    `POST /payments/:id/verify|reject`.
 4. TEST order RM500 balance › record chase › upload slip RM500 › Finance verify.
 5. Queue Pending check → Verified; balance 0; order leaves Payment Outstanding; release allowed.
@@ -165,8 +172,11 @@ board code selects `logistic_company`.
 7. Reject keeps the balance and shows "Rejected" with the reason. Rollback: un-verify (audit kept).
 8. Yes.
 
-### M4 · Other charges — BE needed · blocks go-live
-1. Release card "Other charges" (shows "Not set up yet").
+### M4 · Other charges — FE done (Add charge form, Settings rates) · BE needed · blocks go-live
+1. Delivery Planning Next Step › "Add charge" (FE done: Staircase / Disposal / Same-day cancel / Failed delivery (customer) /
+   Other, amount, note). Settings › Delivery & Payment › Other charges (RM, 0 = not charged; `otherCharges` is in the settings
+   schema in this PR). Endpoint: `POST /api/scm/carres-delivery/charges/:soDocNo` body `{chargeType, amountSen, note}`; the
+   charge must join Total To Collect on the board row.
 2. Staircase, disposal, same-day cancel and customer-caused failed delivery as Settings + charge lines.
 3. Settings keys + `charge_type` values.
 4. TEST order › add disposal charge.
@@ -206,6 +216,9 @@ board code selects `logistic_company`.
    (`trip_type`, `provider`, `custody`, `failed_reason`, `next_action`), a custody history table, and
    `POST /api/scm/delivery-planning/assr-leg-failed` body `{caseId, leg, reason, custody, nextAction}` (exact body the
    frontend's "Failed · try again" form sends): the leg goes back to unscheduled with the reason and custody logged.
+   Trip details (FE done, leg menu › "Trip details…"): `POST /api/scm/delivery-planning/assr-leg-details` body
+   `{assrId, jobKind, tripType, provider, items, chargeSen, instructions, customerConfirmed}`; trip types: collect_customer,
+   to_supplier, from_supplier, return_customer, inspection, repair, replacement, repeat_visit.
    Carres service steps are already Houzs sub-statuses (FE + shared list done, no DB change: sub_status has no CHECK):
    Pending Solution › Waiting for Customer / Waiting for Supplier; Pending Item Ready › Under Repair / Item Ready;
    Pending Delivery Service › Pending Service Scheduling / Waiting Customer Confirmation.
