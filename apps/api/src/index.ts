@@ -95,6 +95,7 @@ import { runContactByCron, runFollowUpMaintenanceCron } from "./cron/contact-by"
 import { runDealerCommissionCloseCron } from "./cron/dealer-commission-close";
 import { runWorkActivityCron } from "./cron/work-activity";
 import { runVelocityPoll } from "./cron/velocity-poll";
+import { isFault, recordFault, sendHealthReport } from "./lib/health-hub";
 import type { AppEnv, Bindings } from "./types";
 
 const app = new Hono<AppEnv>();
@@ -115,6 +116,15 @@ app.use("*", cors({
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   maxAge: 600,
 }));
+
+// Failed requests are counted for the IT Hub's Errors signal (lib/health-hub.ts).
+app.use("*", async (c, next) => {
+  await next();
+  if (!isFault(c.res.status)) return;
+  const stored = recordFault(c.env, c.req.method, c.req.path, c.res.status);
+  // Only a Worker has an execution context; app.request() in a test has none.
+  try { c.executionCtx.waitUntil(stored); } catch { await stored; }
+});
 
 // Global error handler — ensures unhandled throws return JSON (not a
 // connection reset that causes "Failed to fetch" in the browser).
@@ -275,6 +285,7 @@ export default {
            as Houzs. A no-op until the VELOCITY_* secrets are set.
            Follows Houzs backend/src/index.ts:648-654 per Weisiang's ruling (2026-10-22): clear Carres rules, implement Houzs. */
         if (_event.cron === "*/5 * * * *") {
+          await sendHealthReport(env);
           const r = await runVelocityPoll(env).catch((e) => {
             console.error("[cron velocity]", e instanceof Error ? e.message : e);
             return { skipped: true } as const;
