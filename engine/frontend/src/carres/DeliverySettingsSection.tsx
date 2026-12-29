@@ -88,6 +88,8 @@ export function DeliverySettingsSection() {
         </tbody>
       </table>
 
+      <div className="mt-1 text-[11.5px] text-ink-muted">Only the {s.waiveApprover} can approve a storage fee waiver. The reason is kept on the order.</div>
+
       <div className={bar}>Logistic</div>
       <table className="w-full table-fixed border-collapse">
         <thead>
@@ -116,7 +118,7 @@ export function DeliverySettingsSection() {
                   </span>
                 </td>
                 <td className={td}><input className="w-full rounded-md border border-border bg-surface px-2 py-1 text-[13px] disabled:bg-surface-dim" type="number" disabled={!edit} value={p.leadDays} onChange={(e) => put({ leadDays: num(e.target.value, 0, 60) })} /></td>
-                <td className={td}><input className="w-full rounded-md border border-border bg-surface px-2 py-1 text-[13px] disabled:bg-surface-dim" disabled={!edit} placeholder="12:00 day before" value={p.cutoff} onChange={(e) => put({ cutoff: e.target.value })} /></td>
+                <td className={td}><input className="w-full rounded-md border border-border bg-surface px-2 py-1 text-[13px] disabled:bg-surface-dim" disabled={!edit} placeholder="e.g. 12:00" title="Latest time to book, the day before pickup" value={p.cutoff} onChange={(e) => put({ cutoff: e.target.value })} /></td>
                 <td className={td}><input className="w-full rounded-md border border-border bg-surface px-2 py-1 text-[13px] disabled:bg-surface-dim" disabled={!edit} value={p.contact} onChange={(e) => put({ contact: e.target.value })} /></td>
                 <td className={td}><input type="checkbox" disabled={!edit} checked={p.active} onChange={(e) => put({ active: e.target.checked })} aria-label={`${p.name} active`} /></td>
               </tr>
@@ -140,7 +142,6 @@ export function DeliverySettingsSection() {
         </tbody>
       </table>
 
-      <div className="mt-1 text-[11.5px] text-ink-muted">Only the {s.waiveApprover} can approve a storage fee waiver. The reason is kept on the order.</div>
 
       <div className={bar}>Other charges</div>
       <table className="w-full table-fixed border-collapse">
