@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./supabase", () => ({ adminClient: vi.fn(), userClient: vi.fn() }));
 import type { Bindings } from "../types";
-import { buildHealthReport, isFault, maskedPath, measureHealth, recordFault, sendHealthReport, type HealthFacts } from "./health-hub";
+import { buildHealthReport, countFault, isFault, maskedPath, measureHealth, recordFault, sendHealthReport, type HealthFacts } from "./health-hub";
 import { adminClient } from "./supabase";
 
 const FACTS: HealthFacts = {
@@ -115,5 +115,24 @@ describe("sending", () => {
     fetchMock.mockResolvedValueOnce(new Response("no", { status: 401 })).mockRejectedValueOnce(new Error("offline"));
     expect(await sendHealthReport(env(SET))).toBe("refused");
     expect(await sendHealthReport(env(SET))).toBe("unreachable");
+  });
+});
+
+describe("counting an answer", () => {
+  const request = new Request("https://api.test/api/orders/42?token=secret", { method: "POST" });
+
+  it("writes a server error down after the reply, with the id and the query left out", async () => {
+    const { db, calls } = fakeDb(HEALTHY);
+    vi.mocked(adminClient).mockReturnValue(db);
+    const waitUntil = vi.fn();
+    countFault(env(), request, 500, { waitUntil } as never);
+    await waitUntil.mock.calls[0]?.[0];
+    expect(calls).toEqual([`api_faults.insert ${JSON.stringify([{ method: "POST", path: "/api/orders/:id", status: 500 }])}`]);
+  });
+
+  it("leaves a good answer and a refusal alone", () => {
+    const waitUntil = vi.fn();
+    for (const status of [200, 404, 503]) countFault(env(), request, status, { waitUntil } as never);
+    expect(waitUntil).not.toHaveBeenCalled();
   });
 });

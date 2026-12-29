@@ -94,6 +94,11 @@ export async function recordFault(env: Bindings, method: string, path: string, s
   }
 }
 
+/** Writes a failed answer down after the reply has gone. Without an execution context (a test) nothing is written. */
+export function countFault(env: Bindings, request: Request, status: number, ctx: ExecutionContext | undefined): void {
+  if (ctx && isFault(status)) ctx.waitUntil(recordFault(env, request.method, new URL(request.url).pathname, status));
+}
+
 async function countSince(db: SupabaseClient, table: string, since: string): Promise<number | null> {
   const { count, error } = await db.from(table).select("id", { count: "exact", head: true }).gte("created_at", since);
   return error ? null : count;

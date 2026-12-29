@@ -95,7 +95,7 @@ import { runContactByCron, runFollowUpMaintenanceCron } from "./cron/contact-by"
 import { runDealerCommissionCloseCron } from "./cron/dealer-commission-close";
 import { runWorkActivityCron } from "./cron/work-activity";
 import { runVelocityPoll } from "./cron/velocity-poll";
-import { isFault, recordFault, sendHealthReport } from "./lib/health-hub";
+import { countFault, sendHealthReport } from "./lib/health-hub";
 import type { AppEnv, Bindings } from "./types";
 
 const app = new Hono<AppEnv>();
@@ -116,15 +116,6 @@ app.use("*", cors({
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   maxAge: 600,
 }));
-
-// Failed requests are counted for the IT Hub's Errors signal (lib/health-hub.ts).
-app.use("*", async (c, next) => {
-  await next();
-  if (!isFault(c.res.status)) return;
-  const stored = recordFault(c.env, c.req.method, c.req.path, c.res.status);
-  // Only a Worker has an execution context; app.request() in a test has none.
-  try { c.executionCtx.waitUntil(stored); } catch { await stored; }
-});
 
 // Global error handler — ensures unhandled throws return JSON (not a
 // connection reset that causes "Failed to fetch" in the browser).
@@ -275,7 +266,12 @@ app.route("/api", api);
 // Cloudflare entry — HTTP via Hono + a daily Contact-by cron (migration 0197).
 // The cron schedule is declared in wrangler.toml ("0 1 * * *" = 09:00 MYT).
 export default {
-  fetch: app.fetch,
+  // Failed requests are counted for the IT Hub's Errors signal (lib/health-hub.ts).
+  fetch: async (request: Request, env: Bindings, ctx?: ExecutionContext): Promise<Response> => {
+    const answer = await app.fetch(request, env, ctx);
+    countFault(env, request, answer.status, ctx);
+    return answer;
+  },
   scheduled: (_event: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
     ctx.waitUntil(
       (async () => {
