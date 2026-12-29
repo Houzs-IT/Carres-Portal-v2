@@ -267,9 +267,9 @@ app.route("/api", api);
 // The cron schedule is declared in wrangler.toml ("0 1 * * *" = 09:00 MYT).
 export default {
   // Failed requests are counted for the IT Hub's Errors signal (lib/health-hub.ts).
-  fetch: async (request: Request, env: Bindings, ctx?: ExecutionContext): Promise<Response> => {
+  fetch: async (request: Request, env?: Bindings | object, ctx?: ExecutionContext): Promise<Response> => {
     const answer = await app.fetch(request, env, ctx);
-    countFault(env, request, answer.status, ctx);
+    countFault(env as Bindings, request, answer.status, ctx);
     return answer;
   },
   scheduled: (_event: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
