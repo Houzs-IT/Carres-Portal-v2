@@ -140,6 +140,28 @@ export function DeliverySettingsSection() {
         </tbody>
       </table>
 
+      <div className="mt-1 text-[11.5px] text-ink-muted">Only the {s.waiveApprover} can approve a storage fee waiver. The reason is kept on the order.</div>
+
+      <div className={bar}>Other charges</div>
+      <table className="w-full table-fixed border-collapse">
+        <thead><tr><th className={`${th} w-[180px]`}>Charge</th><th className={`${th} w-[140px]`}>RM</th><th className={th}>When</th></tr></thead>
+        <tbody>
+          {([
+            ['staircasePerFloor', 'Staircase', 'For each floor carried up by stairs, no lift.'],
+            ['disposal', 'Disposal', 'Taking away the old item.'],
+            ['sameDayCancel', 'Same-day cancel', 'The customer cancels on the delivery day.'],
+            ['failedDelivery', 'Failed delivery', 'The trip failed because of the customer.'],
+          ] as const).map(([k, label, hint]) => (
+            <tr key={k}>
+              <td className={td}>{label}</td>
+              <td className={td}><input className={input} type="number" disabled={!edit} value={s.otherCharges[k]} aria-label={`${label} RM`}
+                onChange={(e) => set({ otherCharges: { ...s.otherCharges, [k]: num(e.target.value, 0, 100000) } })} /></td>
+              <td className={`${td} text-ink-muted`}>{hint} 0 = not charged.</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
       <div className={bar}>Local delivery areas</div>
       <table className="w-full table-fixed border-collapse">
         <thead><tr><th className={`${th} w-[180px]`}>Setting</th><th className={`${th} w-[340px]`}>Areas</th><th className={th}>What it does</th></tr></thead>

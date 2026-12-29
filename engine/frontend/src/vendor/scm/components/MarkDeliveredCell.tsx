@@ -28,6 +28,7 @@ const CUSTODY: Array<[string, string]> = [
 export function MarkDeliveredCell({ order, onSchedule }: { order: PlanningOrder; onSchedule: MarkDeliveredSchedule }) {
   const [asking, setAsking] = useState(false);
   const [failing, setFailing] = useState(false);
+  const [details, setDetails] = useState(false);
   const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
   const [custody, setCustody] = useState('');
@@ -48,6 +49,7 @@ export function MarkDeliveredCell({ order, onSchedule }: { order: PlanningOrder;
           const v = e.target.value as 'delivered' | 'cancelled' | 'pending';
           if (v === 'delivered') { setAsking(true); return; }
           if ((v as string) === 'failed') { setFailing(true); return; }
+          if ((v as string) === 'details') { setDetails(true); return; }
           send(v);
         }}
         style={{ width: '100%', fontSize: 12, padding: '3px 6px', border: '1px solid var(--line, #d1d5db)', borderRadius: 6, background: 'var(--c-paper, var(--hz-c-surface))', color: 'var(--c-ink, #30332b)' }}
@@ -56,7 +58,28 @@ export function MarkDeliveredCell({ order, onSchedule }: { order: PlanningOrder;
         <option value="delivered">Delivered</option>
         <option value="cancelled">Cancelled</option>
         <option value="failed">Failed · try again</option>
+        <option value="details">Trip details…</option>
       </select>
+      {details && (
+        <CarresFormDialog title="Trip details" intro="What this trip is, who does it and what the customer agreed."
+          fields={[
+            { key: 'tripType', label: 'Trip type', kind: 'select', options: [
+              ['collect_customer', 'Collect from customer'], ['to_supplier', 'Send to supplier'], ['from_supplier', 'Collect from supplier'],
+              ['return_customer', 'Return to customer'], ['inspection', 'Inspection'], ['repair', 'Repair at home'],
+              ['replacement', 'Replacement'], ['repeat_visit', 'Repeat visit']] },
+            { key: 'provider', label: 'Logistic company', kind: 'text', placeholder: 'e.g. NETS', min: 2 },
+            { key: 'items', label: 'Items and quantity', kind: 'text', placeholder: 'e.g. 1 x sofa seat cushion', min: 3 },
+            { key: 'charge', label: 'Charge (RM)', kind: 'money', min: 0, optional: true },
+            { key: 'instructions', label: 'Instructions for the team', kind: 'text', optional: true },
+            { key: 'customerConfirmed', label: 'Customer agreed the date?', kind: 'select', options: [['yes', 'Yes'], ['no', 'Not yet']] },
+          ]}
+          saveLabel="Save trip details"
+          onSave={(v) => carresWrite('/delivery-planning/assr-leg-details', {
+            assrId: order.assr_id, jobKind: order.job_kind, tripType: v.tripType, provider: v.provider, items: v.items,
+            chargeSen: v.charge ? Math.round(Number(v.charge) * 100) : 0, instructions: v.instructions, customerConfirmed: v.customerConfirmed === 'yes',
+          }, 'S6')}
+          onClose={() => setDetails(false)} />
+      )}
       {failing && (
         <CarresFormDialog title="Trip failed" intro="The trip did not happen or was not finished. The same PIC follows up."
           fields={[

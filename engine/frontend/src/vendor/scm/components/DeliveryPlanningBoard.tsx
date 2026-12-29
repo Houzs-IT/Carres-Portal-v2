@@ -24,8 +24,10 @@ import { soBalanceAlert } from '../../../carres/soWorkView';
 import { usePrompt } from './PromptDialog';
 import { CARRES_DEFAULT_LAYOUT } from '../lib/deliveryPlanningLayouts';
 import { CarresFormDialog } from '../../../carres/CarresFormDialog';
-import { carresWrite } from '../../../carres/pendingBackend';
+import { carresUpload, carresWrite } from '../../../carres/pendingBackend';
+import { PaymentCheckDialog } from '../../../carres/PaymentCheckDialog';
 import { DEFAULT_CARRES_DELIVERY, orderStorageFee, useCarresDeliverySettings } from '../../../carres/deliveryRules';
+import { fmtMoneySen } from '../../shared/format';
 import { CARRES_QUEUE_HINT, CARRES_QUEUE_LABEL, CARRES_QUEUE_ORDER, carresQueueOf, custEtaOf, earliestOpenLegByCase, serviceTripQueueOf, TRIP_ORDER, hasBalance, goodsBalanceOf, logisticEtaOf, nextStepText, queueWeekLabel, type CarresQueue } from '../../../carres/deliveryQueues';
 import { useSoExtrasByDoc } from '../../../carres/soExtras';
 import { useAuth } from '../../../auth/AuthContext';
@@ -1128,7 +1130,7 @@ export function DeliveryPlanningBoard({
      Both still block release (the release check fails safe on unknown money). */
   /* Carres row actions (payment chase, old-record reconcile). The forms are real; their saves go to the endpoints in
      docs/carres/IT-BACKEND-PACKAGE.md (M2, D8) and say "Not saved — needs IT" until those are live. */
-  const [carresDialog, setCarresDialog] = useState<null | { kind: 'chase' | 'reconcile-close' | 'reconcile-reopen'; o: PlanningOrder }>(null);
+  const [carresDialog, setCarresDialog] = useState<null | { kind: 'chase' | 'reconcile-close' | 'reconcile-reopen' | 'slip' | 'check' | 'waive' | 'charge'; o: PlanningOrder }>(null);
   const openDialogRef = useRef(setCarresDialog);
   openDialogRef.current = setCarresDialog;
   const owes = (o: PlanningOrder) => {
@@ -1136,12 +1138,14 @@ export function DeliveryPlanningBoard({
     const g = goodsBalanceOf(o);
     return (g != null && g > 0) || (g != null && (storageByKey.get(rowIdOf(o)) ?? 0) > 0);
   };
+  /* M3/M6: the latest slip's Finance check, from the board row once IT sends `payment_check_status`. */
+  const slipState = (o: PlanningOrder) => (o as PlanningOrder & { payment_check_status?: string | null }).payment_check_status ?? null;
   const payDataProblem = (o: PlanningOrder) => o.row_type === 'so' && goodsBalanceOf(o) == null && !['COMPLETED', 'RECONCILE'].includes(queueByKey.get(rowIdOf(o)) ?? '');
-  const [carresQueue, setCarresQueue] = useState<'ALL' | 'PAY' | 'PAYDATA' | CarresQueue>(() => {
-    try { return (localStorage.getItem('carres-dp-queue') as 'ALL' | 'PAY' | 'PAYDATA' | CarresQueue | null) ?? 'ALL'; } catch { return 'ALL'; }
+  const [carresQueue, setCarresQueue] = useState<'ALL' | 'PAY' | 'PAYDATA' | 'PAYCHECK' | 'PAYREJECT' | CarresQueue>(() => {
+    try { return (localStorage.getItem('carres-dp-queue') as 'ALL' | 'PAY' | 'PAYDATA' | 'PAYCHECK' | 'PAYREJECT' | CarresQueue | null) ?? 'ALL'; } catch { return 'ALL'; }
   });
   const [carresPic, setCarresPic] = useState<string>(() => { try { return localStorage.getItem('carres-dp-pic') ?? ''; } catch { return ''; } });
-  const pickQueue = (q: 'ALL' | 'PAY' | 'PAYDATA' | CarresQueue) => { setCarresQueue(q); try { localStorage.setItem('carres-dp-queue', q); } catch { /* private mode */ } };
+  const pickQueue = (q: 'ALL' | 'PAY' | 'PAYDATA' | 'PAYCHECK' | 'PAYREJECT' | CarresQueue) => { setCarresQueue(q); try { localStorage.setItem('carres-dp-queue', q); } catch { /* private mode */ } };
   const pickPic = (p: string) => { setCarresPic(p); try { localStorage.setItem('carres-dp-pic', p); } catch { /* private mode */ } };
   const picOf = (o: PlanningOrder) => soExtras.opsPicName(o.so_doc_no);
   const picNames = useMemo(() => [...new Set(orders.map(picOf).filter(Boolean))].sort(),
@@ -1151,13 +1155,15 @@ export function DeliveryPlanningBoard({
     || (carresPic === '__me' ? picOf(o).toLowerCase() === me && me !== ''
       : carresPic === '__none' ? !picOf(o) : picOf(o) === carresPic);
   const queueCounts = useMemo(() => {
-    const c: Record<string, number> = { ALL: 0, PAY: 0, PAYDATA: 0 };
+    const c: Record<string, number> = { ALL: 0, PAY: 0, PAYDATA: 0, PAYCHECK: 0, PAYREJECT: 0 };
     for (const o of orders) {
       const q = queueByKey.get(rowIdOf(o));
       if (!q || !picMatch(o)) continue;
       c.ALL += 1; c[q] = (c[q] ?? 0) + 1;
       if (owes(o)) c.PAY += 1;
       if (payDataProblem(o)) c.PAYDATA += 1;
+      if (slipState(o) === 'pending_check') c.PAYCHECK += 1;
+      if (slipState(o) === 'rejected') c.PAYREJECT += 1;
     }
     return c;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1167,8 +1173,11 @@ export function DeliveryPlanningBoard({
     let r = carresOn || activeState === 'ALL' ? orders : orders.filter((o) => o.delivery_state === activeState);
     if (!carresOn) return r;
     if (carresPic) r = r.filter(picMatch);
+    /* One chain: a payment chip is never also read as a work queue (the PAY chip used to fall through and empty the list). */
     if (carresQueue === 'PAY') r = r.filter(owes);
-    if (carresQueue === 'PAYDATA') r = r.filter(payDataProblem);
+    else if (carresQueue === 'PAYDATA') r = r.filter(payDataProblem);
+    else if (carresQueue === 'PAYCHECK') r = r.filter((o) => slipState(o) === 'pending_check');
+    else if (carresQueue === 'PAYREJECT') r = r.filter((o) => slipState(o) === 'rejected');
     else if (carresQueue !== 'ALL') r = r.filter((o) => queueByKey.get(rowIdOf(o)) === carresQueue);
     /* Queue order first (as the sheet's bars), then the date that matters in that queue. */
     const rank = (o: PlanningOrder) => { const q = queueByKey.get(rowIdOf(o)); return q ? CARRES_QUEUE_ORDER.indexOf(q) : 99; };
@@ -1930,8 +1939,16 @@ export function DeliveryPlanningBoard({
                     <button type="button" className="text-primary underline" onClick={() => openDialogRef.current({ kind: 'reconcile-close', o })}>Close with DO</button>
                     <button type="button" className="text-primary underline" onClick={() => openDialogRef.current({ kind: 'reconcile-reopen', o })}>Reopen to plan</button>
                   </>}
-                  {k !== 'RECONCILE' && k !== 'COMPLETED' && (owes(o) || payDataProblem(o)) && (
+                  {k !== 'RECONCILE' && k !== 'COMPLETED' && (owes(o) || payDataProblem(o)) && <>
                     <button type="button" className="text-primary underline" onClick={() => openDialogRef.current({ kind: 'chase', o })}>Record chase</button>
+                    <button type="button" className="text-primary underline" onClick={() => openDialogRef.current({ kind: 'slip', o })}>Upload slip</button>
+                    <button type="button" className="text-primary underline" onClick={() => openDialogRef.current({ kind: 'check', o })}>Check payment</button>
+                  </>}
+                  {k !== 'RECONCILE' && k !== 'COMPLETED' && (storageByKey.get(rowIdOf(o)) ?? 0) > 0 && (
+                    <button type="button" className="text-primary underline" onClick={() => openDialogRef.current({ kind: 'waive', o })}>Waive storage</button>
+                  )}
+                  {k !== 'RECONCILE' && k !== 'COMPLETED' && (
+                    <button type="button" className="text-primary underline" onClick={() => openDialogRef.current({ kind: 'charge', o })}>Add charge</button>
                   )}
                 </span>
               )}
@@ -2105,6 +2122,41 @@ export function DeliveryPlanningBoard({
           onSave={(v) => carresWrite(`/carres-delivery/payment-chase/${encodeURIComponent(dlg.o.so_doc_no)}`, v, 'M2', 'PATCH')}
           onClose={() => setCarresDialog(null)} />
       )}
+      {dlg?.kind === 'slip' && (
+        <CarresFormDialog title={`Upload slip · ${dlg.o.so_doc_no}`} intro="The slip waits for Finance to check. It is not counted as paid until Finance verifies it."
+          fields={[
+            { key: 'amount', label: 'Amount paid (RM)', kind: 'money' },
+            { key: 'paidOn', label: 'Paid on', kind: 'date', max: today },
+            { key: 'method', label: 'How paid', kind: 'select', options: [['bank_transfer', 'Bank transfer'], ['duitnow', 'DuitNow'], ['cash', 'Cash'], ['card', 'Card'], ['cheque', 'Cheque']] },
+            { key: 'slip', label: 'Slip (photo or PDF)', kind: 'file' },
+            { key: 'note', label: 'Note', kind: 'text', optional: true },
+          ]}
+          saveLabel="Upload for Finance check"
+          onSave={(v, f) => carresUpload(`/carres-delivery/payment-slips/${encodeURIComponent(dlg.o.so_doc_no)}`, { ...v, amountSen: String(Math.round(Number(v.amount) * 100)) }, f, 'M5')}
+          onClose={() => setCarresDialog(null)} />
+      )}
+      {dlg?.kind === 'check' && <PaymentCheckDialog soDocNo={dlg.o.so_doc_no} onClose={() => setCarresDialog(null)} />}
+      {dlg?.kind === 'waive' && (
+        <CarresFormDialog title={`Waive storage fee · ${dlg.o.so_doc_no}`} intro={`Storage fee now: ${fmtMoneySen(storageByKey.get(rowIdOf(dlg.o)) ?? 0)}. Only the approver named in Settings can approve.`}
+          fields={[
+            { key: 'waiveAmount', label: 'Amount to waive (RM)', kind: 'money' },
+            { key: 'reason', label: 'Why', kind: 'text', placeholder: 'e.g. Supplier was late, not the customer', min: 3 },
+          ]}
+          saveLabel="Ask to waive"
+          onSave={(v) => carresWrite(`/carres-delivery/storage-waiver/${encodeURIComponent(dlg.o.so_doc_no)}`, { waiveSen: Math.round(Number(v.waiveAmount) * 100), reason: v.reason }, 'M1')}
+          onClose={() => setCarresDialog(null)} />
+      )}
+      {dlg?.kind === 'charge' && (
+        <CarresFormDialog title={`Add charge · ${dlg.o.so_doc_no}`} intro="An extra charge the customer pays. It is added to Total To Collect once saved."
+          fields={[
+            { key: 'chargeType', label: 'Charge', kind: 'select', options: [['staircase', 'Staircase'], ['disposal', 'Disposal'], ['same_day_cancel', 'Same-day cancel'], ['failed_delivery', 'Failed delivery (customer)'], ['other', 'Other']] },
+            { key: 'amount', label: 'Amount (RM)', kind: 'money' },
+            { key: 'note', label: 'Note', kind: 'text', placeholder: 'e.g. 3rd floor, no lift', min: 3 },
+          ]}
+          saveLabel="Add charge"
+          onSave={(v) => carresWrite(`/carres-delivery/charges/${encodeURIComponent(dlg.o.so_doc_no)}`, { chargeType: v.chargeType, amountSen: Math.round(Number(v.amount) * 100), note: v.note }, 'M4')}
+          onClose={() => setCarresDialog(null)} />
+      )}
       {dlg?.kind === 'reconcile-close' && (
         <CarresFormDialog title={`Close old record · ${dlg.o.so_doc_no}`} intro="Only when the signed DO is in the DO folder."
           fields={[
@@ -2152,12 +2204,12 @@ export function DeliveryPlanningBoard({
       {carresOn && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            {([['ALL', 'All work'], ...CARRES_QUEUE_ORDER.map((k) => [k, CARRES_QUEUE_LABEL[k]] as const), ['PAY', 'Payment Outstanding'], ['PAYDATA', 'Payment · Check data']] as Array<readonly [string, string]>).map(([k, label]) => {
+            {([['ALL', 'All work'], ...CARRES_QUEUE_ORDER.map((k) => [k, CARRES_QUEUE_LABEL[k]] as const), ['PAY', 'Payment Outstanding'], ['PAYDATA', 'Payment · Check data'], ['PAYCHECK', 'Payment · Finance check'], ['PAYREJECT', 'Payment · Slip rejected']] as Array<readonly [string, string]>).map(([k, label]) => {
               const active = carresQueue === k;
               const n = queueCounts[k] ?? 0;
               const red = k === 'URGENT' && n > 0;
               return (
-                <button key={k} type="button" onClick={() => pickQueue(k as 'ALL' | 'PAY' | 'PAYDATA' | CarresQueue)}
+                <button key={k} type="button" onClick={() => pickQueue(k as 'ALL' | 'PAY' | 'PAYDATA' | 'PAYCHECK' | 'PAYREJECT' | CarresQueue)}
                   className={[
                     'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[12px] font-semibold',
                     active ? 'border-ink bg-ink text-surface' : 'border-border bg-surface text-ink-secondary hover:text-ink',

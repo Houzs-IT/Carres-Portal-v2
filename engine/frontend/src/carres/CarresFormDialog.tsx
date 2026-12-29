@@ -7,7 +7,11 @@ import { Modal } from '../vendor/scm/components/Modal';
 export type FormField =
   | { key: string; label: string; kind: 'text'; placeholder?: string; optional?: boolean; min?: number }
   | { key: string; label: string; kind: 'date'; max?: string; min?: string; optional?: boolean }
-  | { key: string; label: string; kind: 'select'; options: Array<[string, string]>; optional?: boolean };
+  | { key: string; label: string; kind: 'select'; options: Array<[string, string]>; optional?: boolean }
+  /** Ringgit amount, e.g. 120.50. `min` is the smallest allowed amount (default above 0). */
+  | { key: string; label: string; kind: 'money'; min?: number; optional?: boolean }
+  /** A photo or PDF. Picked files go to onSave's second argument. */
+  | { key: string; label: string; kind: 'file'; accept?: string; optional?: boolean };
 
 const inputCls = 'mt-1 block h-8 w-full rounded-md border border-border bg-surface px-2 text-[13px] text-ink';
 
@@ -18,15 +22,18 @@ export function CarresFormDialog({ title, intro, fields, initial, saveLabel = 'S
   fields: FormField[];
   initial?: Record<string, string>;
   saveLabel?: string;
-  onSave: (values: Record<string, string>) => Promise<unknown>;
+  onSave: (values: Record<string, string>, files: Record<string, File>) => Promise<unknown>;
   onClose: () => void;
 }) {
   const [v, setV] = useState<Record<string, string>>(() => ({ ...Object.fromEntries(fields.map((f) => [f.key, ''])), ...initial }));
+  const [files, setFiles] = useState<Record<string, File>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const complete = fields.every((f) => {
-    if (f.optional) return true;
+    if (f.kind === 'file') return f.optional || !!files[f.key];
     const x = (v[f.key] ?? '').trim();
+    if (f.kind === 'money' && x && !(Number(x) > (f.min ?? 0) || (f.min === 0 && Number(x) === 0))) return false;
+    if (f.optional) return true;
     if (!x) return false;
     if (f.kind === 'text' && f.min && x.length < f.min) return false;
     if (f.kind === 'date' && f.max && x > f.max) return false;
@@ -35,7 +42,7 @@ export function CarresFormDialog({ title, intro, fields, initial, saveLabel = 'S
   });
   const save = async () => {
     setBusy(true); setErr(null);
-    try { await onSave(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()]))); onClose(); }
+    try { await onSave(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()])), files); onClose(); }
     catch (e) { setErr(e instanceof Error ? e.message : 'Not saved.'); }
     finally { setBusy(false); }
   };
@@ -46,7 +53,13 @@ export function CarresFormDialog({ title, intro, fields, initial, saveLabel = 'S
         {fields.map((f) => (
           <label key={f.key} className="block text-ink">
             {f.label}{f.optional ? <span className="text-ink-muted"> (optional)</span> : null}
-            {f.kind === 'select' ? (
+            {f.kind === 'file' ? (
+              <input aria-label={f.label} className="mt-1 block w-full text-[12.5px] text-ink" type="file" accept={f.accept ?? 'image/*,application/pdf'}
+                onChange={(e) => { const file = e.target.files?.[0]; setFiles((o) => { const n = { ...o }; if (file) n[f.key] = file; else delete n[f.key]; return n; }); }} />
+            ) : f.kind === 'money' ? (
+              <input aria-label={f.label} className={inputCls} type="number" inputMode="decimal" step="0.01" min={f.min ?? 0} placeholder="RM"
+                value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} />
+            ) : f.kind === 'select' ? (
               <select aria-label={f.label} className={inputCls} value={v[f.key] ?? ''} onChange={(e) => setV({ ...v, [f.key]: e.target.value })}>
                 <option value="">Choose</option>
                 {f.options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}

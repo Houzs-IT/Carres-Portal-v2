@@ -20,3 +20,28 @@ export async function carresWrite<T = unknown>(path: string, body: unknown, item
     throw e;
   }
 }
+
+/** Same rule for a multipart upload (a slip, a photo). Text values and files go as form fields. */
+export async function carresUpload<T = unknown>(path: string, values: Record<string, string>, files: Record<string, File>, item: string): Promise<T> {
+  const fd = new FormData();
+  for (const [k, x] of Object.entries(values)) fd.append(k, x);
+  for (const [k, f] of Object.entries(files)) fd.append(k, f, f.name);
+  try {
+    return await authedFetch<T>(path, { method: 'POST', body: fd });
+  } catch (e) {
+    const status = (e as { status?: number } | null)?.status;
+    if (status === 404 || status === 405 || status === 501) throw new NotDeployedYet(item);
+    throw e;
+  }
+}
+
+/** A read whose backend is not deployed yet: null (the screen then says which IT item it waits for), never fake data. */
+export async function carresRead<T>(path: string): Promise<T | null> {
+  try {
+    return await authedFetch<T>(path);
+  } catch (e) {
+    const status = (e as { status?: number } | null)?.status;
+    if (status === 404 || status === 405 || status === 501) return null;
+    throw e;
+  }
+}

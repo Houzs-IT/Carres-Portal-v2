@@ -37,6 +37,8 @@ export const DEFAULT_SETTINGS = {
   },
   extendChoices: [7, 14, 21],
   releaseApprover: 'COO',
+  waiveApprover: 'COO',
+  otherCharges: { staircasePerFloor: 0, disposal: 0, sameDayCancel: 0, failedDelivery: 0 },
   urgentDays: 10,
   localAreas: ['KUALA LUMPUR', 'SELANGOR', 'PUTRAJAYA', 'WILAYAH PERSEKUTUAN', 'KL', 'KLANG VALLEY'],
   /* Starting list; the frontend default (deliveryRules.ts) carries the same names. */
@@ -54,6 +56,12 @@ export const settingsSchema = z.object({
   releaseApprover: z.string().min(1).max(60),
   urgentDays: z.number().int().min(0).max(60),
   localAreas: z.array(z.string().trim().min(1).max(60)).max(60).default([]),
+  /* M1/M4 (29 Dec 2026): who approves a storage-fee waiver, and the other charges (RM, 0 = not charged). */
+  waiveApprover: z.string().min(1).max(60).default('COO'),
+  otherCharges: z.object({
+    staircasePerFloor: z.number().min(0).max(100000), disposal: z.number().min(0).max(100000),
+    sameDayCancel: z.number().min(0).max(100000), failedDelivery: z.number().min(0).max(100000),
+  }).default({ staircasePerFloor: 0, disposal: 0, sameDayCancel: 0, failedDelivery: 0 }),
   providers: z.array(z.object({
     name: z.string().trim().min(1).max(40), area: z.string().max(80), pickupDays: z.array(z.enum(DAYS)).max(7),
     leadDays: z.number().int().min(0).max(60), cutoff: z.string().max(60), contact: z.string().max(120), active: z.boolean(),

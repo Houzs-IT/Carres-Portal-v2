@@ -27,6 +27,10 @@ export type CarresDeliverySettings = {
   urgentDays: number;
   /** Areas that count as local delivery (region codes or states). Anything else is Outstation. */
   localAreas: string[];
+  /** Who may approve a storage-fee waiver (M1). */
+  waiveApprover: string;
+  /** Other charges in RM; 0 means not charged (M4). */
+  otherCharges: { staircasePerFloor: number; disposal: number; sameDayCancel: number; failedDelivery: number };
   /** Logistic providers (sheet Settings "Logistic" list + Handbook routes). */
   providers: LogisticProvider[];
 };
@@ -55,6 +59,8 @@ export const DEFAULT_CARRES_DELIVERY: CarresDeliverySettings = {
   },
   extendChoices: [7, 14, 21],
   releaseApprover: 'COO',
+  waiveApprover: 'COO',
+  otherCharges: { staircasePerFloor: 0, disposal: 0, sameDayCancel: 0, failedDelivery: 0 },
   urgentDays: 10,
   localAreas: ['KUALA LUMPUR', 'SELANGOR', 'PUTRAJAYA', 'WILAYAH PERSEKUTUAN', 'KL', 'KLANG VALLEY'],
   /* Starting values from the Master sheet Settings (28 Dec 2026) and the Handbook routes; every
@@ -186,7 +192,7 @@ export const useCarresDeliverySettings = () => useQuery({
       const r = await authedFetch<CarresDeliverySettingsResponse>('/carres-delivery/settings');
       const rates = { ...DEFAULT_CARRES_DELIVERY.storageRates, ...(r.settings?.storageRates ?? {}) };
       const saved = r.settings as Partial<CarresDeliverySettings> | undefined;
-      return { ...r, settings: { ...DEFAULT_CARRES_DELIVERY, ...saved, localAreas: saved?.localAreas?.length ? saved.localAreas : DEFAULT_CARRES_DELIVERY.localAreas, providers: saved?.providers?.length ? saved.providers : DEFAULT_CARRES_DELIVERY.providers, storageRates: { SOFA: rates.SOFA, MATTRESS_BED: rates.MATTRESS_BED } } };
+      return { ...r, settings: { ...DEFAULT_CARRES_DELIVERY, ...saved, localAreas: saved?.localAreas?.length ? saved.localAreas : DEFAULT_CARRES_DELIVERY.localAreas, providers: saved?.providers?.length ? saved.providers : DEFAULT_CARRES_DELIVERY.providers, storageRates: { SOFA: rates.SOFA, MATTRESS_BED: rates.MATTRESS_BED }, otherCharges: { ...DEFAULT_CARRES_DELIVERY.otherCharges, ...(saved?.otherCharges ?? {}) } } };
     } catch {
       return { canManage: false, canRelease: false, settings: DEFAULT_CARRES_DELIVERY, updatedAt: null, notLive: true };
     }
