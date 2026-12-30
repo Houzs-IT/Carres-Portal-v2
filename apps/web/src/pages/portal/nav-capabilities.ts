@@ -14,14 +14,19 @@ import { apiFetch } from "@/lib/api";
  * Finance area by their role.
  *
  * Read once per person with a plain request, not a react-query hook: the rail
- * renders in shells (and their tests) that carry no query client. A failed
- * read is "not allowed" — the entry stays hidden, which is the safe side; the
- * page itself is refused by the database to anyone not allowed.
+ * renders in shells (and their tests) that carry no query client. A refusal is
+ * "not allowed" — the entry stays hidden, which is the safe side; the page
+ * itself is refused by the database to anyone not allowed. No answer (a lost
+ * connection, a broken server) is NOT a refusal: the rail stays mounted for the
+ * whole session, so it asks again instead of hiding the entry until a reload.
  */
 export type NavCapability = "payment-requester";
 
 export const NO_CAPS: ReadonlySet<NavCapability> = new Set();
 const ASKING_ROLES: ReadonlySet<Role> = new Set<Role>(["operation", "principal", "hr", "bd"]);
+
+/** The waits before asking again when no answer came. */
+export const CAP_RETRY_MS = [3_000, 15_000, 60_000];
 
 let cached: { key: string; caps: ReadonlySet<NavCapability> } | null = null;
 
@@ -37,14 +42,27 @@ export function useNavCapabilities(role: Role | null, userId: string | null | un
     if (!asks) { setCaps(NO_CAPS); return; }
     if (cached?.key === key) { setCaps(cached.caps); return; }
     let live = true;
-    void apiFetch<PaymentRequestMe>("/api/finance/payment-requests/me")
-      .then((me) => {
-        const next = capsFrom(me);
-        cached = { key, caps: next };
-        if (live) setCaps(next);
-      })
-      .catch(() => { /* not allowed: the entry stays hidden */ });
-    return () => { live = false; };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = (attempt: number) => {
+      void apiFetch<PaymentRequestMe>("/api/finance/payment-requests/me")
+        .then((me) => {
+          const next = capsFrom(me);
+          cached = { key, caps: next };
+          if (live) setCaps(next);
+        })
+        .catch((error: unknown) => {
+          const status = (error as { status?: number } | null)?.status;
+          const refused = typeof status === "number" && status >= 400 && status < 500;
+          if (live && !refused && attempt < CAP_RETRY_MS.length) {
+            timer = setTimeout(() => read(attempt + 1), CAP_RETRY_MS[attempt]);
+          }
+        });
+    };
+    read(0);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [asks, key]);
   return caps;
 }

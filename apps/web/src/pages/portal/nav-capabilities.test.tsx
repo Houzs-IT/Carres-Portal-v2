@@ -1,14 +1,15 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Role } from "@carres/shared/domain";
-import { resetNavCapabilities, useNavCapabilities } from "./nav-capabilities";
+import { CAP_RETRY_MS, resetNavCapabilities, useNavCapabilities } from "./nav-capabilities";
 
 /* Who the rail and the BD POS ask "may this person ask Finance to pay?"
    (0645; 0687, Chew 2026-10-12: HR and BD staff too). */
-const api = vi.hoisted(() => ({ calls: [] as string[], mayRequest: true }));
+const api = vi.hoisted(() => ({ calls: [] as string[], mayRequest: true, fail: [] as unknown[] }));
 vi.mock("@/lib/api", () => ({
   apiFetch: vi.fn(async (url: string) => {
     api.calls.push(url);
+    if (api.fail.length > 0) throw api.fail.shift();
     return { may_request: api.mayRequest, finance: false, boss: false, may_grant: false };
   }),
 }));
@@ -21,6 +22,7 @@ function Probe({ role, id }: { role: Role | null; id: string }) {
 beforeEach(() => {
   api.calls = [];
   api.mayRequest = true;
+  api.fail = [];
   resetNavCapabilities();
 });
 
@@ -43,5 +45,34 @@ describe("useNavCapabilities", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(api.calls).toEqual([]);
     expect(screen.getByTestId("caps")).toHaveTextContent("may not ask");
+  });
+});
+
+/* A lost connection is not a refusal: the entry must come back without a reload. */
+describe("useNavCapabilities when the read fails", () => {
+  it("asks again after no answer, and shows the grant", async () => {
+    vi.useFakeTimers();
+    try {
+      api.fail = [new TypeError("Failed to fetch")];
+      render(<Probe role="bd" id="u-lost" />);
+      await act(() => vi.advanceTimersByTimeAsync(CAP_RETRY_MS[0]!));
+      expect(api.calls).toHaveLength(2);
+      expect(screen.getByTestId("caps")).toHaveTextContent("may ask");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not ask again after a refusal", async () => {
+    vi.useFakeTimers();
+    try {
+      api.fail = [{ status: 403 }];
+      render(<Probe role="bd" id="u-refused" />);
+      await act(() => vi.advanceTimersByTimeAsync(120_000));
+      expect(api.calls).toHaveLength(1);
+      expect(screen.getByTestId("caps")).toHaveTextContent("may not ask");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -4,13 +4,16 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const navigate = vi.fn();
+const ordersRead = vi.hoisted(() => ({ failed: false }));
 vi.mock("react-router-dom", async () => {
   const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
   return { ...actual, useNavigate: () => navigate };
 });
 vi.mock("@/lib/queries", async () => {
   const actual = await vi.importActual<typeof import("@/lib/queries")>("@/lib/queries");
-  return { ...actual, useOperationOrders: () => ({ data: { orders: [] } }) };
+  return { ...actual, useOperationOrders: () => (ordersRead.failed
+    ? { data: undefined, isError: true, refetch: vi.fn() }
+    : { data: { orders: [] }, isError: false, refetch: vi.fn() }) };
 });
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn().mockResolvedValue({ tasks: [] }) }));
 vi.mock("./JumpTo", () => ({ default: () => null }));
@@ -33,7 +36,10 @@ function renderAt(entry: string) {
   );
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  ordersRead.failed = false;
+});
 
 describe("the Settings launcher", () => {
   it.each(["/operation?tab=work", "/operation/sc/orders", "/operation/orders"])("offers only All System Settings on %s", (entry) => {
@@ -55,5 +61,15 @@ describe("the Settings launcher", () => {
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Finance Settings" }));
     expect(navigate).toHaveBeenCalledWith("/finance/settings");
+  });
+});
+
+describe("Alerts when the order read failed", () => {
+  it("says so, never `Nothing late`", () => {
+    ordersRead.failed = true;
+    renderAt("/operation?tab=work");
+    fireEvent.click(screen.getByRole("button", { name: "Alerts" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not load Alerts");
+    expect(screen.queryByText("Nothing late")).toBeNull();
   });
 });

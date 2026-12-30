@@ -13,8 +13,13 @@ import type { JumpSearchResponse } from "@carres/shared";
  */
 
 const jumpResult = vi.fn<() => JumpSearchResponse>(() => ({ documents: [] }));
+const jumpFails = vi.fn(() => false);
 vi.mock("@/lib/queries", () => ({
-  useJumpSearch: (q: string) => ({ data: q.trim() ? jumpResult() : undefined }),
+  useJumpSearch: (q: string) => ({
+    data: q.trim() && !jumpFails() ? jumpResult() : undefined,
+    isError: Boolean(q.trim()) && jumpFails(),
+    refetch: vi.fn(),
+  }),
 }));
 
 const role = vi.fn<() => string | null>(() => "operation");
@@ -54,6 +59,7 @@ beforeEach(() => {
   localStorage.clear();
   role.mockReturnValue("operation");
   jumpResult.mockReturnValue({ documents: [] });
+  jumpFails.mockReturnValue(false);
 });
 
 describe("permission filtering — before display, never after", () => {
@@ -332,5 +338,15 @@ describe("navigate-only", () => {
         ).toBe(false);
       }
     }
+  });
+});
+
+describe("a document lookup that failed", () => {
+  it("says so, never `No results`", async () => {
+    jumpFails.mockReturnValue(true);
+    renderJump();
+    fireEvent.change(openSurface(), { target: { value: "SO-9999999" } });
+    expect(await screen.findByText("Could not load Documents")).toBeInTheDocument();
+    expect(screen.queryByText("No results")).toBeNull();
   });
 });
