@@ -86,9 +86,6 @@ export interface JobFacts {
   nowMs: number;
 }
 
-/** Carres: stops a cold connection flagging a sub-second job as Slow. */
-const SLOW_MIN_EXTRA_MS = 30_000;
-
 export function classifyJob(f: JobFacts): { verdict: Verdict; reason: string } {
   if (f.lastStartMs == null) {
     return { verdict: "warning", reason: "No run recorded in the last 14 days" };
@@ -102,10 +99,9 @@ export function classifyJob(f: JobFacts): { verdict: Verdict; reason: string } {
   }
   if (
     f.lastDurationMs != null && f.median7dMs != null && f.median7dMs > 0 &&
-    f.samples7d >= 20 && f.lastDurationMs > 3 * f.median7dMs &&
-    f.lastDurationMs - f.median7dMs > SLOW_MIN_EXTRA_MS
+    f.samples7d >= 20 && f.lastDurationMs > 3 * f.median7dMs
   ) {
-    return { verdict: "warning", reason: `Slow: last run took over 3x its 7-day median and over 30 s longer` };
+    return { verdict: "warning", reason: `Slow: last run took over 3x its 7-day median` };
   }
   if (f.failures24h > 0) {
     return { verdict: "warning", reason: `${f.failures24h} failed run(s) in 24h; last run ok` };

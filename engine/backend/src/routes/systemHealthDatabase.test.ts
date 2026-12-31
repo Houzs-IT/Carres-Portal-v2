@@ -83,12 +83,4 @@ describe("GET /database", () => {
     expect(body.databaseSize).toMatchObject({ ok: true, verdict: "ok", largestTables: [] });
     expect(body.tempFiles).toMatchObject({ ok: true, verdict: "ok" });
   });
-
-  it("warns about the database size from the same 6 GB as the report to the IT hub", async () => {
-    const unread = new Error("not under test");
-    rows.push(unread, unread, unread, { bytes: 6 * 1024 ** 3, largest: "[]" }, unread);
-    const res = await appAs(["it.view"]).request("/database");
-    const body = (await res.json()) as Record<string, unknown>;
-    expect(body.databaseSize).toMatchObject({ ok: true, verdict: "warning", limit: 8 * 1024 ** 3 });
-  });
 });

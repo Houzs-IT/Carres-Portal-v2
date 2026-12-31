@@ -3,9 +3,8 @@
 //
 // The hub's own check of /health only proves the Worker answers. This sends what
 // it cannot see: a live database query, the email outbox backlog, background
-// job health and AI failures by feature and model (Carres adds database size
-// and documents created). The hub draws it on its System health page, so IT see
-// a problem without anyone opening ours.
+// job health and AI failures by feature and model. The hub draws it on its
+// System health page, so IT see a problem without anyone opening ours.
 //
 // Nothing here is measured twice: jobs, queues and the AI verdict come from the
 // same functions the System Health page uses (healthMeasures.ts, jobHealth.ts,
@@ -20,10 +19,7 @@
 import { sql } from "drizzle-orm";
 import type { Env } from "../types";
 import { getDb, type DB } from "../db/client";
-import {
-  aiServiceQuery, DB_DISK_MAX_GB, DB_SIZE_WARNING_GB, dbSizeVerdict, GB, readDatabaseBytes, readDocuments24h, readJobs, readQueues,
-  type DocumentCounts, type JobRow, type QueueRow,
-} from "./healthMeasures";
+import { aiServiceQuery, readJobs, readQueues, type JobRow, type QueueRow } from "./healthMeasures";
 import { scrubError, serviceVerdict, type ServiceStats } from "./serviceHealth";
 import { hubTarget } from "./itHub";
 
@@ -169,34 +165,6 @@ export function aiCheck(stats: ServiceStats, groups: AiGroup[], hasKey: boolean,
   return { ...base, value: v.verdict === "critical" ? "Problem" : "Check", status: v.verdict, summary: all[0]!, ...lines(all) };
 }
 
-/** Pure: the hub files the key "db_size" under Capacity. */
-export function dbSizeCheck(bytes: number): HealthCheck {
-  const value = `${(bytes / GB).toFixed(2)} GB`;
-  return {
-    key: "db_size",
-    label: "Database size",
-    value,
-    status: dbSizeVerdict(bytes),
-    summary: `The database holds ${value}. Warns from ${DB_SIZE_WARNING_GB} GB; the disk stops growing at ${DB_DISK_MAX_GB} GB.`,
-  };
-}
-
-/** Pure: the hub files the key "traffic" under Load. No normal level is known
- *  yet, so the number itself never warns. */
-export function trafficCheck(d: DocumentCounts): HealthCheck {
-  const total = d.sales_orders + d.delivery_orders + d.purchase_orders + d.goods_receipts + d.sales_invoices;
-  return {
-    key: "traffic",
-    label: "Load",
-    value: String(total),
-    status: "ok",
-    summary: total
-      ? `${plural(total, "document")} created in 24h`
-      : "No supply chain documents created in 24h",
-    detail: `Sales orders ${d.sales_orders}, delivery orders ${d.delivery_orders}, purchase orders ${d.purchase_orders}, goods receipts ${d.goods_receipts}, sales invoices ${d.sales_invoices}`,
-  };
-}
-
 /** Pure: newest first, failed AI calls and jobs whose last run failed. */
 export function healthProblems(aiCalls: AiFailedCall[], jobs: JobRow[]): HealthProblem[] {
   const ai = aiCalls.map((c) => ({
@@ -230,7 +198,7 @@ export function buildHealthReport(m: {
   };
 }
 
-const unchecked = (key: string, label: string, status: HealthStatus = "critical"): HealthCheck => ({ key, label, value: "—", status, summary: "Could not be checked." });
+const unchecked = (key: string, label: string): HealthCheck => ({ key, label, value: "—", status: "critical", summary: "Could not be checked." });
 const iso = (v: unknown) => (v == null ? null : new Date(v as string).toISOString());
 
 async function readAi(db: DB, cutoffIso: string) {
@@ -327,21 +295,6 @@ export async function measureHealthForHub(env: Env, nowMs: number): Promise<HubH
   } catch {
     console.error("[health-hub] AI calls could not be read");
     checks.push(unchecked("ai", "AI"));
-  }
-  try {
-    if (!db) throw new Error("no database");
-    checks.push(dbSizeCheck(await readDatabaseBytes(db)));
-  } catch {
-    console.error("[health-hub] database size could not be read");
-    // Carres: the hub emails IT about a red card, and only once a day per system.
-    checks.push(unchecked("db_size", "Database size", "warning"));
-  }
-  try {
-    if (!db) throw new Error("no database");
-    checks.push(trafficCheck(await readDocuments24h(db)));
-  } catch {
-    console.error("[health-hub] documents could not be counted");
-    checks.push(unchecked("traffic", "Load", "warning"));
   }
 
   return buildHealthReport({ nowMs, db: dbState, checks, problems: healthProblems(ai?.failed ?? [], jobs), counts });
