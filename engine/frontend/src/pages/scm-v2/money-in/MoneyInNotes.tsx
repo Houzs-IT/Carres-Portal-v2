@@ -343,7 +343,7 @@ export function MoneyInNotes() {
 
   return (
     <div className={ui.page}>
-      <PageHeader eyebrow="Finance · Money in" title="Credit / debit notes"
+      <PageHeader dense title="Credit / debit notes"
         actions={canCreate ? <button type="button" className={`${ui.btn} ${ui.btnPrimary}`} onClick={() => openForm('new')}><Plus size={14} /> New note</button> : undefined} />
       <div className={ui.stack}>
         <div className={ui.toolbar}>

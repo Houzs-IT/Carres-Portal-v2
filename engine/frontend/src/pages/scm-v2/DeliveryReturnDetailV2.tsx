@@ -84,6 +84,7 @@ import { formatPhone } from "@2990s/shared/phone";
 import { transferFromColumnLabel } from "../../lib/convertScope";
 import { customerRefOf } from '../../lib/customer-ref';
 import { FlowDocFilesCard } from "../../vendor/scm/components/FlowDocFilesCard";
+import { Field, AsideCard, KeyDateRow } from "../../carres/detailParts"; // Carres: one record look on every page (owner 2026-12-24)
 
 // ─── Row shapes (subset — see DeliveryReturnDetail.tsx for full 40-field
 // header) ────────────────────────────────────────────────────────────────
@@ -255,71 +256,15 @@ const initialsOf = (name: string | null | undefined): string => {
 
 // ─── Field cell (identical to SO/DO/SI detail V2) ───────────────────────
 
-function Field({
-  label,
-  value,
-  span = 1,
-  muted,
-  mono,
-}: {
-  label: string;
-  value: ReactNode;
-  span?: 1 | 2 | 3 | 4;
-  muted?: boolean;
-  mono?: boolean;
-}) {
-  const spanCls = span === 1 ? "" : span === 2 ? "sm:col-span-2" : span === 3 ? "sm:col-span-3" : "sm:col-span-4";
-  return (
-    <div className={spanCls}>
-      <div className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {label}
-      </div>
-      <div
-        className={cn(
-          "mt-1 text-[14px] font-semibold leading-snug",
-          muted ? "text-ink-muted" : "text-ink",
-          mono && "font-mono"
-        )}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}
 
 // ─── Aside sub-primitives ───────────────────────────────────────────────────
 
-function AsideCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-stone">
-      <div className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">
-        {title}
-      </div>
-      {children}
-    </div>
-  );
-}
 
 // ─── Totals · Margin card — REMOVED (owner 2026-07-17) ─────────────────────
 // The Returned value / Cost / Margin / Margin% aside card is gone from the DR
 // document view for EVERYONE; costing moves to the separate Finance
 // "Fulfillment Costing" module. The customer-facing Refund figure is untouched.
 
-function KeyDateRow({ k, v, muted }: { k: string; v: string; muted?: boolean }) {
-  return (
-    <div className="flex items-center justify-between border-b border-border-subtle py-2 last:border-b-0">
-      <span className="text-[12.5px] text-ink-muted">{k}</span>
-      <span
-        className={cn(
-          "text-[13px] font-semibold",
-          muted ? "text-ink-muted" : "text-ink"
-        )}
-      >
-        {v}
-      </span>
-    </div>
-  );
-}
 
 function PersonRow({
   initials,
@@ -403,8 +348,8 @@ function RefundHeroCard({
   const refund = refundOf(header, items);
   const isRefunded = eff === "refunded";
   return (
-    <div className="rounded-lg bg-sidebar px-5 py-5 text-sidebar-ink shadow-stone">
-      <div className="font-mono text-[10px] font-semibold uppercase tracking-brand text-sidebar-ink-muted">
+    <div className="rounded-lg border border-border bg-surface p-4 text-ink shadow-stone">
+      <div className="text-[14px] font-semibold text-ink">
         {isRefunded ? "Refunded" : "Refund pending"}
       </div>
       <div
@@ -425,13 +370,13 @@ function RefundHeroCard({
                 ? "bg-accent-bright"
                 : t.tone === "error"
                   ? "bg-err"
-                  : "bg-sidebar-ink-muted"
+                  : "bg-ink-muted"
           )}
         />
-        <span className="text-[12.5px] text-sidebar-ink-muted">{t.blurb}</span>
+        <span className="text-[12.5px] text-ink-muted">{t.blurb}</span>
       </div>
 
-      <div className="mt-4 space-y-2 border-t border-white/10 pt-4">
+      <div className="mt-4 space-y-2 border-t border-border pt-4">
         <HeroLine k="Refund" v={fmtMoney(refund, header.currency)} strong />
       </div>
     </div>
@@ -453,8 +398,8 @@ function HeroLine({
     <div className="flex items-center justify-between">
       <span
         className={cn(
-          "text-[12.5px] text-sidebar-ink-muted",
-          strong && "font-semibold text-white"
+          "text-[12.5px] text-ink-muted",
+          strong && "font-semibold text-ink"
         )}
       >
         {k}
@@ -466,7 +411,7 @@ function HeroLine({
             ? "text-synced"
             : tone === "err"
               ? "text-err"
-              : "text-sidebar-ink",
+              : "text-ink",
           strong && "text-[16px] font-bold"
         )}
       >
@@ -992,7 +937,7 @@ function DeliveryReturnDetailV2ReadOnly() {
 
             {/* Customer */}
             <Section title="Customer">
-              <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
                 <Field
                   label="Customer name"
                   value={deliveryReturn.debtor_name || "—"}
@@ -1030,7 +975,7 @@ function DeliveryReturnDetailV2ReadOnly() {
 
             {/* Return info — DR's editorial primary section. */}
             <Section title="Return info">
-              <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-4">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
                 <Field
                   label="Return date"
                   value={fmtDate(deliveryReturn.return_date)}

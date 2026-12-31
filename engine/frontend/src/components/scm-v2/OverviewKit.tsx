@@ -1,6 +1,7 @@
 // Shared building blocks of the module Overview pages (Procurement, Logistic,
 // Project): a titled panel, compact table cells and a segmented toggle. The
 // period picker is DashboardPeriod.tsx.
+import { carresDateText } from "../../carres/carresDate";
 import { useState, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 
@@ -23,14 +24,19 @@ export function useTableSort<T>(rows: readonly T[], value: (row: T, key: string)
   const toggle = (key: string) => setSort((s) => (s?.key !== key ? { key, dir: "desc" } : s.dir === "desc" ? { key, dir: "asc" } : null));
   return { sorted, sort, toggle };
 }
-export const SortTh = ({ children, left, k, sort, onSort }: { children: ReactNode; left?: boolean; k: string; sort: SortState; onSort: (k: string) => void }) => (
+/* Carres (owner 14 Dec 2026, again 28 Dec): every column left aligned on every page, numbers and money too, and
+   every date in the one Portal look ("19 Nov, Thu"). The `left` prop is kept so pages compile; it no longer changes
+   anything. */
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const carresCell = (c: ReactNode): ReactNode => (typeof c === "string" && ISO_DAY.test(c) ? carresDateText(c) : c);
+export const SortTh = ({ children, k, sort, onSort }: { children: ReactNode; left?: boolean; k: string; sort: SortState; onSort: (k: string) => void }) => (
   <th onClick={() => onSort(k)} aria-sort={sort?.key === k ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
-    className={cn("cursor-pointer select-none whitespace-nowrap border-b border-border px-2.5 py-2 text-[10.5px] font-semibold uppercase tracking-wider hover:text-primary", sort?.key === k ? "text-primary" : "text-ink-muted", left ? "text-left" : "text-right")}>
+    className={cn("cursor-pointer select-none whitespace-nowrap border-b border-border px-2.5 py-2 text-left text-[10.5px] font-semibold uppercase tracking-wider hover:text-primary", sort?.key === k ? "text-primary" : "text-ink-muted")}>
     {children}{sort?.key === k ? (sort.dir === "desc" ? " ▼" : " ▲") : ""}
   </th>
 );
-export const Td = ({ children, left, className }: { children: ReactNode; left?: boolean; className?: string }) => (
-  <td className={cn("whitespace-nowrap border-b border-border px-2.5 py-1.5 text-[12.5px] tabular-nums", left ? "text-left" : "text-right", className)}>{children}</td>
+export const Td = ({ children, className }: { children: ReactNode; left?: boolean; className?: string }) => (
+  <td className={cn("whitespace-nowrap border-b border-border px-2.5 py-1.5 text-left text-[12.5px] tabular-nums", className)}>{carresCell(children)}</td>
 );
 export const Panel = ({ title, hint, right, children }: { title: string; hint?: ReactNode; right?: ReactNode; children: ReactNode }) => (
   <section className="rounded-lg border border-border bg-surface">

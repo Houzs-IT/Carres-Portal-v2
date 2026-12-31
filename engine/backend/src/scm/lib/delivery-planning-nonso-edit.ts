@@ -145,9 +145,16 @@ export async function writeNonSoFields(
    under its size ceiling. */
 export async function writeAssrLegStatus(
   c: Ctx, caseId: number, jobKind: keyof typeof ASSR_ACTUAL_COL, status: 'delivered' | 'cancelled' | 'pending', by: string,
+  proof?: { actualDate: string; custody: 'customer' | 'logistic' | 'klg' | 'supplier'; evidence: string },
 ): Promise<EditResult> {
   const today = todayMyt();
-  const deliveredAt = status === 'delivered' ? today : null;
+  /* Carres (28 Dec 2026): a leg is Delivered only with its proof — the real date (not in the future), where the
+     item is now, and the evidence. Back to pending clears the actual date (done below: deliveredAt = null). */
+  if (status === 'delivered') {
+    if (!proof) return { status: 400, body: { error: 'proof_required', reason: 'Delivered needs the actual date, where the item is now, and the evidence.' } };
+    if (proof.actualDate > today) return { status: 400, body: { error: 'date_in_future', reason: 'The actual date cannot be after today.' } };
+  }
+  const deliveredAt = status === 'delivered' ? proof!.actualDate : null;
   const cancelledAt = status === 'cancelled' ? today : null;
   const action = status === 'delivered' ? 'leg_delivered' : status === 'cancelled' ? 'leg_cancelled' : 'leg_reopened';
   const verb = status === 'delivered' ? 'marked delivered' : status === 'cancelled' ? 'cancelled' : 'reopened';
@@ -157,8 +164,11 @@ export async function writeAssrLegStatus(
         WHERE id = ? AND archived_at IS NULL`,
     ).bind(deliveredAt, cancelledAt, caseId).run();
     if (!res.meta.changes) return { status: 404, body: { error: 'not_found' } };
-    await logActivity(c.env, caseId, action, null, status === 'pending' ? null : today,
-      `${jobKind} leg ${verb} on the Delivery Planning board by ${by}`, null, 'service');
+    const custodyText = proof ? ({ customer: 'with the customer', logistic: 'with the logistic', klg: 'in KLG', supplier: 'with the supplier' } as const)[proof.custody] : '';
+    await logActivity(c.env, caseId, action, null, status === 'pending' ? null : (deliveredAt ?? today),
+      proof
+        ? `${jobKind} leg ${verb} by ${by}: done ${proof.actualDate}, item now ${custodyText}. Proof: ${proof.evidence}`
+        : `${jobKind} leg ${verb} on the Delivery Planning board by ${by}`, null, 'service');
   } catch (e) {
     return { status: 500, body: { error: 'update_failed', reason: String((e as Error).message).slice(0, 200) } };
   }

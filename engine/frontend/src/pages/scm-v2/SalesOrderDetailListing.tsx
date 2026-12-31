@@ -54,6 +54,7 @@ import { ArrowLeft, Printer, Plus } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { PageHeader } from '../../components/Layout';
 import { StatCard } from '../../components/StatCard';
+import { CarresSummary } from "../../carres/summarySlot";
 import { buildVariantSummary, fmtDateOrDash, fmtMoneySen, fmtQty, fmtSen } from '@2990s/shared'; // Commander 2026-05-28
 import { DataGridCompat, type GridColumn } from '../../components/DataGridCompat';
 import { ItemGroupPill, BrandingPill, badgeFor } from '../../vendor/scm/lib/category-badges';
@@ -743,7 +744,7 @@ export const SalesOrderDetailListing = () => {
              entirely for a non-finance viewer — no tile, no placeholder — and
              the track narrows from 6 to 4 so the row stays full-width rather
              than leaving two dead slots where the finance tiles used to sit. */}
-      <div className={`mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 ${canFinance ? 'lg:grid-cols-6' : 'lg:grid-cols-4'}`}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         {(
           [
             { label: 'Total Lines',    value: kpis.totalLines.toString() },
@@ -780,7 +781,7 @@ export const SalesOrderDetailListing = () => {
             onRetry={() => void query.refetch()}
           />
         ))}
-      </div>
+      </CarresSummary>
 
       {/* ── DataGrid — 33 visible columns + 14 hidden by default ───── */}
       <section className="overflow-hidden rounded-lg border border-border bg-surface shadow-stone">

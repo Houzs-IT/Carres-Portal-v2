@@ -14,7 +14,6 @@ import { capability } from "../auth/capabilities";
 import { MobileVirtualList } from "./MobileVirtualList";
 import { MobileMyCaseDetail } from "./MobileMyCaseDetail";
 import { SearchProgress } from "../components/SearchProgress";
-import { SearchScopeHint } from "../components/SearchScopeHint";
 import { useSearchResultTransition } from "../hooks/useServerSearch";
 import { useConfirm } from "../vendor/scm/components/ConfirmDialog";
 import { useNotify } from "../vendor/scm/components/NotifyDialog";
@@ -500,7 +499,6 @@ function CaseList({
             ))}
           </select>
         </div>
-        <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={totalCount} term={q} className="mt-1 px-1" />
         {/* status chips — petrol active pill with count badge (design SegChips).
             Ops' full stage cut renders as TWO rows (owner 2026-07-23:
             "Operation view的 chips 要做成2 row") — deterministic halves so the
@@ -973,15 +971,22 @@ function CaseDetail({ id, onBack, onRaiseExchangePo }: { id: number; onBack: () 
   // closes (customer withdrew, resolved without delivery) go through the
   // same rated flow instead of a silent stage jump. The PATCH only fires
   // when a rating was given (desktop ClosePrompt semantics).
-  const closeCase = (rating: number | null, notes: string) =>
+  /* Carres (28 Dec 2026): close only with the customer's confirmation that it is fixed (server refuses too). */
+  const closeCase = (rating: number | null, notes: string, confirm: { at: string; by: string; method: string; done: string }) =>
     runWrite(async () => {
-      if (rating) await api.patch(`/api/assr/${id}`, { satisfaction_rating: rating, satisfaction_notes: notes || null });
+      await api.patch(`/api/assr/${id}`, {
+        customer_confirmed_at: confirm.at, customer_confirmed_by: confirm.by,
+        customer_confirm_method: confirm.method, resolution_note: confirm.done,
+        ...(rating ? { satisfaction_rating: rating, satisfaction_notes: notes || null } : {}),
+      });
       await api.post(`/api/assr/${id}/transition`, { stage: "completed" });
     }, "Couldn't close case");
 
   // Stage transition (used by the Stage tab select + the Advance sheet).
   const transitionTo = async (target: string, withConfirm = true) => {
     if (!target || target === stageOf(c)) return;
+    if (target === "completed") { setCloseOpen(true); return; } // Carres: Completed only via the confirmation close
+
     if (withConfirm) {
       /* prettyStage, not the stepper-by-index it used to read: that has no row
          for a terminal alt-outcome, so this asked "Move to voided?". */
@@ -1792,9 +1797,10 @@ function CaseDetail({ id, onBack, onRaiseExchangePo }: { id: number; onBack: () 
         <CloseCaseSheet
           busy={busy}
           onClose={() => setCloseOpen(false)}
-          onConfirm={async (rating, notes) => {
+          hasOwner={!!c.assigned_to}
+          onConfirm={async (rating, notes, confirm) => {
             setCloseOpen(false);
-            await closeCase(rating, notes);
+            await closeCase(rating, notes, confirm);
           }}
         />
       )}
@@ -1879,16 +1885,40 @@ function NoteSheet({ onClose, onSave, saving }: {
 // Optional 1–5 star customer-satisfaction rating + notes; Confirm
 // transitions the case to completed. Tapping the active star clears it
 // (the rating stays optional), matching the desktop stars exactly.
-function CloseCaseSheet({ busy, onClose, onConfirm }: {
+function CloseCaseSheet({ busy, onClose, onConfirm, hasOwner }: {
   busy: boolean;
   onClose: () => void;
-  onConfirm: (rating: number | null, notes: string) => void;
+  onConfirm: (rating: number | null, notes: string, confirm: { at: string; by: string; method: string; done: string }) => void;
+  hasOwner: boolean;
 }) {
   const [rating, setRating] = useState(0);
   const [notes, setNotes] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [at, setAt] = useState(new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10));
+  const [by, setBy] = useState("");
+  const [method, setMethod] = useState("");
+  const [done, setDone] = useState("");
+  const missing = [
+    !hasOwner && "Give the case an owner first",
+    !confirmed && "Tick: the customer said it is fixed",
+    !by.trim() && "Who got the answer",
+    !method && "How the customer answered",
+    done.trim().length < 3 && "What was done",
+  ].filter(Boolean) as string[];
   return (
     <SheetShell title="Close case" onClose={onClose}>
-      <div className="fld-l">Customer satisfaction</div>
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginBottom: 8 }}>
+        <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+        The customer said the problem is fixed
+      </label>
+      <input type="date" className="fld-i" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Date the customer answered" style={{ width: "100%", boxSizing: "border-box", marginBottom: 8 }} />
+      <input className="fld-i" value={by} onChange={(e) => setBy(e.target.value)} placeholder="Who got the answer" style={{ width: "100%", boxSizing: "border-box", marginBottom: 8 }} />
+      <select className="fld-i" value={method} onChange={(e) => setMethod(e.target.value)} aria-label="How the customer answered" style={{ width: "100%", boxSizing: "border-box", marginBottom: 8 }}>
+        <option value="">How did the customer answer?</option>
+        {["WhatsApp", "Phone call", "In person", "Other"].map((m) => <option key={m} value={m}>{m}</option>)}
+      </select>
+      <textarea className="fld-i" rows={2} value={done} onChange={(e) => setDone(e.target.value)} placeholder="What was done" style={{ resize: "none", width: "100%", boxSizing: "border-box", marginBottom: 12 }} />
+      <div className="fld-l">Customer rating (optional)</div>
       <div style={{ display: "flex", alignItems: "center", gap: 2, margin: "8px 0 12px" }}>
         {[1, 2, 3, 4, 5].map((n) => {
           const filled = n <= rating;
@@ -1917,12 +1947,13 @@ function CloseCaseSheet({ busy, onClose, onConfirm }: {
       />
       <button
         className="btn"
-        disabled={busy}
-        style={{ background: RED, opacity: busy ? 0.6 : 1 }}
-        onClick={() => onConfirm(rating || null, notes.trim())}
+        disabled={busy || missing.length > 0}
+        style={{ background: RED, opacity: busy || missing.length > 0 ? 0.6 : 1 }}
+        onClick={() => onConfirm(rating || null, notes.trim(), { at, by: by.trim(), method, done: done.trim() })}
       >
         Confirm close
       </button>
+      {missing.length > 0 && <div style={{ fontSize: 12, color: RED, marginTop: 8 }}>{missing.join(" · ")}</div>}
       <div style={{ fontSize: 11, color: MUTED, textAlign: "center", marginTop: 10 }}>
         Closes the case as Completed. The customer portal updates immediately.
       </div>

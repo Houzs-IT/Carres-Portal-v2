@@ -7,7 +7,7 @@
 // now carries HOUZS's registered entity (see below), not 2990's.
 // ----------------------------------------------------------------------------
 
-import { fmtDate, fmtDateTime, fmtMoneySen } from '@2990s/shared';
+import { fmtDateData as fmtDate, fmtDateTimeData as fmtDateTime, fmtMoneySen } from '@2990s/shared';
 import {
   composeCompanyAddress,
   getBrandingCache,

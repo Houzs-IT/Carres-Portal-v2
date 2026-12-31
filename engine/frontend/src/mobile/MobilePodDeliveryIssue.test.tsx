@@ -94,6 +94,8 @@ describe("MobilePOD — delivered with issue", () => {
     const { container } = wrap();
     await attachPodPhoto(container);
     fireEvent.click(screen.getByText("Delivered with issue"));
+    /* Carres rule (28 Dec 2026): every item ticked + signed-DO proof before Confirm. */
+    { const box = screen.queryByLabelText("One photo shows the signed DO") as HTMLInputElement | null; if (box && !box.checked) fireEvent.click(box); }
     fireEvent.click(screen.getByText("Confirm delivered with issue →"));
     expect(await screen.findByText("Tick at least one problem.")).toBeTruthy();
     expect(posted("/status")).toBeUndefined();
@@ -108,6 +110,9 @@ describe("MobilePOD — delivered with issue", () => {
     fireEvent.click(within(form).getByLabelText("Missing part"));
     fireEvent.change(within(form).getByPlaceholderText("Note for the office (optional)"), { target: { value: "Armrest torn" } });
     fireEvent.change(form.querySelector('input[type="file"]')!, { target: { files: [jpeg("torn.jpg")] } });
+    /* Carres rule (28 Dec 2026): every item ticked + signed-DO proof before Confirm. */
+    { const t = screen.getAllByText(/SOFA-3/)[0]; if (!t.closest(".card")?.querySelector("svg")) fireEvent.click(t); }
+    { const box = screen.queryByLabelText("One photo shows the signed DO") as HTMLInputElement | null; if (box && !box.checked) fireEvent.click(box); }
     fireEvent.click(screen.getByText("Confirm delivered with issue →"));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -127,6 +132,9 @@ describe("MobilePOD — delivered with issue", () => {
     await attachPodPhoto(container);
     fireEvent.click(screen.getByText("Delivered with issue"));
     fireEvent.click(within(screen.getByTestId("delivery-issue-form")).getByLabelText("Wrong item or colour"));
+    /* Carres rule (28 Dec 2026): every item ticked + signed-DO proof before Confirm. */
+    { const t = screen.getAllByText(/SOFA-3/)[0]; if (!t.closest(".card")?.querySelector("svg")) fireEvent.click(t); }
+    { const box = screen.queryByLabelText("One photo shows the signed DO") as HTMLInputElement | null; if (box && !box.checked) fireEvent.click(box); }
     fireEvent.click(screen.getByText("Confirm delivered with issue →"));
     expect(await screen.findByText(/The delivery is saved, but the problem report did not send: Network down/)).toBeTruthy();
     expect(posted("/status")).toBeTruthy();
@@ -138,6 +146,9 @@ describe("MobilePOD — delivered with issue", () => {
     await attachPodPhoto(container);
     fireEvent.click(screen.getByText("Delivered with issue"));
     fireEvent.click(within(screen.getByTestId("delivery-issue-form")).getByLabelText("Other"));
+    /* Carres rule (28 Dec 2026): every item ticked + signed-DO proof before Confirm. */
+    { const t = screen.getAllByText(/SOFA-3/)[0]; if (!t.closest(".card")?.querySelector("svg")) fireEvent.click(t); }
+    { const box = screen.queryByLabelText("One photo shows the signed DO") as HTMLInputElement | null; if (box && !box.checked) fireEvent.click(box); }
     fireEvent.click(screen.getByText("Confirm delivered with issue →"));
     expect(await screen.findByText('Describe the problem when you tick "Other".')).toBeTruthy();
     expect(posted("/status")).toBeUndefined();
@@ -146,6 +157,9 @@ describe("MobilePOD — delivered with issue", () => {
   it("a plain delivery sends no problem report", async () => {
     const { container, onDone } = wrap();
     await attachPodPhoto(container);
+    /* Carres rule (28 Dec 2026): every item ticked + signed-DO proof before Confirm. */
+    { const t = screen.getAllByText(/SOFA-3/)[0]; if (!t.closest(".card")?.querySelector("svg")) fireEvent.click(t); }
+    { const box = screen.queryByLabelText("One photo shows the signed DO") as HTMLInputElement | null; if (box && !box.checked) fireEvent.click(box); }
     fireEvent.click(screen.getByText("Confirm delivered →"));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(posted("/delivery-issue")).toBeUndefined();

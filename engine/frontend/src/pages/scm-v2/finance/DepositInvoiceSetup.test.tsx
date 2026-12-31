@@ -32,7 +32,7 @@ describe('Setup › Deposit invoices', () => {
   test('says the switch is on and from when; Save shows once something changed and sends the pair', async () => {
     draw();
     expect(screen.getByRole('heading', { name: 'Deposit invoices' })).toBeTruthy();
-    expect(screen.getByText('On · payments dated from 2026/09/15')).toBeTruthy();
+    expect(screen.getByText('On · payments dated from 15 Sep, Tue')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     const sw = screen.getByRole('switch', { name: 'Issue a deposit invoice for every customer payment' });
     expect(sw.getAttribute('aria-checked')).toBe('true');

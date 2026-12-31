@@ -220,7 +220,7 @@ describe("the top of the page (the redesign's Merchant reports)", () => {
     const cards = screen.getByRole('group', { name: 'Acquirers' });
     const mbb = within(cards).getByRole('button', { name: /MBB/ });
     const ghl = within(cards).getByRole('button', { name: /GHL/ });
-    expect(ghl.textContent).toContain('2026/08/04 report missing');
+    expect(ghl.textContent).toContain('4 Aug, Tue report missing');
     expect(mbb.textContent).toMatch(/to decide/);
     todoJobs = [];
   });

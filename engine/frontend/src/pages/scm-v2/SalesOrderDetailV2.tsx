@@ -121,6 +121,9 @@ import { companyUsesShowroomSale } from "../../carres/salePlace";
 import { soSaleTypeLabel } from "../../vendor/shared/so-sale-type";
 import { soStreetTail } from "../../vendor/scm/lib/order-address";
 import "../../carres/so-detail.css"; // Carres: order page section titles and line-items header (owner 2026-12-15)
+import { OpsPicField } from "../../carres/OpsPicField"; // Carres
+import { Field, AsideCard, KeyDateRow } from "../../carres/detailParts"; // Carres: one record look on every page (owner 2026-12-24)
+import { DeliveryReleaseCard, useCarresRelease } from "../../carres/DeliveryReleaseCard"; // Carres: balance, storage fee, COO release (Blueprint M9)
 // ─── Row types (subset — see MfgSalesOrdersList.tsx for the full SoRow) ────
 
 type SoHeader = {
@@ -349,65 +352,10 @@ const initialsOf = (name: string | null | undefined): string => {
 
 // ─── Field cell ────────────────────────────────────────────────────────────
 
-function Field({
-  label,
-  value,
-  span = 1,
-  muted,
-  mono,
-}: {
-  label: string;
-  value: ReactNode;
-  span?: 1 | 2 | 3 | 4;
-  muted?: boolean;
-  mono?: boolean;
-}) {
-  const spanCls = span === 1 ? "" : span === 2 ? "sm:col-span-2" : span === 3 ? "sm:col-span-3" : "sm:col-span-4";
-  return (
-    /* Owner 2026-12-15: an empty fact reads "Not provided" in light grey, never a bare dash. */
-    <div className={cn("grid grid-cols-[120px_minmax(0,1fr)] items-baseline gap-3", spanCls)}>
-      <div className="text-[12.5px] text-ink-muted">{label}</div>
-      <div
-        className={cn(
-          "min-w-0 text-[13.5px] leading-snug",
-          muted || value === "—" ? "text-ink-muted" : "font-medium text-ink",
-          mono && value !== "—" && "font-mono"
-        )}
-      >
-        {value === "—" ? "Not provided" : value}
-      </div>
-    </div>
-  );
-}
 
 // ─── Sub-primitives for the aside cards ────────────────────────────────────
 
-function AsideCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-stone">
-      <div className="mb-3 text-[14px] font-semibold text-ink">
-        {title}
-      </div>
-      {children}
-    </div>
-  );
-}
 
-function KeyDateRow({ k, v, muted }: { k: string; v: string; muted?: boolean }) {
-  return (
-    <div className="flex items-center justify-between py-1">
-      <span className="text-[12.5px] text-ink-muted">{k}</span>
-      <span
-        className={cn(
-          "text-[13px] font-semibold",
-          muted ? "text-ink-muted" : "text-ink"
-        )}
-      >
-        {v}
-      </span>
-    </div>
-  );
-}
 
 function PersonRow({
   initials,
@@ -610,6 +558,11 @@ function SalesOrderDetailV2ReadOnly() {
     [detail.data, coverage.data]
   );
 
+  /* Carres (Blueprint M9): the same release check the Delivery Order shows. */
+  const carresRelease = useCarresRelease(
+    salesOrder ? { so_doc_no: salesOrder.doc_no, status: salesOrder.status, address1: salesOrder.address1, address2: salesOrder.address2 ?? null, phone: salesOrder.phone } : null,
+    items,
+  );
   const st = salesOrder ? statusFor(salesOrder.status) : null;
 
   // Totals — subtotal from live items; discount from header (aggregate); total
@@ -1391,6 +1344,8 @@ function SalesOrderDetailV2ReadOnly() {
                     !salesOrder.agent && !salesOrder.salesperson_id
                   }
                 />
+                {/* Carres (owner 21-22 Dec 2026): the Operation person who follows this order. */}
+                <OpsPicField docNo={salesOrder.doc_no} frame={(label, value, muted) => <Field label={label} value={value} muted={muted} />} />
                 {/* Who else may see and edit this order. Hidden from viewers
                     when it is shared with nobody; editable in place for
                     scm.so.attribute_other. */}
@@ -1587,6 +1542,7 @@ function SalesOrderDetailV2ReadOnly() {
               )}
 
               <SoDeliveryIssuesCard docNo={salesOrder.doc_no} />
+              <DeliveryReleaseCard h={{ so_doc_no: salesOrder.doc_no, status: salesOrder.status, address1: salesOrder.address1, address2: salesOrder.address2 ?? null, phone: salesOrder.phone }} r={carresRelease} />
 
               <AsideCard title="Key dates">
                 <KeyDateRow k="SO date" v={fmtDate(salesOrder.so_date)} />

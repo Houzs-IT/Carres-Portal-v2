@@ -199,14 +199,8 @@ export const CancelRequests = () => {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Approval inbox"
+      <PageHeader dense
         title="Cancellation Requests"
-        description={
-          q.isLoading
-            ? 'Loading requests…'
-            : `${openCount} open request${openCount === 1 ? '' : 's'} — a Sales Order is cancelled after two approvals; a Purchase Order or Delivery Order on its reason alone`
-        }
       />
 
       <div className="space-y-4">

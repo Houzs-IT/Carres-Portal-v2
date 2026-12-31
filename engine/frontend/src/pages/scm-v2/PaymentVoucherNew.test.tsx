@@ -148,7 +148,7 @@ describe('the AP Payment (?type=ap)', () => {
        a supplier in (owner: 我也要看invoice 的日期). */
     const numbers = screen.getAllByText(/2990-PI-26/).map((el) => el.textContent);
     expect(numbers).toEqual(['2990-PI-2609-002', '2990-PI-2609-001']);
-    expect(screen.getByText('2026/08/15')).toBeTruthy();
+    expect(screen.getByText('15 Aug, Sat')).toBeTruthy();
 
     /* Tick the first invoice — the amount becomes its full outstanding, and
        the footer spells out the entry it will book. */

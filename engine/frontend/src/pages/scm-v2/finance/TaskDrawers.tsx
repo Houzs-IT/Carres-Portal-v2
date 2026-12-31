@@ -12,7 +12,7 @@ import { ChevronDown, ChevronUp, Info, Paperclip, Plus, Search, X } from 'lucide
 import { ResizableDetailDrawer } from '../../../components/ResizableDetailDrawer';
 import { DateField } from '../../../vendor/scm/components/DateField';
 import { todayMyt } from '../../../vendor/scm/lib/dates';
-import { fmtDate, fmtDateTime } from '../../../vendor/shared/format';
+import { fmtDate, fmtDateTime, fmtTime } from '../../../vendor/shared/format';
 import styles from './FinanceTasks.module.css';
 import {
   useAddGroup, useAddRemark, useCreateTask, useDeleteTask, useEditRemark, useLinkSearch, useMarkTask, useTodoPeople, useTodoTask,
@@ -341,7 +341,7 @@ function RemarkItem({ r, taskId }: { r: TaskRemark; taskId: string }) {
           {r.tag && <span className={`${styles.remarkTag} ${r.tag === 'done' ? styles.remarkTagDone : ''}`}>{TAG_WORDS[r.tag]}</span>}
           {r.history.length > 0 && r.editedAt && (
             <button type="button" className={styles.edited} onClick={() => setHistOpen(!histOpen)} title="Show earlier versions">
-              edited {fmtDateTime(r.editedAt).slice(11)}{histOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              edited {fmtTime(r.editedAt)}{histOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
             </button>
           )}
           {r.mine && r.body && !isChangeLine && !editing && <button type="button" className={styles.editLink} onClick={() => { setText(r.body); setEditing(true); }}>Edit</button>}

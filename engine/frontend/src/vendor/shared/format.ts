@@ -122,6 +122,12 @@ function dateParts(d: Date | string | number | null | undefined): DateParts | nu
   /* Already in house shape. Formatting a formatted string must be a no-op —
      a display helper that corrupts its own output is how "2026/08/16" became
      "Invalid Date" when a second caller wrapped a first. */
+  /* The Carres screen shape ("19 Nov, Thu", "21 Dec 2025, Sun 14:30") parses back too. */
+  const cr = /^(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?: (\d{4}))?, (?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)(?: (\d{2}):(\d{2}))?$/.exec(s);
+  if (cr) {
+    const mm = String(MONTHS.indexOf(cr[2]!) + 1).padStart(2, '0');
+    return { yyyy: cr[3] ?? todayMY().slice(0, 4), mm, dd: cr[1]!.padStart(2, '0'), hh: cr[4] ?? '00', mi: cr[5] ?? '00', ss: '00' };
+  }
   const ymd = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(s);
   if (ymd) return { yyyy: ymd[1], mm: ymd[2], dd: ymd[3], hh: '00', mi: '00', ss: '00' };
   /* Legacy day-first display (pre-2026-09-25) still parses, so any value that
@@ -169,14 +175,36 @@ function dateParts(d: Date | string | number | null | undefined): DateParts | nu
  *  API or AutoCount. */
 export const fmtDate = (d: Date | string | number | null | undefined): string => {
   const p = dateParts(d);
+  return p === null ? DASH : carresDay(p);
+};
+
+/* Carres (owner 2026-12-22/24): every date ON SCREEN reads "19 Nov, Thu" — the year is added only when it is
+   not this year in Malaysia ("21 Dec 2025, Sun"). A file, a link, a filter value or a document keeps
+   the numeric year-first shape: use fmtDateData / fmtDateTimeData there. */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function carresDay(p: { yyyy: string; mm: string; dd: string }): string {
+  const wd = WEEKDAYS[new Date(Date.UTC(Number(p.yyyy), Number(p.mm) - 1, Number(p.dd))).getUTCDay()];
+  const year = p.yyyy === todayMY().slice(0, 4) ? '' : ` ${p.yyyy}`;
+  return `${Number(p.dd)} ${MONTHS[Number(p.mm) - 1]}${year}, ${wd}`;
+}
+
+/** The numeric date "2026/08/16" — for a file, a link, a filter value or a printed document, never the screen. */
+export const fmtDateData = (d: Date | string | number | null | undefined): string => {
+  const p = dateParts(d);
   return p === null ? DASH : `${p.yyyy}/${p.mm}/${p.dd}`;
+};
+/** The numeric date+time "2026/08/16 14:30" — for files, links and documents. */
+export const fmtDateTimeData = (d: Date | string | number | null | undefined): string => {
+  const p = dateParts(d);
+  return p === null ? DASH : `${p.yyyy}/${p.mm}/${p.dd} ${p.hh}:${p.mi}`;
 };
 
 /** THE date+time format: "2026/08/16 14:30". 24-hour, no comma — the same
  *  numeric, unambiguous rule as {@link fmtDate}, one export further. */
 export const fmtDateTime = (d: Date | string | number | null | undefined): string => {
   const p = dateParts(d);
-  return p === null ? DASH : `${p.yyyy}/${p.mm}/${p.dd} ${p.hh}:${p.mi}`;
+  return p === null ? DASH : `${carresDay(p)} ${p.hh}:${p.mi}`;
 };
 
 /** "13/08" — {@link fmtDate} with the YEAR trimmed, for a label that already
@@ -238,7 +266,13 @@ export const fmtTimestamp = (d: Date | string | number | null | undefined): stri
 export const isoForExport = (v: string | number | null | undefined): string | number => {
   if (typeof v !== 'string') return v ?? '';
   const m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(v.trim());
-  return m ? `${m[1]}-${m[2]}-${m[3]}` : v;
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  /* The Carres screen date (owner 2026-12-24) goes to the file as ISO too. */
+  if (/^\d{1,2} [A-Z][a-z]{2}(?: \d{4})?, [A-Z][a-z]{2}(?: \d{2}:\d{2})?$/.test(v.trim())) {
+    const p = dateParts(v.trim());
+    if (p) return /\d{2}:\d{2}$/.test(v.trim()) ? `${p.yyyy}-${p.mm}-${p.dd} ${p.hh}:${p.mi}` : `${p.yyyy}-${p.mm}-${p.dd}`;
+  }
+  return v;
 };
 
 /** Null-safe date. Kept as the name 62 call sites already use; `fmtDate` is

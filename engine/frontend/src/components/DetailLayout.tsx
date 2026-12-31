@@ -255,17 +255,14 @@ export function Section({
   dense?: boolean;
 }) {
   return (
-    <section className="overflow-hidden rounded-md border border-border bg-surface shadow-stone">
-      <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-3 py-1.5">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="h-px w-3 shrink-0 bg-accent" />
-          <h2 className="truncate font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-secondary">
-            {title}
-          </h2>
-        </div>
+    /* Carres (owner 2026-12-15 on the order page, every record page 24 Dec 2026): the title in bold black
+       words at 14px, normal case, no short line in front and no line under it — the Stripe / Shopify way. */
+    <section className="overflow-hidden rounded-lg border border-border bg-surface shadow-stone">
+      <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-3">
+        <h2 className="min-w-0 truncate text-[14px] font-semibold text-ink">{title}</h2>
         {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
       </div>
-      <div className={cn(dense ? "p-0" : "p-3")}>{children}</div>
+      <div className={cn(dense ? "p-0" : "px-4 pb-3.5 pt-2")}>{children}</div>
     </section>
   );
 }
@@ -288,7 +285,7 @@ export function StatStrip({ items }: { items: StatItem[] }) {
     <div className="grid grid-cols-2 divide-x divide-border-subtle overflow-hidden rounded-md border border-border bg-surface shadow-stone sm:grid-cols-4">
       {items.map((s, i) => (
         <div key={i} className="px-3 py-2">
-          <div className="font-mono text-[9px] font-semibold uppercase tracking-brand text-ink-muted">
+          <div className="text-[12.5px] text-ink-muted" /* Carres: normal-case label as on the order page */>
             {s.label}
           </div>
           <div
@@ -332,7 +329,7 @@ export function DefinitionList({ items }: { items: DefnItem[] }) {
       !(typeof i.value === "string" && i.value.trim() === "")
   );
   if (visible.length === 0) {
-    return <div className="text-[11px] text-ink-muted">—</div>;
+    return <div className="text-[13px] text-ink-muted">Not provided</div>;
   }
   return (
     <dl className="grid grid-cols-1 gap-x-5 gap-y-1 sm:grid-cols-2">
@@ -344,12 +341,12 @@ export function DefinitionList({ items }: { items: DefnItem[] }) {
             item.full && "sm:col-span-2"
           )}
         >
-          <dt className="min-w-[100px] shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
+          <dt className="min-w-[120px] shrink-0 text-[12.5px] text-ink-muted" /* Carres: record label as on the order page */>
             {item.label}
           </dt>
           <dd
             className={cn(
-              "min-w-0 flex-1 break-words text-[12px] text-ink",
+              "min-w-0 flex-1 break-words text-[13.5px] font-medium text-ink",
               item.mono && "font-mono text-[11.5px]"
             )}
             title={typeof item.value === "string" ? item.value : undefined}

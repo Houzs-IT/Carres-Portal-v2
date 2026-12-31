@@ -72,7 +72,6 @@ describe("list search scope contracts", () => {
 
   test("separates complete inventory product search from capped lot-derived batches", () => {
     const contents = source("pages/scm-v2/Inventory.tsx");
-    expect(contents).toContain('scope="server"');
     expect(contents).toContain("Searches batches assembled from up to 1,000 loaded lot rows only");
     expect(contents).toContain("searchTransition.resultsAreStale || isPlaceholderData");
     expect(contents).toContain("resultsAreStale ? [] : rows");

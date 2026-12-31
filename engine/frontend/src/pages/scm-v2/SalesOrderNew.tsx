@@ -140,6 +140,7 @@ import { DateField } from "../../vendor/scm/components/DateField";
 import { isSofaGroup, pieceShareSen, SOFA_PIECES_SPLIT_NOTICE, splitSofaPieceLines } from '../../vendor/scm/lib/sofa-piece-lines';
 import { FormTouchScope } from '../../components/FormTouchScope';
 import { useFormTouched, useLeaveGuard } from '../../hooks/useLeaveGuard';
+import { OPS_PIC_LABEL, useOpsPicSettings, useOpsPicSuggest } from '../../carres/opsPic'; // Carres
 
 const ICON = { size: 16, strokeWidth: 1.75 } as const;
 
@@ -235,6 +236,8 @@ export const SalesOrderNew = () => {
   const [phone,         setPhone]         = useState('');
   const [email,         setEmail]         = useState('');
   const [salespersonId, setSalespersonId] = useState('');
+  /* Carres (owner 21-22 Dec 2026): the Operations PIC. Empty = the rule's choice (shown from /ops-pic/suggest). */
+  const [opsPicId, setOpsPicId] = useState('');
   const [customerType,  setCustomerType]  = useState<string>('');
   /* PR-A on Detail exposed Customer SO Ref inside the Customer card —
      mirror that here so the two pages line up. */
@@ -279,6 +282,8 @@ export const SalesOrderNew = () => {
      `venueId` (FK) so the API persists the master link. */
   const [processingDate, setProcessingDate] = useState('');
   const [deliveryDate,   setDeliveryDate]   = useState('');
+  const { data: opsPicSettings } = useOpsPicSettings(); // Carres
+  const { data: opsPicSuggest } = useOpsPicSuggest(deliveryDate || null); // Carres
   const [note,           setNote]           = useState('');
 
   // ── Delivery address ───────────────────────────────────────────────
@@ -1679,6 +1684,8 @@ export const SalesOrderNew = () => {
         processingDate:   processingDate || undefined,
         customerDeliveryDate: deliveryDate   || undefined,
         note: note || undefined,
+        /* Carres: the Operations PIC picked on the form; the backend takes it only from the Owner. */
+        operationsPicId: opsPicId || undefined,
         /* Original-slip provenance — the scanned slip's R2 key (from the Scan
            Order handoff) so the SO detail page can show it as proof. */
         slipImageKey: scanSlipImageKey || undefined,
@@ -1954,6 +1961,25 @@ export const SalesOrderNew = () => {
                   )}
                   {canChangeSalesperson && sortByText(filteredStaffList).map((s) => (
                     <option key={s.id} value={s.id}>{s.name} ({s.staffCode})</option>
+                  ))}
+                </select>
+                <ChevronDown size={14} strokeWidth={1.75} className={styles.selectChevron} />
+              </span>
+            </label>
+            {/* Carres (owner 21-22 Dec 2026): the Operation person who follows this order. The rule picks
+                (carres/opsPic.ts, the Carres Master share rule); only the Owner may pick someone else. */}
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>{OPS_PIC_LABEL}</span>
+              <span className={styles.selectWrap}>
+                <select
+                  className={styles.fieldSelect}
+                  value={opsPicId || opsPicSuggest || ""}
+                  onChange={(e) => setOpsPicId(e.target.value)}
+                  disabled={!opsPicSettings?.canManage}
+                >
+                  <option value="">Not assigned</option>
+                  {(opsPicSettings?.people ?? []).map((p) => (
+                    <option key={p.staffId} value={p.staffId}>{p.name}</option>
                   ))}
                 </select>
                 <ChevronDown size={14} strokeWidth={1.75} className={styles.selectChevron} />

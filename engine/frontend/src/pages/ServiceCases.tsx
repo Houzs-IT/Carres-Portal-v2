@@ -85,6 +85,7 @@ import { VerificationOutcomeChips } from "../components/assr/VerificationOutcome
 import { DeliveryByCard } from "./ServiceCaseDeliveryBy";
 import { ExpandableText } from "../components/ExpandableText";
 import { StatCard } from "../components/StatCard";
+import { CarresSummary } from "../carres/summarySlot";
 import { useQuery } from "../hooks/useQuery";
 import { useSearchResultTransition } from "../hooks/useServerSearch";
 import { useToast } from "../hooks/useToast";
@@ -163,6 +164,8 @@ import {
 } from "../lib/assrProductCategories";
 import { todayMyt } from "../vendor/scm/lib/dates";
 import { FormTouchScope, useFormGuard } from "../hooks/useLeaveGuard";
+import { useOpsPicNames } from "../carres/opsPic";
+import { opsPicColumn, withOpsPicColumn } from "../carres/opsPicColumn";
 
 type StageFilter = "ALL" | AssrStage;
 
@@ -410,10 +413,8 @@ export function ServiceCases() {
   return (
     <div>
       {view !== "settings" && (
-        <PageHeader
-          eyebrow="Operations · Service"
+        <PageHeader dense
           title={VIEW_HEADER[view].title}
-          description={VIEW_HEADER[view].description}
           primaryAction={
             view === "cases" ? (
               <Button
@@ -589,7 +590,13 @@ function CasesView({
     setBulkSelected(next);
   }
 
-  const columns: Column<AssrCase>[] = [
+  // Carres (owner 2026-12-23): the Operations PIC of this row's Sales Order(s).
+
+  const soDocsOfRow = (r: AssrCase) => (r.doc_no ? [r.doc_no] : []);
+
+  const opsPicName = useOpsPicNames((list.data?.data ?? []).flatMap(soDocsOfRow));
+
+  const baseColumns: Column<AssrCase>[] = [
     {
       key: "_select",
       label: "",
@@ -961,6 +968,8 @@ function CasesView({
     ...STAGE_COLUMNS,
   ];
 
+  const columns = withOpsPicColumn(baseColumns, "doc_no", opsPicColumn(soDocsOfRow, opsPicName));
+
   return (
     <div>
       {creditorFilter && (
@@ -1309,7 +1318,7 @@ function StageStatStrip({
   return (
     <div className="mb-4 space-y-3">
       {/* Summary KPIs — Open / SLA Risk / Avg Resolution / Completed. */}
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard
           label="Open Cases"
           value={ready ? openCount.toLocaleString() : "—"}
@@ -1335,15 +1344,11 @@ function StageStatStrip({
           subtitle={sub("closed cases")}
           rail="bg-synced"
         />
-      </div>
+      </CarresSummary>
 
-      {/* Stage funnel — click a stage to filter; click again (or All) to clear. */}
-      <div className="rounded-xl border border-border bg-surface p-4 shadow-stone">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="text-[13px] font-bold text-ink">Stage funnel</div>
-          <span className="font-mono text-[10px] text-ink-muted">click to filter</span>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      {/* Stage filter in the Sales Orders look (Carres, 28 Dec 2026): one row of status pills with counts, not a box of
+          cards. Same stages, counts, overdue counts and descriptions (on hover); click a stage to filter, again to clear. */}
+      <div className="flex flex-wrap items-center gap-0.5 self-start rounded-md border border-border bg-surface p-0.5">
           {[
             { value: "ALL" as StageFilter, label: "All", desc: "All stages", total: allTotal, breached: stages.reduce((n, st) => n + (byStage.get(st.value)?.breached ?? 0), 0) },
             ...stages.map((s) => {
@@ -1382,49 +1387,25 @@ function StageStatStrip({
             return (
               <button
                 key={s.value}
+                type="button"
+                title={s.desc || undefined}
                 onClick={() => onPick(isActive ? "ALL" : s.value)}
                 className={cn(
-                  "rounded-lg border px-3.5 py-2.5 text-left transition-colors",
-                  isActive
-                    ? "border-primary bg-primary-soft"
-                    : "border-border bg-surface-2 hover:border-primary/40",
+                  "inline-flex items-center gap-1.5 whitespace-nowrap rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
+                  isActive ? "bg-ink text-white" : empty ? "text-ink-muted" : "text-ink-secondary hover:bg-surface-2 hover:text-ink",
                 )}
               >
-                <span className="flex items-center gap-1.5">
-                  <span
-                    className={cn(
-                      "font-mono text-[13px] font-bold leading-none",
-                      isActive ? "text-primary" : empty ? "text-ink-muted/60" : "text-ink",
-                    )}
-                  >
-                    {ready ? s.total : "—"}
-                  </span>
-                  <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />
-                  {/* How many of them are past the stage's target days (owner
-                      2026-10-20), as the Quality Overview's tabs show it. */}
-                  {ready && s.breached > 0 && (
-                    <span className="rounded-full bg-err px-1.5 py-px font-mono text-[10px] font-bold leading-none text-white" title={`${s.breached} of ${s.total} past the stage's target days`}>
-                      {s.breached} overdue
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={cn(
-                    "mt-1 block text-[12px] font-semibold leading-tight",
-                    empty && !isActive ? "text-ink-muted" : "text-ink",
-                  )}
-                >
-                  {s.label}
-                </span>
-                {s.desc && (
-                  <span className="mt-0.5 block text-[10px] leading-tight text-ink-muted">
-                    {s.desc}
+                <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />
+                {s.label}
+                <span className={cn("font-mono", isActive ? "text-white/80" : "text-ink-muted")}>{ready ? s.total : "—"}</span>
+                {ready && s.breached > 0 && (
+                  <span className="rounded-full bg-err px-1.5 py-px font-mono text-[10px] font-bold normal-case leading-none text-white" title={`${s.breached} of ${s.total} past the stage's target days`}>
+                    {s.breached} overdue
                   </span>
                 )}
               </button>
             );
           })}
-        </div>
       </div>
     </div>
   );
@@ -3643,8 +3624,15 @@ function DetailContent({
           {/* Close Case Prompt — collects final customer satisfaction only. */}
           {showClosePrompt && (
             <ClosePrompt
-              onConfirm={async (rating, notes) => {
-                if (rating) await patch({ satisfaction_rating: rating, satisfaction_notes: notes || null });
+              hasOwner={!!c.assigned_to}
+              onConfirm={async (rating, notes, confirm) => {
+                /* Carres (28 Dec 2026): close only with the customer's confirmation that it is fixed.
+                   The server refuses the same (services/assr.ts assrCloseProblems). */
+                await patch({
+                  customer_confirmed_at: confirm.at, customer_confirmed_by: confirm.by,
+                  customer_confirm_method: confirm.method, resolution_note: confirm.done,
+                  ...(rating ? { satisfaction_rating: rating, satisfaction_notes: notes || null } : {}),
+                });
                 await transition("completed");
                 setShowClosePrompt(false);
               }}
@@ -3687,7 +3675,7 @@ function DetailContent({
               currentStage={c.stage}
               stages={activeStages}
               transitioning={transitioning}
-              onChange={(s) => (s === "voided" ? setShowVoidPrompt(true) : transition(s))}
+              onChange={(s) => (s === "voided" ? setShowVoidPrompt(true) : s === "completed" ? setShowClosePrompt(true) /* Carres: Completed only through the customer-confirmation close */ : transition(s))}
               disabled={!!c.archived_at}
               subStatus={caseSubStatus(c)}
               onSubChange={(k) => { patch({ sub_status: k }).catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Couldn't switch sub-status")); }}
@@ -5666,10 +5654,13 @@ function VerificationCard({
       if (next === "rejected" && c.stage !== "completed") {
         if (
           await dialog.confirm(
-            "Rejected means this isn't our issue. Close the case as Completed?"
+            "Rejected means this isn't our issue. Close the case as Void?"
           )
         ) {
-          await transition("completed");
+          /* Carres (28 Dec 2026): "Completed" needs the customer's confirmation that it is fixed; a
+             rejected (not our issue) case is closed as Void with the reason kept. */
+          await patch({ void_reason: "Rejected at verification: not our issue" });
+          await transition("voided");
         }
       } else if (next === "accepted" && isUnderVerification && rootCause) {
         if (
@@ -7281,18 +7272,35 @@ function SurveyLinkButton({ id, toast }: { id: number; toast: ReturnType<typeof 
 
 // ── Close Case Prompt (satisfaction rating) ──────────────────
 
+type CloseConfirm = { at: string; by: string; method: string; done: string };
+const CONFIRM_METHODS = ["WhatsApp", "Phone call", "In person", "Other"];
+
 function ClosePrompt({
   onConfirm,
   onCancel,
   transitioning,
+  hasOwner,
 }: {
-  onConfirm: (rating: number | null, notes: string) => Promise<void>;
+  onConfirm: (rating: number | null, notes: string, confirm: CloseConfirm) => Promise<void>;
   onCancel: () => void;
   transitioning: boolean;
+  hasOwner: boolean;
 }) {
   const [rating, setRating] = useState<number>(0);
   const [notes, setNotes] = useState("");
-
+  const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
+  const [confirmed, setConfirmed] = useState(false);
+  const [at, setAt] = useState(today);
+  const [by, setBy] = useState("");
+  const [method, setMethod] = useState("");
+  const [done, setDone] = useState("");
+  const missing = [
+    !hasOwner && "Give the case an owner first",
+    !confirmed && "Tick: the customer said it is fixed",
+    !by.trim() && "Who got the answer",
+    !method && "How the customer answered",
+    done.trim().length < 3 && "What was done",
+  ].filter(Boolean) as string[];
   const Stars = ({
     value,
     onChange,
@@ -7320,8 +7328,26 @@ function ClosePrompt({
   return (
     <div className="border-b border-border bg-amber-50/40 px-5 py-4">
       <div className="mb-2 text-[10px] font-semibold uppercase tracking-brand text-ink-muted">
-        Close Case — Customer Satisfaction
+        Close Case — the customer must say it is fixed
       </div>
+      <label className="mb-2 flex items-center gap-2 text-[13px]">
+        <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+        The customer said the problem is fixed
+      </label>
+      <div className="mb-2 grid grid-cols-3 gap-2">
+        <input type="date" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Date the customer answered"
+          className="rounded-md border border-border bg-surface px-2 py-1.5 text-[13px]" />
+        <input value={by} onChange={(e) => setBy(e.target.value)} placeholder="Who got the answer" aria-label="Who got the answer"
+          className="rounded-md border border-border bg-surface px-2 py-1.5 text-[13px]" />
+        <select value={method} onChange={(e) => setMethod(e.target.value)} aria-label="How the customer answered"
+          className="rounded-md border border-border bg-surface px-2 py-1.5 text-[13px]">
+          <option value="">How?</option>
+          {CONFIRM_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </div>
+      <textarea value={done} onChange={(e) => setDone(e.target.value)} placeholder="What was done (e.g. sofa leg changed on 2nd trip)"
+        rows={2} className="mb-3 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary" />
+      <div className="mb-1 text-[11px] text-ink-muted">Customer rating (optional)</div>
       <Stars value={rating} onChange={setRating} />
       <textarea
         value={notes}
@@ -7333,12 +7359,13 @@ function ClosePrompt({
 
       <div className="flex gap-2">
         <button
-          onClick={() => onConfirm(rating || null, notes)}
-          disabled={transitioning}
+          onClick={() => onConfirm(rating || null, notes, { at, by: by.trim(), method, done: done.trim() })}
+          disabled={transitioning || missing.length > 0}
           className="rounded-md bg-err px-4 py-2 text-[12px] font-semibold text-white disabled:opacity-50"
         >
           {transitioning ? "Closing..." : "Confirm Close"}
         </button>
+        {missing.length > 0 && <span className="self-center text-[12px] text-err">{missing.join(" · ")}</span>}
         <button
           onClick={onCancel}
           className="rounded-md border border-border px-3 py-2 text-[12px] text-ink-secondary"

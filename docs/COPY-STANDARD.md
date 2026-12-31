@@ -4007,6 +4007,7 @@ vocabulary, and the two files may not disagree.
 | The date the customer asked for | **`Customer Requested Delivery Date`** | `Delivery Date` — it is a REQUEST, and T&C #3 says so |
 | Where it was sold | **`Sales Location`** | `Showroom` · `Venue` · `Outlet` · `Branding` |
 | Who the customer calls | **`Salesperson`** | `Agent` — Houzs prints both for one person |
+| The Operation person who follows the order to delivery and after-sales (owner 21-22 Dec 2026; CARRES Operations Handbook 24 Dec 2026). Shown on the Sales Orders list after the customer, on New Sales Order beside Salesperson, on the order page; set on Team › Departments › Operation (`PIC` · `Leave` · `PO Duty · GRN Duty`); none yet reads `Not assigned` | **`Operations PIC`** | `PIC` alone · `Order PIC` · `Operation PIC` · `SO PIC` · `sales order PIC` · `Agent` (that is the Salesperson) |
 | Who made the document | **`Issued by {name}`** (footer) | `Printed by` — a reprint would name a different person |
 | No payments on file | **`No payments recorded.`** | a vanished block |
 | The Sales Order totals (owner ruling 2026-09-23 — Carres is NOT SST-registered) | **`Total payable · Paid to date · BALANCE DUE`** — no tax row | `Total excluding SST` · `SST 8%` · `Tax —` · `incl. SST` · `excl. SST` · `Goods total` |
@@ -5326,7 +5327,7 @@ was read and holds nothing, a read that failed, and a record this person may not
 | A date cell (COPY "THE YEAR RULE"; fix list 14 Oct 2026, point 2 · DEPLOYED 15 Oct 2026, #2066 `41bc9a6d3`, production read checked) | the day **`17 Sep`** over the weekday **`Thu`**, the year only when it is not this year (`3 Jan 27`); the preserved request adds **`Tue · Delivered`** (green) once delivered and no today-based word ("SO requested-date header": never a today-based countdown) | `17 Sep 26` in this year · `· passed` on the preserved request · `Overdue` · `Late` |
 | The customer's name under `SO no.` (owner 14 Oct 2026 · DEPLOYED 15 Oct 2026, #2066 `41bc9a6d3`, production read checked) | one line; it ends with **`…`** when its column is short, the full name on hover and in the order | a second line of the name · widening the identifier column for a long name |
 | The owner's record was read and holds nothing | **`Not recorded`** (grey) | `Not set` (retired here 2026-10-09: it meant a read the list did not do yet) · None · a blank · a dash |
-| The owner's read failed | **`Could not read`** (amber); on hover the governed sentence **`Could not read {owner} for this order.`** + **`This does not mean {the empty fact}.`** (`Purchasing` · `Receiving` · `Delivery` · `Stock` · `Payments` · `Finance` · `Service Cases` · `the SO PIC`) | `Not recorded` · `Not yet` · `No Finance hold` · `0` from a failed read |
+| The owner's read failed | **`Could not read`** (amber); on hover the governed sentence **`Could not read {owner} for this order.`** + **`This does not mean {the empty fact}.`** (`Purchasing` · `Receiving` · `Delivery` · `Stock` · `Payments` · `Finance` · `Service Cases` · `the Operations PIC`) | `Not recorded` · `Not yet` · `No Finance hold` · `0` from a failed read |
 | The record exists but this person may not see it | **`No access`** (grey); hover **`You may not see this record.`** / for the PIC **`A PIC is recorded, but you may not see this person's name.`** | `Not recorded` · `Unknown` |
 | A read still running | **`Loading`** | a blank · a spinner alone |
 | A document that does not exist yet (Supplier DO · GRN · Receipt · DO · Loading) | **`Not yet`** | `Not recorded` (a document not issued is not a missing record) |
@@ -6336,13 +6337,13 @@ decision. These words are admitted for the Service Cases page, the case window a
 | Stage column, field and card filter | `Stage` |
 | Toolbar switch: my team's cases | `My cases` |
 | Case owner column and field | `Owner` · `Case owner` · placeholder `No owner yet` |
-| Field hint when the caller may not pick | `The sales order PIC picks the case owner` |
-| Owner refused (not the PIC) | `Only the sales order PIC can pick who owns this case.` |
+| Field hint when the caller may not pick | `The Operations PIC picks the case owner` |
+| Owner refused (not the PIC) | `Only the Operations PIC can pick who owns this case.` |
 | Owner refused (not an office person) | `Pick an active office person to own this case.` |
 | Priority field and options | `Priority` · `Urgent` · `Normal` · `Low` |
 | Close refused | `Close failed: {reason}` |
 | Settings page and link | `Service Settings` · group `Service` |
-| Settings rows | `Default case owner` · `A new case goes to this person until the sales order PIC picks the case owner.` · `Stages` · `The stages staff pick on a case. A stage that closes the case cannot be added here.` · `Case types` · `The case types staff pick on a case.` · `In use` · `New stage` · `New case type` · `Add` |
+| Settings rows | `Default case owner` · `A new case goes to this person until the Operations PIC picks the case owner.` · `Stages` · `The stages staff pick on a case. A stage that closes the case cannot be added here.` · `Case types` · `The case types staff pick on a case.` · `In use` · `New stage` · `New case type` · `Add` |
 | Last closing stage, `In use` locked (YH, chat 2026-10-26) | hint `Close Case needs this stage.` · refused `Keep one stage that closes the case in use. Close Case needs it.` |
 | Stage clock (0745, Houzs stage history and stage targets) | list columns `Days in stage` (`{n} days` · `{n} / {target} days`) · `In stage since`; stage card pill `{n} past target`; case header `In stage {n} days` · `In stage {n} of {target} days`; Timeline row `Moved to {stage}` · `Moved to another stage` |
 | Stage target in Service Settings (0745) | placeholder `Target days` · label `Target days for {stage}` · help `Target days: how long a case should stay in the stage; a case past it shows red. A new target counts for cases that enter the stage after the change.` · refused `Only a stage has target days.` |

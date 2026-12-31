@@ -11,7 +11,7 @@
 
 import { useState } from 'react';
 import { AlertCircle, BookOpen, Check, CheckCircle2, ChevronDown, ChevronRight, EyeOff, Landmark, Lock, Upload } from 'lucide-react';
-import { fmtDate } from '../../vendor/shared/format';
+import { fmtDate, fmtDateData } from '../../vendor/shared/format';
 import { fmt } from './settlement-ui';
 import type { BankAccountSetup, BankMonth, BankMonthAssembly, BankMonthLock, Reconciliation } from './bank-queries';
 import styles from './BankStatements.module.css';
@@ -22,7 +22,7 @@ export const TONE: Record<BankTone, string> = {
 };
 
 /** 2026-10 → "2026/10": the house's date digits (fmtDate), a month long. */
-export const monthShort = (ym: string): string => fmtDate(`${ym}-01`).slice(0, 7);
+export const monthShort = (ym: string): string => fmtDateData(`${ym}-01`).slice(0, 7);
 /** 2026-10 → "October 2026". */
 export const monthTitle = (ym: string): string =>
   new Date(`${ym}-01T00:00:00Z`).toLocaleString('en-MY', { month: 'long', year: 'numeric', timeZone: 'UTC' });

@@ -11,6 +11,7 @@
 // here is a labelled placeholder). The page keeps the scm.transportation.last_mile
 // gate (applied on the route) and the real Google-Maps panel.
 // ----------------------------------------------------------------------------
+import { SummaryPanel, SummaryToggle } from '../../carres/summarySlot';
 import { fmtDrive, fmtKm, legLabelsByRef, useRoadDay } from '../../vendor/scm/lib/lorry-routes-queries';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -104,6 +105,7 @@ export function FleetDay() {
   const { data: drivers = [] } = useDrivers();
   const { data: helpers = [] } = useHelpers();
   const { data: lorries = [] } = useLorries();
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const leave = useDriverLeave();
   const staff = useStaffLookup();
   const progressMap = useJobProgressMap(true);
@@ -400,9 +402,7 @@ export function FleetDay() {
           day stepper and Print on the right. */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-brand text-accent">
-            <span className="h-px w-[22px] bg-accent" />Delivery
-          </div>
+          {/* Carres list look: title alone, no eyebrow line (owner 23 Dec 2026, again 28 Dec). */}
           <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ink">Last Mile Delivery</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -431,7 +431,12 @@ export function FleetDay() {
         </div>
       </div>
 
-      <FleetDayStats stats={stats} />
+      {/* Carres: no KPI boxes above the page; the day's figures sit behind the Summary button (owner 23 Dec 2026). */}
+      {/* Own button, not <CarresSummary>: the Packing lists table lower on this page would otherwise take the figures. */}
+      <div className="flex items-start gap-3">
+        <SummaryToggle open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)} />
+        {summaryOpen && <SummaryPanel onHide={() => setSummaryOpen(false)}><FleetDayStats stats={stats} asLines /></SummaryPanel>}
+      </div>
 
       <TabStrip<Tab>
         value={tab}

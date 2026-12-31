@@ -114,7 +114,7 @@ describe('the P&L', () => {
     const net = screen.getByText('NET PROFIT').closest('tr')!;
     expect(net.textContent).toContain('415.00');
     expect(net.className).toMatch(/rowFinal/);
-    expect(screen.getByText(/Closing stock is what the shelves hold as of 2026\/10\/31/)).toBeTruthy();
+    expect(screen.getByText(/Closing stock is what the shelves hold as of 31 Oct, Sat/)).toBeTruthy();
     /* One read for the one column, on the period in the address. */
     expect(reads.keys).toContainEqual(['report-pnl', '2026-10-01', '2026-10-31']);
     /* The chart over the statement: twelve months ending with the period's (its own contract: ReportBarChart.test). */

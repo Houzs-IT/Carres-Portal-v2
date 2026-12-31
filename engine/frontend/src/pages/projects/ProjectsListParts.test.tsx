@@ -38,7 +38,7 @@ describe("DateRangeFilter", () => {
     expect(screen.getByRole("button", { name: "All dates" })).toBeTruthy();
 
     rerender(<DateRangeFilter from="2026-08-01" to="2026-08-31" onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "2026/08/01 – 2026/08/31" }));
+    fireEvent.click(screen.getByRole("button", { name: "1 Aug, Sat – 31 Aug, Mon" }));
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(onChange).toHaveBeenCalledWith("", "");
   });

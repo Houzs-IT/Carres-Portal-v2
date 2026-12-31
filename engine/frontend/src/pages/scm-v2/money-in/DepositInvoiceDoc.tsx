@@ -19,7 +19,7 @@ import {
 import { useAccountRoles, useAccounts } from '../../../vendor/scm/lib/accounting-queries';
 import { orderAddressLines } from '../../../vendor/scm/lib/order-address';
 import type { PdfAction } from '../../../vendor/scm/lib/pdf-common';
-import { fmtDate, fmtSen } from '../../../vendor/shared/format';
+import { fmtDateData as fmtDate, fmtSen } from '../../../vendor/shared/format';
 import { useToastOptional } from '../../../hooks/useToast';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { AskBanner, type Ask } from './AskBanner';

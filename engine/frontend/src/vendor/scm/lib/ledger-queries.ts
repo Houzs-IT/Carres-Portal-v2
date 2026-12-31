@@ -6,7 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { authedFetch } from './authed-fetch';
-import { fmtDate } from '../../shared/format';
+import { fmtDateData as fmtDate } from '../../shared/format'; // the CSV keeps the numeric date
 import { triggerDownload } from './fabric-csv';
 import { guardFormula } from '../../../lib/csv';
 

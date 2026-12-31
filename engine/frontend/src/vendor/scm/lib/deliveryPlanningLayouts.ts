@@ -36,6 +36,9 @@ const BASE_ORDER: readonly string[] = [
   "arrives_em_warehouse_date", "em_delivery_status", "consignment_no",
   "vessel_voyage", "etd_port_klang", "bs_delivery_date", "esb_remarks",
   "bs_remarks", "ctn",
+  /* Carres columns (28 Dec 2026), hidden in the Houzs layouts. */
+  "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark",
+  "goods_balance", "payment_status", "last_chased", "customer_answer", "promised_pay_date", "next_action",
 ];
 
 /** EM Order — the two 3PL legs (ESB sea freight, BS last mile) sit right after
@@ -54,6 +57,7 @@ const EM_ORDER: readonly string[] = [
   "time_range", "time_confirmed", "departure_at", "arrival_at", "trip_no",
   "lorry", "driver", "driver_ic", "driver_contact", "driver_2", "helper_1",
   "helper_2",
+  "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark", "goods_balance", "payment_status", "last_chased", "customer_answer", "promised_pay_date", "next_action",
 ];
 
 const layout = (order: readonly string[], hidden: readonly string[]): StoredLayout => ({
@@ -66,7 +70,43 @@ const layout = (order: readonly string[], hidden: readonly string[]): StoredLayo
   groupBy: [],
 });
 
+/** Carres Layout (28 Dec 2026) — the Master sheet's Delivery tab, in its own column order:
+ *  PIC · Next Step · DO · Date Out · Assign Logistic · Logistic Status · Logistic ETA · Logistic Remark ·
+ *  Ref · Customer · Cust. ETA · Cust. New ETA · Delivery Location · Customer Request · Carres Remark ·
+ *  Stock · Stock ETA · PO · POD · Balance · Pay By · Phone · Address. Everything else stays hidden. */
+const CARRES_VISIBLE: readonly string[] = [
+  "operations_pic", "carres_queue", "do", "shipout_date", "logistic_company", "delivery_message_status",
+  "logistic_eta", "dp_remark", "so_ref", "so_doc_no", "debtor_name", "customer_delivery_date",
+  "amend_date_from_customer", "region", "customer_request", "carres_remark", "stock_remark", "stock_eta",
+  "po_nos", "pod", "goods_balance", "storage_fee", "to_collect", "payment_status", "pay_by", "phone", "address",
+];
+const CARRES_ORDER: readonly string[] = [...CARRES_VISIBLE, ...BASE_ORDER.filter((k) => !CARRES_VISIBLE.includes(k))];
+/** The Carres Layout is also the pristine board for a user who has not saved a layout (28 Dec 2026). A
+ *  user's own saved layout still wins. */
+export const CARRES_DEFAULT_LAYOUT = { order: CARRES_ORDER, visible: new Set(CARRES_VISIBLE) } as const;
+
+/** Carres Payment Layout (28 Dec 2026) — the Master sheet's Payment tab on the same order rows (no second
+ *  ledger): who chases, stock and dates, and the money to collect. Use with the "Payment Outstanding" chip. */
+const CARRES_PAY_VISIBLE: readonly string[] = [
+  "operations_pic", "so_ref", "so_doc_no", "debtor_name", "phone", "stock_remark", "stock_eta", "logistic_company",
+  "customer_delivery_date", "amend_date_from_customer", "logistic_eta", "total_amount", "goods_balance", "storage_fee",
+  "to_collect", "payment_status", "pay_by", "last_chased", "customer_answer", "promised_pay_date", "next_action",
+  /* Next Step carries the "Record chase" button (29 Dec 2026). */ "carres_queue", "pod",
+  "carres_remark",
+];
+const CARRES_PAY_ORDER: readonly string[] = [...CARRES_PAY_VISIBLE, ...BASE_ORDER.filter((k) => !CARRES_PAY_VISIBLE.includes(k))];
+
 export const DELIVERY_PLANNING_LAYOUT_PRESETS: LayoutSeed[] = [
+  {
+    id: "carres",
+    label: "Carres Layout",
+    layout: layout(CARRES_ORDER, CARRES_ORDER.filter((k) => !CARRES_VISIBLE.includes(k))),
+  },
+  {
+    id: "carres-payment",
+    label: "Carres Payment Layout",
+    layout: layout(CARRES_PAY_ORDER, CARRES_PAY_ORDER.filter((k) => !CARRES_PAY_VISIBLE.includes(k))),
+  },
   {
     id: "delivery-date",
     label: "Delivery Date",
@@ -78,6 +118,7 @@ export const DELIVERY_PLANNING_LAYOUT_PRESETS: LayoutSeed[] = [
       "arrives_em_warehouse_date", "em_delivery_status", "consignment_no",
       "vessel_voyage", "etd_port_klang", "bs_delivery_date", "esb_remarks",
       "bs_remarks", "ctn",
+      "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark", "goods_balance", "payment_status", "last_chased", "customer_answer", "promised_pay_date", "next_action",
     ]),
   },
   {
@@ -88,6 +129,7 @@ export const DELIVERY_PLANNING_LAYOUT_PRESETS: LayoutSeed[] = [
       "arrives_em_warehouse_date", "em_delivery_status", "consignment_no",
       "vessel_voyage", "etd_port_klang", "bs_delivery_date", "esb_remarks",
       "bs_remarks", "ctn",
+      "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark", "goods_balance", "payment_status", "last_chased", "customer_answer", "promised_pay_date", "next_action",
     ]),
   },
   {
@@ -100,6 +142,7 @@ export const DELIVERY_PLANNING_LAYOUT_PRESETS: LayoutSeed[] = [
       "helper_2", "eta_arriving_port", "arrives_em_warehouse_date",
       "em_delivery_status", "consignment_no", "vessel_voyage", "etd_port_klang",
       "bs_delivery_date", "esb_remarks", "bs_remarks", "ctn",
+      "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark", "goods_balance", "payment_status", "last_chased", "customer_answer", "promised_pay_date", "next_action",
     ]),
   },
   {
@@ -111,6 +154,7 @@ export const DELIVERY_PLANNING_LAYOUT_PRESETS: LayoutSeed[] = [
       "warehouse", "time_range", "time_confirmed", "departure_at",
       "arrival_at", "trip_no", "lorry", "driver", "driver_ic",
       "driver_contact", "driver_2", "helper_1", "helper_2",
+      "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark", "goods_balance", "payment_status", "last_chased", "customer_answer", "promised_pay_date", "next_action",
     ]),
   },
 ];

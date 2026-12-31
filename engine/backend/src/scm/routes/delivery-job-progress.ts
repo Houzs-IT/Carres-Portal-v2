@@ -403,8 +403,10 @@ async function advanceServiceCase(c: Ctx, caseId: number, leg: string, me: numbe
   } else if (leg === 'inspection' && stage === 'under_verification' && sub === 'pending_inspection') {
     await patchAssrCase(c.env, caseId, { sub_status: 'qc_issue_result' }, by);
   } else if (leg === 'delivery' && stage === 'pending_delivery_service') {
-    await transitionStage(c.env, caseId, 'completed', by, 'Delivered by the crew (POD)');
-    await sendCompletionSurvey(c.env, caseId);
+    /* Carres (28 Dec 2026): the crew's delivery does NOT close the case — the customer must confirm the
+       issue is fixed (owner rule; services/assr.ts refuses 'completed' without it). Record the delivery on
+       the case and leave it open for the PIC. */
+    await patchAssrCase(c.env, caseId, { action_remark: 'Delivered by the crew (POD) — waiting for the customer to confirm it is fixed' }, by);
   }
 }
 

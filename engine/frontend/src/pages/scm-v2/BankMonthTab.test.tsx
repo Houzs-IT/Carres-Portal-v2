@@ -254,8 +254,8 @@ describe('the accounts and their months', () => {
     setUp();
     state.todo = [{ key: 'bank-missing:310-0020', rule: 'bank-missing', since: '2026-09-04' }];
     show();
-    expect(screen.getByText('The 310-0020 statement stops at 2026/09/03 · 2026/09/04 onward missing')).toBeTruthy();
-    expect(screen.getByText(/2026\/09\/04 onward missing$/, { selector: 'div' })).toBeTruthy();
+    expect(screen.getByText('The 310-0020 statement stops at 3 Sep, Thu · 4 Sep, Fri onward missing')).toBeTruthy();
+    expect(screen.getByText(/4 Sep, Fri onward missing$/, { selector: 'div' })).toBeTruthy();
   });
 });
 
@@ -264,7 +264,7 @@ describe('the month: where it stands', () => {
     setUp();
     show();
     expect(screen.getByText('Statement in')).toBeTruthy();
-    expect(screen.getByText('Covers 2026/09/01 → 2026/09/03')).toBeTruthy();
+    expect(screen.getByText('Covers 1 Sep, Tue → 3 Sep, Thu')).toBeTruthy();
     expect(screen.getByText('0 of 1 line · 1 to go')).toBeTruthy();
     expect(screen.getByText('Waiting on 1 bank line')).toBeTruthy();
     expect(screen.getByText('Ready once every bank line is decided and it tallies')).toBeTruthy();
@@ -557,7 +557,7 @@ describe('closing a month', () => {
   test('a closed month shows the figures it was closed at, and who closed it', () => {
     setUp({ lock: HELD });
     openMonth();
-    expect(screen.getByText(/Locked 2026\/10\/02 by Chew/)).toBeTruthy();
+    expect(screen.getByText(/Locked 2 Oct, Fri by Chew/)).toBeTruthy();
     expect(screen.getByText(/RM 10,900\.00 per the bank against RM 10,450\.00 in the ledger/)).toBeTruthy();
     expect(screen.getByText(/NOT covered end to end/)).toBeTruthy();
     expect(screen.getByText(/known timing difference/)).toBeTruthy();
@@ -768,7 +768,7 @@ describe('the month in six tabs', () => {
     openMonth();
     fireEvent.click(screen.getByText('Record journal'));
     const drawer = screen.getByRole('dialog', { name: 'Record journal' });
-    expect(within(drawer).getByText(/Bank line 5 · 2026\/09\/01 · Out 8,605\.40/)).toBeTruthy();
+    expect(within(drawer).getByText(/Bank line 5 · 1 Sep, Tue · Out 8,605\.40/)).toBeTruthy();
     expect(within(drawer).getByLabelText("The bank's leg").textContent).toContain('310-0020 — HONG LEONG BANK');
     expect(within(drawer).getByLabelText('Bank credit').textContent).toBe('8605.40');
     expect((within(drawer).getByLabelText('Line 1 debit') as HTMLInputElement).value).toBe('8605.40');
@@ -780,7 +780,7 @@ describe('the month in six tabs', () => {
     fireEvent.click(screen.getByText('Record journal'));
     fireEvent.click(tabOf('Matched'));
     expect(tabOf('Matched').getAttribute('aria-selected')).toBe('true');
-    expect(within(screen.getByRole('dialog', { name: 'Record journal' })).getByText(/Bank line 5 · 2026\/09\/01/)).toBeTruthy();
+    expect(within(screen.getByRole('dialog', { name: 'Record journal' })).getByText(/Bank line 5 · 1 Sep, Tue/)).toBeTruthy();
   });
 
   test('Record journal is not offered on a locked month', () => {

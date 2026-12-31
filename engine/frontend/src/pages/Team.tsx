@@ -22,6 +22,7 @@ import { Skeleton, ListSkeleton } from "../components/Skeleton";
 import { DataTable, type Column } from "../components/DataTable";
 import { FilterPills } from "../components/FilterPills";
 import { StatCard } from "../components/StatCard";
+import { CarresSummary } from "../carres/summarySlot";
 import { Badge } from "../components/Badge";
 import { EmptyState } from "../components/EmptyState";
 import { useStickyFilters } from "../hooks/useStickyFilters";
@@ -465,10 +466,8 @@ export function Team() {
         />
       )}
 
-      <PageHeader
-        eyebrow={TAB_HEADER[active].eyebrow}
+      <PageHeader dense
         title={TAB_HEADER[active].title}
-        description={TAB_HEADER[active].description}
         actions={active === "hub" ? undefined : actions}
       />
 
@@ -1912,7 +1911,7 @@ function MembersTab({
       ) : (
       <>
       {/* Status overview — each card filters the list when clicked. */}
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard
           pending={members.loading && !members.data}
           label="Active Users"
@@ -1952,7 +1951,7 @@ function MembersTab({
           onClick={() => setFilterStatus("")}
           active={filterStatus === ""}
         />
-      </div>
+      </CarresSummary>
 
       {/* Members */}
       <div className="mb-6">

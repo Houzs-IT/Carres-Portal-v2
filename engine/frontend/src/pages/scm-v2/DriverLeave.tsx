@@ -125,10 +125,8 @@ export const DriverLeave = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Delivery"
+      <PageHeader dense
         title="Crew Leave"
-        description="Record when a driver or helper is unavailable for delivery. On the covered days the Auto-Schedule assigner will not crew them, and the trip assignment pickers flag them as on leave — you can still hand-pick anyone, the flag is a warning, not a block."
       />
 
       {/* Create */}

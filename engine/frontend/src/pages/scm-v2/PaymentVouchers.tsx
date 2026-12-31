@@ -629,8 +629,7 @@ export const PaymentVouchers = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Finance · Money out"
+      <PageHeader dense
         title="Payment vouchers"
         actions={
           <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center', flexWrap: 'wrap' }}>

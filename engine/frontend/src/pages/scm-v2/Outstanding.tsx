@@ -143,7 +143,7 @@ export const Outstanding = () => {
 
   return (
     <div className={s.page}>
-      <PageHeader eyebrow="Finance · Money in" title="Outstanding" />
+      <PageHeader dense title="Outstanding" />
 
       {/* A card per module — its outstanding documents and money in these
           dates — then PO chasing. */}

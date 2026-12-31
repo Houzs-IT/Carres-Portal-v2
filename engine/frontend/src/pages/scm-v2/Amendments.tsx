@@ -295,14 +295,8 @@ export const Amendments = () => {
 
   return (
     <div className={quick ? 'md:pr-[540px]' : undefined}>
-      <PageHeader
-        eyebrow="Revision inbox"
+      <PageHeader dense
         title="Amendments"
-        description={
-          isLoading
-            ? 'Loading amendments…'
-            : `${rows.length} amendment${rows.length === 1 ? '' : 's'} and cancellation request${rows.length === 1 ? '' : 's'} across all Sales Orders`
-        }
       />
 
       <div className="space-y-4">

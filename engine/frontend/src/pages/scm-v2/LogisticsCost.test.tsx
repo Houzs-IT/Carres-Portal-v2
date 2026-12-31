@@ -152,7 +152,7 @@ describe('By region & trip', () => {
     expect(rowText(table, 'Difference')).toMatch(/0\.00$/);
     /* A lorry's figure opens its trips. */
     fireEvent.click(within(within(table).getByText('VPC9058').closest('tr')!).getByRole('button', { name: '5,177.23' }));
-    expect(within(table).getByText(new RegExp(`/03$`))).toBeTruthy();
+    expect(within(table).getByText(/^3 [A-Z][a-z]{2}( \d{4})?, [A-Z][a-z]{2}$/)).toBeTruthy();
   });
 
   test('By month: Total first, then one column per month; split each month by region on a switch', async () => {

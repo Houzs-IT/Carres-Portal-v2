@@ -6,7 +6,6 @@ import { useToast } from "../hooks/useToast";
 import { useConfirm } from "../vendor/scm/components/ConfirmDialog";
 import { useDebouncedValue } from "../vendor/scm/lib/hooks";
 import { formatDate } from "../lib/utils";
-import { SearchScopeHint } from "../components/SearchScopeHint";
 import { useAuth } from "../auth/AuthContext";
 import { pickDefaultFromAddress } from "../pages/MailCenter/mail-from-default";
 import { deliveryLabel, sentToast, type DeliveryStatus } from "../pages/MailCenter/mail-delivery";
@@ -516,18 +515,6 @@ export function MobileMailCenter({ onBack }: { onBack?: () => void }) {
             </span>
           )}
         </div>
-        {/* resultCount is the THREAD total — on Auto-sent it would report a
-            count for a list that is not on screen, so the hint is hidden there. */}
-        {folder !== "autosent" && (
-          <SearchScopeHint
-            scope="server"
-            searching={searching}
-            countPending={loading || Boolean(error) || threadsQuery !== listQuery}
-            resultCount={listTotal}
-            term={q}
-            className="-mt-1 mb-2 px-1"
-          />
-        )}
 
         <div className="chips" style={{ display: "flex", gap: 7, overflowX: "auto" }}>
           {FOLDERS.map(([f, label]) => (

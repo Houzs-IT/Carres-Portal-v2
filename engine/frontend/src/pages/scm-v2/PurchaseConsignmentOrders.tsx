@@ -336,8 +336,7 @@ export const PurchaseConsignmentOrders = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Procurement"
+      <PageHeader dense
         title="Purchase Consignment Orders"
         actions={
           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
@@ -357,9 +356,6 @@ export const PurchaseConsignmentOrders = () => {
         onChange={(v) => setStatus(v as StatusFilter)}
       />
 
-      <p className={styles.eyebrow}>
-        {isLoading ? 'Loading…' : `${rows.length} purchase consignment orders`}
-      </p>
 
       {error && !isLoading && (
         <div className={styles.bannerWarn}>

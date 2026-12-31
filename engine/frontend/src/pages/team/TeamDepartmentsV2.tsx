@@ -14,6 +14,7 @@ import { Panel, PanelSection } from "../../components/Panel";
 import { ListSkeleton } from "../../components/Skeleton";
 import type { TeamMember, Department } from "../../types";
 import { buildDeptNodes, type DeptNode } from "./teamShared";
+import { OpsPicTeamSections } from "../../carres/OpsPicTeamSections"; // Carres
 
 /* Departments — design handoff screen 05. Card grid for a company-wide
  * headcount scan; a department with no lead surfaces as a red card. Clicking
@@ -502,6 +503,10 @@ function DeptEditor({
             </div>
           </div>
         </PanelSection>
+      )}
+      {/* Carres (owner 21-22 Dec 2026): PIC, Leave and PO Duty · GRN Duty, on the Operation department only. */}
+      {dept && /^operations?$/i.test(dept.name.trim()) && (
+        <OpsPicTeamSections Section={({ title, children }) => <PanelSection title={title}>{children}</PanelSection>} />
       )}
     </Panel>
   );

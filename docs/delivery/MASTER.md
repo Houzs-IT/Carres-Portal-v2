@@ -27,6 +27,42 @@ control types, special schedules and business behavior; no page-local appearance
 > second truth. Current implementation may lag this target; existing code, old Cards or legacy write
 > doors do not regain authority by existing.
 
+## 0.9 · Carres on the Houzs engine — delivery workflow BUILT in PR #2416 (frontend), 28 Dec 2026
+
+**This section supersedes every older rule in this MASTER that conflicts with it** (older Carres-portal designs below —
+unit-level tracking, a separate delivery task list, "shipped counts as delivered" — are history, not instructions).
+Sources: CARRES Portal Master Blueprint (artifact "Carres Blueprint · Houzs 整合版", parts 7–10); Operations Handbook
+24 Dec 2026; Master sheet Delivery / Payment / Service Trip / Settings tabs and NETS sheet. Backend items:
+`docs/carry-forwards.md` › `carres-backend-register`.
+
+- **One delivery lifecycle** for Delivery Planning, Loading List, DO, Logistic Overview: waiting stock → stock ready to book
+  → booked (This / Next / Later week) → sent out (In Transit) → delivered, no signed DO → delivered, to check → Delivery
+  Completed. Also: Urgent, Outstation, and **Old record · Check delivery** (marked delivered/shipped before the Portal with
+  no DO here — never auto-completed, never urgent). A part delivery is never completed. Rules + tests:
+  `engine/frontend/src/carres/deliveryQueues.ts`. The old Pending Delivery / Pending Schedule / Overdue / Delivered tabs are
+  removed from the board (they showed shipped as delivered).
+- **Dates kept apart**: first Cust. ETA, new Cust. ETA, Logistic ETA (trip date, else date confirmed with logistic), sent out
+  date, delivered date. Proposed vs confirmed logistic date and pickup date need backend fields (D7).
+- **Stock ETA** = the date the last missing line lands (all goods needed), unknown when any missing line has no PO date.
+- **Local / Outstation areas** are a Setting (Delivery & Payment), not hard-coded.
+- **Carres Layout** is the board's default for a user with no saved layout; the Carres Payment Layout is the Payment tab.
+- **Next Step** names the real problem (logistic date passed, Cust. ETA reached, no Stock ETA, part delivered, money).
+- **Assign Logistic is its own field**, not the lorry's company; a change asks the reason and is logged (backend D5).
+- **Release check** (SO and DO pages, Loading List — same function): goods balance + storage fee, stock, address, phone,
+  saved settings. Unknown data or unsaved settings block. A COO release covers only its own obligation (order + goods
+  balance + agreed dates) and at most the amount approved; any change needs a new release, even for the same amount.
+  Server enforcement on every dispatch path: backend D3.
+- **Money columns**: Goods Balance, Storage Fee, Other Charges (backend M4), Total To Collect, Payment (Paid / Owing /
+  Overdue / Not checked). Unknown payment is never shown as paid.
+- **Storage fee**: one charge per group per Ref — Sofa; Mattress and Bed Frame together; values in Settings.
+- **POD**: confirms only with every item ticked and signed proof; otherwise a problem report, order stays open.
+- **Logistic Overview**: "Sent out" (DO issued) and "Delivered with proof" (DO back delivered / signed / invoiced) are
+  separate figures; dispatch is never reported as delivery.
+- **Service Trips** on Delivery Planning: Need date / Follow up / Scheduled / Waiting earlier trip / Done; a later trip waits
+  for earlier trips of the same case.
+- **Reused from Houzs unchanged**: Delivery Planning board, Loading List, DO, phone POD, Logistic Overview, Regions,
+  Service Cases stages and Reopen. **Modified**: the items above. **New (backend)**: register D3–D7, M2–M5, P1–P2, S1–S4.
+
 ## 1 · Mission and ownership
 
 Delivery turns Sales Order goods that may be delivered into a controlled Delivery Order, a clear

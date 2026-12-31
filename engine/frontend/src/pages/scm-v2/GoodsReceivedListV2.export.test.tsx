@@ -140,7 +140,7 @@ describe("Goods Received list: the one Export", () => {
       "Doc No", "Supplier DO No", "Doc Date", "Creditor Code", "Creditor Name", "Agent", "Curr. Code", "Curr. Rate",
       "Inclusive?", "SubTotal (Ex)", "Tax", "Total", "Local Total", "Cancelled", "Item Code", "Detail Description",
       "Detail Description 2", "UOM", "Location", "Proj No", "Qty", "Unit Price", "Discount", "Total", "Tax Code", "Tax",
-      "Total (Ex)", "Total (Inc)", "Desc2", "Our PO No.",
+      "Total (Ex)", "Total (Inc)", "Desc2", "Our PO No.", "Operations PIC",
     ]);
     expect(h.aoa).toHaveLength(4);
     const col = (label: string, nth = 0) => {

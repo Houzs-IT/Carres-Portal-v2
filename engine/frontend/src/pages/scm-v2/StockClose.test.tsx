@@ -64,15 +64,15 @@ describe('Books › Stock close', () => {
   test('the head names the page under Books, the nightly rule and the last run', () => {
     renderPage();
     expect(screen.getByText('Finance · Books')).toBeTruthy();
-    expect(screen.getByText('Every night at 00:05 it re-checks the last two months · last run 2026/11/03 00:05 · no change')).toBeTruthy();
+    expect(screen.getByText('Every night at 00:05 it re-checks the last two months · last run 3 Nov, Tue 00:05 · no change')).toBeTruthy();
   });
 
   test('stock now: the total, when this month is booked, and the five closing stocks with shares that add up to 100', () => {
     renderPage();
     const now = card('Stock now');
-    expect(within(now).getByText('Stock now · 2026/11/03')).toBeTruthy();
+    expect(within(now).getByText('Stock now · 3 Nov, Tue')).toBeTruthy();
     expect(screen.getByText('RM 80,000.00')).toBeTruthy();
-    expect(screen.getByText('November is booked on 2026/12/01 at 00:05 and re-checked every night until 2027/01/31')).toBeTruthy();
+    expect(screen.getByText('November is booked on 1 Dec, Tue at 00:05 and re-checked every night until 31 Jan 2027, Sun')).toBeTruthy();
     for (const [name, share, amount] of [
       ['Customer stock', '63%', 'RM 50,000.00'], ['Display stock', '25%', 'RM 20,000.00'], ['Service stock', '7%', 'RM 6,000.00'],
       ['Showroom stock', '5%', 'RM 4,000.00'], ['Other stock', '0%', 'RM 0.00'],
@@ -92,10 +92,10 @@ describe('Books › Stock close', () => {
     expect(within(months).queryByText('Others')).toBeNull();
     expect(within(months).getByText('October 2026')).toBeTruthy();
     expect(within(months).getByText('73,014.32')).toBeTruthy();
-    expect(within(months).getByText('Re-posted 2026/11/01')).toBeTruthy();
-    expect(within(months).getByText('Posted 2026/09/01')).toBeTruthy();
-    expect(within(months).getByText('Until 2026/12/31')).toBeTruthy();
-    expect(within(months).getByText('Ended 2026/10/31')).toBeTruthy();
+    expect(within(months).getByText('Re-posted 1 Nov, Sun')).toBeTruthy();
+    expect(within(months).getByText('Posted 1 Sep, Tue')).toBeTruthy();
+    expect(within(months).getByText('Until 31 Dec, Thu')).toBeTruthy();
+    expect(within(months).getByText('Ended 31 Oct, Sat')).toBeTruthy();
   });
 
   test('every run, the quiet no-change ones included, filtered to the changes or the failures', () => {

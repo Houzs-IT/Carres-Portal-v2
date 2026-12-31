@@ -108,7 +108,7 @@ describe('tasks and routines', () => {
     expect(dueTag('2026-10-30', '2026-11-02', 'task')).toEqual({ text: 'Overdue 3 days', tone: 'late', dot: true });
     expect(dueTag('2026-11-02', '2026-11-02', 'task')).toMatchObject({ text: 'Due today', tone: 'warn' });
     expect(dueTag('2026-11-03', '2026-11-02', 'task')).toMatchObject({ text: 'Due tomorrow', tone: 'calm' });
-    expect(dueTag('2026-11-07', '2026-11-02', 'routine')).toMatchObject({ text: 'Due 2026/11/07', tone: 'info' });
+    expect(dueTag('2026-11-07', '2026-11-02', 'routine')).toMatchObject({ text: 'Due 7 Nov, Sat', tone: 'info' });
   });
 
   test('a task row says when it is due, its remarks and link; Mark done posts the occurrence; Add task opens the form', async () => {

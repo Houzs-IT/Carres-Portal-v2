@@ -23,7 +23,7 @@ import {
 } from '../../vendor/scm/lib/aging-queries';
 import { AMOUNT_COLUMN, type ReportSheet, type SheetColumn, type SheetRow } from '../../vendor/scm/lib/report-sheet';
 import { DateField } from '../../vendor/scm/components/DateField';
-import { fmtDate, fmtDateOrDash, fmtSenPlain } from '../../vendor/shared/format';
+import { fmtDate, fmtDateData, fmtDateOrDash, fmtSenPlain } from '../../vendor/shared/format';
 import { isIsoDay } from '../../lib/dateRangePresets';
 import { DataTable, type Column } from '../../components/DataTable';
 import { FinanceDocLink } from './finance/FinanceDocLink';
@@ -102,7 +102,7 @@ export function agingInvoiceSheet(side: AgingSide, d: AgingReportData, lines: re
   const text = (label: string): SheetColumn => ({ label, kind: 'text' });
   const rows: SheetRow[] = lines.map((l) => ({
     kind: 'row', depth: 0, label: l.docNo,
-    cells: [l.kind, partyLabel(l.partyCode, l.partyName), fmtDate(l.date), l.dueDate ? fmtDate(l.dueDate) : null, l.outstandingSen, daysText(l.daysOverdue), bucketLabel(l.bucket)],
+    cells: [l.kind, partyLabel(l.partyCode, l.partyName), fmtDateData(l.date), l.dueDate ? fmtDateData(l.dueDate) : null, l.outstandingSen, daysText(l.daysOverdue), bucketLabel(l.bucket)],
   }));
   rows.push({ kind: 'total', depth: 0, label: 'Total', cells: [null, null, null, null, sumOf(lines, (l) => l.outstandingSen), null, null] });
   return {

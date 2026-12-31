@@ -98,6 +98,7 @@ import { FocAmount } from "../../vendor/scm/components/FocAmount";
 import { ADD_LINE_LABEL, addLineHref } from "../../vendor/scm/lib/add-line-handoff";
 import { resolvePoRecipients, supplierEmailList } from "../../vendor/shared/supplier-emails";
 import { poEmailPhotosNote } from "../../vendor/scm/lib/po-email-photos";
+import { Field, AsideCard, KeyDateRow } from "../../carres/detailParts"; // Carres: one record look on every page (owner 2026-12-24)
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 const fmtMoney = (centi: number, currency = "MYR"): string => fmtMoneySen(centi, currency);
@@ -189,55 +190,10 @@ const receivedOf = (items: PoItemRow[]): { orderedQty: number; receivedQty: numb
 
 // ─── Field cell ────────────────────────────────────────────────────────────
 
-function Field({
-  label,
-  value,
-  span = 1,
-  muted,
-  mono,
-}: {
-  label: string;
-  value: ReactNode;
-  span?: 1 | 2 | 3 | 4;
-  muted?: boolean;
-  mono?: boolean;
-}) {
-  const spanCls = span === 1 ? "" : span === 2 ? "sm:col-span-2" : span === 3 ? "sm:col-span-3" : "sm:col-span-4";
-  return (
-    <div className={spanCls}>
-      <div className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {label}
-      </div>
-      <div className={cn("mt-1 text-[14px] font-semibold leading-snug", muted ? "text-ink-muted" : "text-ink", mono && "font-mono")}>
-        {value}
-      </div>
-    </div>
-  );
-}
 
 // ─── Aside primitives ───────────────────────────────────────────────────────
 
-function AsideCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-stone">
-      <div className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">
-        {title}
-      </div>
-      {children}
-    </div>
-  );
-}
 
-function KeyDateRow({ k, v, muted }: { k: string; v: string; muted?: boolean }) {
-  return (
-    <div className="flex items-center justify-between border-b border-border-subtle py-2 last:border-b-0">
-      <span className="text-[12.5px] text-ink-muted">{k}</span>
-      <span className={cn("text-[13px] font-semibold", muted ? "text-ink-muted" : "text-ink")}>
-        {v}
-      </span>
-    </div>
-  );
-}
 
 function PersonRow({
   initials,
@@ -318,11 +274,11 @@ function PoTotalHeroCard({
   const total = totalOf(header);
   const { orderedQty, receivedQty, pct } = receivedOf(items);
   return (
-    <div className="rounded-lg bg-sidebar px-5 py-5 text-sidebar-ink shadow-stone">
-      <div className="font-mono text-[10px] font-semibold uppercase tracking-brand text-sidebar-ink-muted">
+    <div className="rounded-lg border border-border bg-surface p-4 text-ink shadow-stone">
+      <div className="text-[14px] font-semibold text-ink">
         PO total
       </div>
-      <div className="mt-1.5 font-money text-[28px] font-bold leading-none tracking-tight text-white">
+      <div className="mt-1.5 font-money text-[24px] font-bold leading-none tracking-tight text-ink">
         {fmtMoney(total, header.currency)}
       </div>
       <div className="mt-3 flex items-center gap-2">
@@ -332,27 +288,27 @@ function PoTotalHeroCard({
             t.tone === "success" ? "bg-synced"
               : t.tone === "warning" ? "bg-accent-bright"
                 : t.tone === "error" ? "bg-err"
-                  : "bg-sidebar-ink-muted"
+                  : "bg-ink-muted"
           )}
         />
-        <span className="text-[12.5px] text-sidebar-ink-muted">{t.blurb}</span>
+        <span className="text-[12.5px] text-ink-muted">{t.blurb}</span>
       </div>
 
-      <div className="mt-4 space-y-2 border-t border-white/10 pt-4">
+      <div className="mt-4 space-y-2 border-t border-border pt-4">
         <HeroLine k="Subtotal" v={fmtMoney(header.subtotal_sen, header.currency)} />
         <HeroLine k="Tax" v={fmtMoney(header.tax_sen ?? 0, header.currency)} />
         <HeroLine k="Total" v={fmtMoney(total, header.currency)} strong />
       </div>
 
       {/* Receipt progress — the PO's most operational signal. */}
-      <div className="mt-4 border-t border-white/10 pt-4">
-        <div className="flex items-center justify-between text-[12px] text-sidebar-ink-muted">
+      <div className="mt-4 border-t border-border pt-4">
+        <div className="flex items-center justify-between text-[12px] text-ink-muted">
           <span>Receipt progress</span>
-          <span className="font-money text-[13px] font-semibold text-sidebar-ink">
+          <span className="font-money text-[13px] font-semibold text-ink">
             {receivedQty} / {orderedQty}
           </span>
         </div>
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-border">
           <div
             className={cn(
               "h-full rounded-full transition-all",
@@ -377,10 +333,10 @@ function HeroLine({
 }) {
   return (
     <div className="flex items-center justify-between">
-      <span className={cn("text-[12.5px] text-sidebar-ink-muted", strong && "font-semibold text-white")}>
+      <span className={cn("text-[12.5px] text-ink-muted", strong && "font-semibold text-ink")}>
         {k}
       </span>
-      <span className={cn("font-money text-[13px] font-semibold text-sidebar-ink", strong && "text-[16px] font-bold text-accent-bright")}>
+      <span className={cn("font-money text-[13px] font-semibold text-ink", strong && "text-[15px] font-bold text-ink")}>
         {v}
       </span>
     </div>
@@ -1340,7 +1296,7 @@ function PurchaseOrderDetailV2ReadOnly() {
           <DetailMain>
             {/* Supplier */}
             <Section title="Supplier">
-              <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
                 <Field label="Supplier" value={supplierNameOf(purchaseOrder)} />
                 <Field label="Supplier code" value={supplierCodeOf(purchaseOrder)} mono />
                 <Field
@@ -1369,7 +1325,7 @@ function PurchaseOrderDetailV2ReadOnly() {
 
             {/* PO info */}
             <Section title="PO info">
-              <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-4">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
                 <Field label="PO date" value={fmtDate(purchaseOrder.po_date)} />
                 <Field
                   label="Expected"

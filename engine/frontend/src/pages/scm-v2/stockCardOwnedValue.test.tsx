@@ -15,7 +15,7 @@
  * A page that prints RM 2,600 is the bug; a page that prints RM 1,000 and says
  * the other 4 units are not ours is the fix.
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -87,6 +87,8 @@ describe("Stock Card value stat", () => {
     // "FIFO Value" named the arithmetic, not the meaning — nothing on the card
     // told the reader that consignment was in it.
     mount();
+    // Carres (owner 2026-12-23): the figures sit behind the Summary button.
+    fireEvent.click(screen.getAllByRole("button", { name: /Summary/ })[0]!);
     expect(screen.getByText(/Owned Value/i)).toBeTruthy();
   });
 
@@ -94,6 +96,7 @@ describe("Stock Card value stat", () => {
     // Hiding them would be the opposite error: the goods are physically there
     // and the storekeeper counts them. Mobile shows the same two lines.
     mount();
+    fireEvent.click(screen.getAllByRole("button", { name: /Summary/ })[0]!);
     expect(screen.getByText(/Consignment \(not owned\)/i)).toBeTruthy();
     expect(screen.getByText(/4 units/i)).toBeTruthy();
   });

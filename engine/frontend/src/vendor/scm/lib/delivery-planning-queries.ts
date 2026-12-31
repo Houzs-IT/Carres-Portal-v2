@@ -170,6 +170,9 @@ export type PlanningOrder = {
   /* Delivery-planning admin free-text fields (owner 2026-09-22). SO rows only. */
   disposal_request: string | null;
   dp_remark: string | null;
+  /* Carres (28 Dec 2026): the logistics company booked for the order, set on its own — not derived from
+     a lorry plate. Absent until IT deploys migration 20261228T1100; the board then falls back to the lorry. */
+  logistic_company?: string | null;
   balance_sen: number;
   /* Live balance (= local_total − Σpayments, from the SO-list payment-totals
      view); null when the view has no row → fall back to balance_sen. */
@@ -494,6 +497,9 @@ export type HcFieldsPatch = {
   replacementDisposal?: string | null;
   referral?: string | null;
   deliveryMessageStatus?: string | null;  // one of MESSAGE_STATUSES, or '' / null to clear
+  /* Carres (28 Dec 2026): the logistics company, set on its own (no lorry needed), and why it changed. */
+  logisticCompany?: string | null;
+  logisticChangeReason?: string | null;
   disposalRequest?: string | null;
   dpRemark?: string | null;
   amendReason?: string | null;
@@ -581,6 +587,7 @@ const SO_FIELD_COLUMNS = [
   ['disposalRequest', 'disposal_request'],
   ['dpRemark', 'dp_remark'],
   ['amendReason', 'amend_reason'],
+  ['logisticCompany', 'logistic_company'],
 ] as const satisfies ReadonlyArray<readonly [keyof HcFieldsPatch, keyof PlanningOrder]>;
 
 export function useUpdateDeliveryFields() {
@@ -1114,6 +1121,8 @@ export type ScheduleDeliveryVars = {
      2026-11-06). Writes the leg's actual_* / cancelled_* marker; leg-only, never
      closes the case. Cancelled drops the leg off the board. */
   assrLegStatus?: 'delivered' | 'cancelled' | 'pending';
+  /* Carres (28 Dec 2026): Delivered needs its proof — actual date, where the item is now, evidence. */
+  assrLegProof?: { actualDate: string; custody: 'customer' | 'logistic' | 'klg' | 'supplier'; evidence: string };
   /* Trip wiring: the origin warehouse for a find-or-created trip, or an explicit
      trip to append to. warehouseId lets the Phase 3 drawer pin the trip origin to
      the routed depot; both were already accepted by the backend schedule schema. */
@@ -1152,13 +1161,14 @@ export type ScheduleDeliveryResult = {
 export function useScheduleDelivery() {
   const qc = useQueryClient();
   return useMutation<ScheduleDeliveryResult, Error, ScheduleDeliveryVars, { snapshots: Array<[readonly unknown[], PlanningResponse]> }>({
-    mutationFn: ({ type, id, scheduleDate, deliveryState, assrLegStatus, driverId, lorryId, helper1Id, helper2Id, jobKind, warehouseId, tripId, tripDate, stopNo, etaOffsetS, legDistanceM, legDurationS, threePlCostSen }) => {
+    mutationFn: ({ type, id, scheduleDate, deliveryState, assrLegStatus, assrLegProof, driverId, lorryId, helper1Id, helper2Id, jobKind, warehouseId, tripId, tripDate, stopNo, etaOffsetS, legDistanceM, legDurationS, threePlCostSen }) => {
       /* Only include keys the caller actually set, so an unrelated field is never
          nulled out by an inline single-field edit. */
       const body: Record<string, unknown> = {};
       if (scheduleDate !== undefined) body.scheduleDate = scheduleDate;
       if (deliveryState !== undefined) body.deliveryState = deliveryState;
       if (assrLegStatus !== undefined) body.assrLegStatus = assrLegStatus;
+      if (assrLegProof !== undefined) body.assrLegProof = assrLegProof;
       if (driverId !== undefined) body.driverId = driverId;
       if (lorryId !== undefined) body.lorryId = lorryId;
       if (helper1Id !== undefined) body.helper1Id = helper1Id;

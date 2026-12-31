@@ -176,13 +176,17 @@ export function derivePlanningState(input: {
   amendedDD: string | null | undefined;
   salesExemptionExpiry: string | null;
   today: string;
+  /* Carres (28 Dec 2026): shipped is not delivered. When the caller knows the order's DOs, pass whether
+     one came back DELIVERED / SIGNED / INVOICED; a fully shipped order without one stays on the board
+     (goods on the lorry). Omitted (SO list, agents) → the old quantity rule. */
+  deliveredProof?: boolean;
 }): DeliveryState {
-  const { storedOverride, status, readiness, delivered, remaining, effectiveDD, amendedDD, salesExemptionExpiry, today } = input;
+  const { storedOverride, status, readiness, delivered, remaining, effectiveDD, amendedDD, salesExemptionExpiry, today, deliveredProof } = input;
   const stored = storedOverride ?? null;
   /* Delivered beats a manual override: an order moved early into Pending
      Schedule must still leave the queue once it is handed over. */
   const st = String(status ?? '').toUpperCase();
-  if (st === 'DELIVERED' || (delivered > 0 && remaining <= 0)) return 'DELIVERED';
+  if (st === 'DELIVERED' || (delivered > 0 && remaining <= 0 && deliveredProof !== false)) return 'DELIVERED';
   if (stored && (DELIVERY_STATES as string[]).includes(stored)) return stored as DeliveryState;
 
   /* "Ready to ship" gate — see summariseReadiness.isShipReady. The narrowed
@@ -1483,6 +1487,13 @@ const scheduleSchema = z.object({
   // ASSR ONLY: the leg status dropdown — Delivered / Cancelled / pending (owner
   // 2026-11-06). Writes the leg's actual_* / cancelled_* marker; leg-only.
   assrLegStatus: z.enum(['delivered', 'cancelled', 'pending']).optional(),
+  // Carres (28 Dec 2026, UAT round 2): "Delivered" on a service leg is a physical movement and needs its
+  // proof — the actual date it happened, where the item is now, and what proves it. Refused without.
+  assrLegProof: z.object({
+    actualDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    custody: z.enum(['customer', 'logistic', 'klg', 'supplier']),
+    evidence: z.string().trim().min(3).max(500),
+  }).optional(),
   // ── Optional trip wiring ───────────────────────────────────────────────────
   // Scheduling an order onto a trip. Either tripId (append to an existing trip)
   // OR {lorryId, driverId, tripDate?} (find-or-create a trip for that lorry+date).
@@ -1604,7 +1615,7 @@ deliveryPlanning.patch('/:type/:id/schedule', async (c) => {
     // Leg status dropdown (owner 2026-11-06): Delivered / Cancelled / pending — records
     // the step, never closes the case (logic in the board-writes module, size ceiling).
     if (p.assrLegStatus !== undefined && p.scheduleDate === undefined && !assrWantsTrip && !assrCrewOnly) {
-      const r = await writeAssrLegStatus(c, caseId, jobKind, p.assrLegStatus, by);
+      const r = await writeAssrLegStatus(c, caseId, jobKind, p.assrLegStatus, by, p.assrLegProof);
       return c.json(r.body, r.status);
     }
 

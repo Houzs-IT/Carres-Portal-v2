@@ -8,6 +8,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { cn } from "../../lib/utils";
 import { DataTable, type Column } from "../../components/DataTable";
 import { StatCard } from "../../components/StatCard";
+import { CarresSummary } from "../../carres/summarySlot";
 import { Badge } from "../../components/Badge";
 import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
@@ -293,7 +294,7 @@ export function TeamMailboxesV2() {
 
   return (
     <div>
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard
           label="Personal mailboxes"
           value={counts.personal}
@@ -322,7 +323,7 @@ export function TeamMailboxesV2() {
           onClick={() => setTab("orphaned")}
           active={tab === "orphaned"}
         />
-      </div>
+      </CarresSummary>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <SegmentedTabs<ViewTab>

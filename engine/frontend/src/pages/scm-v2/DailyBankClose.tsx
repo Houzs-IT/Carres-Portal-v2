@@ -9,7 +9,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Lock } from 'lucide-react';
-import { fmtDate, fmtDateTime, fmtSenPlain } from '../../vendor/shared/format';
+import { fmtDate, fmtDateTime, fmtSenPlain, fmtTime } from '../../vendor/shared/format';
 import styles from './DailyBank.module.css';
 import { useConfirmDailyClose, useDailyClose, useSaveDailyClose, type DailyCloseRow } from './accounting-phase1-queries';
 
@@ -35,7 +35,7 @@ export function closeNote(o: {
   const d = fmtDate(o.day);
   if (o.state === 'ahead') return 'This day hasn’t happened yet.';
   if (o.state === 'closed') {
-    const who = [o.confirmedBy ? `Closed by ${o.confirmedBy}` : 'Closed', o.confirmedAt ? fmtDateTime(o.confirmedAt).slice(11) : null].filter(Boolean).join(' · ');
+    const who = [o.confirmedBy ? `Closed by ${o.confirmedBy}` : 'Closed', o.confirmedAt ? fmtTime(o.confirmedAt) : null].filter(Boolean).join(' · ');
     const cash = o.cashDiff == null || o.cashDiff === 0 ? 'cash matched' : `${o.cashDiff < 0 ? 'short' : 'over'} RM ${fmtSenPlain(Math.abs(o.cashDiff))} booked to Cash Over/Short`;
     return [who, cash, o.cashJeNo].filter(Boolean).join(' · ');
   }

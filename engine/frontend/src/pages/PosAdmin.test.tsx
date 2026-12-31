@@ -42,7 +42,8 @@ describe("PosAdmin", () => {
   test("every tab renders on an empty company", () => {
     for (const tab of TABS) {
       const { unmount } = mount(tab);
-      expect(screen.getByText("System · POS Admin")).toBeTruthy();
+      // Carres list look (28 Dec 2026): the header is the title alone; the "System · POS Admin" eyebrow is gone.
+      expect(screen.queryByText("System · POS Admin")).toBeNull();
       unmount();
     }
     mount("items");

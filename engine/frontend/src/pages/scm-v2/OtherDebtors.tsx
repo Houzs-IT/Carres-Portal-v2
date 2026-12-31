@@ -235,7 +235,7 @@ export const OtherDebtors = () => {
 
   return (
     <div className={ui.page}>
-      <PageHeader eyebrow="Finance · Money in" title="Debtor maintenance"
+      <PageHeader dense title="Debtor maintenance"
         actions={canCreate ? (
           <span className={ui.topRow}>
             <button type="button" className={ui.btn} onClick={() => openForm('debtor')}><Plus size={14} /> New debtor</button>

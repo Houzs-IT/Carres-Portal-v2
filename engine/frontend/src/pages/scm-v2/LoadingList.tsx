@@ -8,6 +8,12 @@
 // screen is the queue that tells them what to scan. Backed by GET
 // /api/scm/loading-list, whose payload carries no money by construction
 // (backend routes/loading-list.ts).
+import type { ReactNode } from 'react';
+import { useDeliveryPlanning, type PlanningOrder } from '../../vendor/scm/lib/delivery-planning-queries';
+import { DEFAULT_CARRES_DELIVERY, obligationKeyOf, orderStorageFee, releaseProblems, useCarresDeliverySettings, useDeliveryRelease } from '../../carres/deliveryRules';
+import { custEtaOf, goodsBalanceOf, logisticEtaOf } from '../../carres/deliveryQueues';
+import { useSoExtrasByDoc } from '../../carres/soExtras';
+import { carresDateText } from '../../carres/carresDate';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -57,10 +63,58 @@ const useLoadingList = (status: StatusFilter) =>
     staleTime: 20_000,
   });
 
+/* Carres (28 Dec 2026): each DO's order on Delivery Planning, by DO number — for the logistic company and
+   the release check, so the warehouse sees whether the goods may go before scanning. */
+function useDpRowByDo() {
+  const dp = useDeliveryPlanning({});
+  return useMemo(() => {
+    const m = new Map<string, PlanningOrder>();
+    for (const o of dp.data?.orders ?? []) for (const d of o.delivery_orders ?? []) if (d.do_number) m.set(d.do_number, o);
+    return { byDo: m, loading: dp.isLoading, error: dp.isError };
+  }, [dp.data, dp.isLoading, dp.isError]);
+}
+
+function useLoadingRelease(row: PlanningOrder | undefined, loading: boolean): string[] | null {
+  const release = useDeliveryRelease(row?.so_doc_no);
+  const settings = useCarresDeliverySettings();
+  const extras = useSoExtrasByDoc(true);
+  if (loading || release.isLoading || settings.isLoading) return null;
+  if (!row) return ['Release not checked: order not on Delivery Planning'];
+  /* Same checks as the Delivery Order page: goods balance + storage fee, the COO release for this obligation
+     only, and fail safe when settings or order facts cannot be read. */
+  if (!extras.complete) return ['Release not checked: order lines still loading'];
+  const s = settings.data?.settings ?? DEFAULT_CARRES_DELIVERY;
+  const goods = goodsBalanceOf(row); // no order amount = not checked
+  const fee = orderStorageFee(row.customer_delivery_date, new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10),
+    extras.byDoc[row.so_doc_no]?.categories ?? [], s).sen;
+  const stock = (row.stock_status ?? '').toUpperCase();
+  return releaseProblems({
+    balanceSen: typeof goods === 'number' ? goods + fee : null,
+    released: release.data ? { by: release.data.released_by ?? '', reason: release.data.reason, balanceSen: release.data.balance_sen, obligationKey: release.data.obligation_key ?? null } : null,
+    obligationKey: obligationKeyOf(row.so_doc_no, typeof goods === 'number' ? goods : null, custEtaOf(row), logisticEtaOf(row)),
+    settingsLive: !settings.data?.notLive && !settings.isError,
+    allLinesReady: stock === 'READY' ? true : stock === 'PENDING' ? false : null,
+    address: row.address ?? '', phone: row.phone ?? '',
+  });
+}
+
+function LoadingReleaseLine({ problems }: { problems: string[] | null }) {
+  if (problems === null) return <span className="text-ink-secondary">Checking release…</span>;
+  return problems.length === 0
+    ? <span className="font-semibold text-[var(--success,#2f7d4f)]">Release OK</span>
+    : <span className="font-semibold text-err">Do not load: {problems.join(' · ')}</span>;
+}
+
+/* One DO card's release state, shared by its line and its Scan button (the button waits for "Release OK"). */
+function WithRelease({ row, loading, children }: { row: PlanningOrder | undefined; loading: boolean; children: (p: string[] | null) => ReactNode }) {
+  return <>{children(useLoadingRelease(row, loading))}</>;
+}
+
 export const LoadingList = () => {
   const [status, setStatus] = useState<StatusFilter>('to_load');
   const [search, setSearch] = useState('');
   const listQ = useLoadingList(status);
+  const dpByDo = useDpRowByDo();
 
   const rows = useMemo(() => {
     const all = listQ.data?.deliveryOrders ?? [];
@@ -71,11 +125,9 @@ export const LoadingList = () => {
   }, [listQ.data, search]);
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 p-4">
-      <PageHeader
-        eyebrow="Warehouse"
+    <div className="w-full space-y-4 p-4">
+      <PageHeader dense
         title="Loading List"
-        description="Delivery orders waiting to load — what is on each, where it goes, and which lorry takes it. Scan the printed delivery order to confirm loading."
       />
 
       {/* Status filter + search */}
@@ -86,15 +138,16 @@ export const LoadingList = () => {
               key={f.key}
               type="button"
               onClick={() => setStatus(f.key)}
-              className={`rounded px-3 py-1.5 text-sm font-medium transition ${
-                status === f.key ? 'bg-accent text-white' : 'text-ink-secondary hover:text-ink'
+              /* Carres list look: the same dark status pill as Sales Orders. */
+              className={`rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition ${
+                status === f.key ? 'bg-ink text-white' : 'text-ink-secondary hover:text-ink'
               }`}
             >
               {f.label}
             </button>
           ))}
         </div>
-        <div className="relative min-w-[220px] flex-1">
+        <div className="relative w-[288px]">
           <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-secondary" />
           <input
             value={search}
@@ -125,8 +178,19 @@ export const LoadingList = () => {
       )}
 
       <div className="space-y-3">
-        {rows.map((d) => (
-          <article key={d.id} className="overflow-hidden rounded-md border border-line bg-surface">
+        {rows.map((d, i) => {
+          const day = (d.expected_delivery_at ?? d.customer_delivery_date ?? '').slice(0, 10);
+          const prevDay = i > 0 ? (rows[i - 1]!.expected_delivery_at ?? rows[i - 1]!.customer_delivery_date ?? '').slice(0, 10) : null;
+          const dpRow = dpByDo.byDo.get(d.do_number);
+          return (
+          <div key={d.id} className="space-y-2">
+          {day !== prevDay && (
+            <div className="border-l-4 border-ink pl-2 pt-2 text-[12px] font-semibold uppercase tracking-wide text-ink">
+              {day ? `Pickup ${carresDateText(day)}` : 'No pickup date'} · {rows.filter((x) => (x.expected_delivery_at ?? x.customer_delivery_date ?? '').slice(0, 10) === day).length} DO
+            </div>
+          )}
+          <WithRelease row={dpRow} loading={dpByDo.loading}>{(problems) => (
+          <article className="overflow-hidden rounded-md border border-line bg-surface">
             {/* Header row */}
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
               <div className="min-w-0">
@@ -143,12 +207,13 @@ export const LoadingList = () => {
                     <CalendarDays size={12} /> {fmtDate(d.customer_delivery_date ?? d.expected_delivery_at)}
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <Truck size={12} /> {d.lorry_plate ?? '—'}
+                    <Truck size={12} /> {dpRow?.logistic_company ? `${dpRow.logistic_company} · ` : ''}{d.lorry_plate ?? '—'}
                     {d.crew_driver_name ? ` · ${d.crew_driver_name}` : ''}
                   </span>
                 </div>
+                <div className="mt-1 text-xs"><LoadingReleaseLine problems={problems} /></div>
               </div>
-              {(d.status ?? '').toUpperCase() === 'DRAFT' && (
+              {(d.status ?? '').toUpperCase() === 'DRAFT' && problems !== null && problems.length === 0 && (
                 <Link
                   to={`/scm/do-load?id=${d.id}`}
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-accent bg-accent/5 px-3 py-1.5 text-sm font-medium text-accent hover:bg-accent/10"
@@ -163,7 +228,7 @@ export const LoadingList = () => {
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-ink-secondary">
                   <th className="px-4 py-1.5 font-medium">Item</th>
-                  <th className="px-4 py-1.5 text-right font-medium">Qty</th>
+                  <th className="px-4 py-1.5 text-left font-medium">Qty</th>
                 </tr>
               </thead>
               <tbody>
@@ -184,7 +249,7 @@ export const LoadingList = () => {
                         </div>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-2 text-right font-mono">
+                    <td className="whitespace-nowrap px-4 py-2 text-left font-mono">
                       {l.qty ?? 0}
                       {l.uom ? <span className="ml-1 text-xs text-ink-secondary">{l.uom}</span> : ''}
                     </td>
@@ -193,7 +258,10 @@ export const LoadingList = () => {
               </tbody>
             </table>
           </article>
-        ))}
+          )}</WithRelease>
+          </div>
+          );
+        })}
       </div>
     </div>
   );

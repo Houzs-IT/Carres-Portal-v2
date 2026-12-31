@@ -116,7 +116,7 @@ describe('General Ledger — the page', () => {
     expect(rows[0]!.textContent).toContain('2 lines');
     expect(rows[0]!.textContent).toContain('2,700.00 Dr');
     expect(rows[1]!.textContent).toContain('Balance b/f');
-    expect(rows[1]!.textContent).toContain('2026/08/01');
+    expect(rows[1]!.textContent).toContain('1 Aug, Sat');
     expect(rows[1]!.textContent).toContain('1,000.00 Dr');
     expect(rows[2]!.textContent).toContain('2990-JE-2608-0002');
     expect(rows[2]!.textContent).toContain('Bank');

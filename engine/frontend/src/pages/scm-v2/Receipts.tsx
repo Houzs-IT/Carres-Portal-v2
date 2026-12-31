@@ -383,7 +383,7 @@ export const Receipts = () => {
 
   return (
     <div className={ui.page}>
-      <PageHeader eyebrow="Finance · Money in" title="Receipts"
+      <PageHeader dense title="Receipts"
         actions={canCreate ? (
           <button type="button" className={`${ui.btn} ${ui.btnPrimary}`} onClick={() => openForm('new')}><Plus size={14} /> New receipt</button>
         ) : undefined} />

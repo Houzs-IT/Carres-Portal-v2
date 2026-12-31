@@ -20,6 +20,8 @@ const BOARD_COLUMNS = [
   "arrives_em_warehouse_date", "em_delivery_status", "consignment_no",
   "vessel_voyage", "etd_port_klang", "bs_delivery_date", "esb_remarks",
   "bs_remarks", "ctn",
+  "carres_queue", "operations_pic", "logistic_company", "logistic_eta", "stock_eta", "pay_by", "storage_fee", "to_collect", "customer_request", "carres_remark",
+  "goods_balance", "payment_status", "last_chased", "customer_answer", "promised_pay_date", "next_action",
 ].sort();
 
 /** Columns the owner deleted — must not reappear in any preset. */
@@ -30,6 +32,8 @@ const DROPPED = ["delivery_state", "arrangement_stage", "em_delivered_date", "da
  *  sits beside Customer Request Date; EM Order hides both. +1 on every tab
  *  since 2026-10-19: the "POD" column shows; "Delivered At" is added hidden). */
 const EXPECTED = [
+  { id: "carres", label: "Carres Layout", visible: 27 },
+  { id: "carres-payment", label: "Carres Payment Layout", visible: 24 },
   { id: "delivery-date", label: "Delivery Date", visible: 30 },
   { id: "delivery-details", label: "Delivery Details", visible: 43 },
   { id: "sg-order", label: "SG Order", visible: 31 },
@@ -37,7 +41,7 @@ const EXPECTED = [
 ];
 
 describe("Delivery Planning layout presets", () => {
-  it("ships exactly the owner's four layouts, in order", () => {
+  it("ships the Carres Layout first, then the owner's four layouts, in order", () => {
     expect(DELIVERY_PLANNING_LAYOUT_PRESETS.map((p) => ({ id: p.id, label: p.label }))).toEqual(
       EXPECTED.map(({ id, label }) => ({ id, label })),
     );

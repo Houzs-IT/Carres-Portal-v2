@@ -723,7 +723,7 @@ describe('Supplier bills — the redesign', () => {
     apRowsNow = [ROWS[0]!, { ...ROWS[1]!, plannedOn: '2026-11-20' }];
     try {
       draw();
-      expect(within(tr('2990-PI-2607-005')).getByText('2026/11/20')).toBeTruthy();
+      expect(within(tr('2990-PI-2607-005')).getByText('20 Nov, Fri')).toBeTruthy();
       fireEvent.click(screen.getByLabelText('2990-PI-2607-005 menu'));
       fireEvent.click(within(screen.getByRole('menu')).getByText('Plan date'));
       const d = dialog();

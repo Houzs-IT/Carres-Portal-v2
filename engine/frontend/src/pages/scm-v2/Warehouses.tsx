@@ -140,8 +140,7 @@ export const Warehouses = () => {
        shell and 33 use this one — Warehouses moves across; the rest are a
        separate sweep, not smuggled into this diff. */
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Stock"
+      <PageHeader dense
         title="Warehouses"
         actions={
           <div className={styles.actionsRow}>

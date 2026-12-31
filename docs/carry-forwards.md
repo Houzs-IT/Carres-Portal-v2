@@ -1,3 +1,284 @@
+## `carres-backend-register` — OPEN · the one Carres backend register for IT (PR #2416) · updated 28 Dec 2026
+
+Every item: **Page / action** · **Seen** · **Backend must** · **Test (TEST data)** · **Frontend** · **Blocks go-live**.
+TEST records used: CR-SO-2612-002 / -003 / -004, CR-PO-2612-002 / -003 / -004, CR-GRN-2612-002 / -003 / -004.
+Deploy order: migrations first (`2030`, `20261225T2000`, `20261228T1100`, `20261228T1110`), then the backend.
+
+**Stock and receiving**
+
+B1. **Protected stock is taken by an earlier order.** Page: Inventory › Reservations, auto-allocate. Seen: CR-SO-2612-002
+had lorry AL; new CR-SO-2612-004 (Cust. ETA 2 Jan, 5 pcs) took all 5, including 002's 2. Backend must: never move stock
+off an order that has a lorry / trip / Logistic ETA / DO. Test: repeat the above → 002 keeps 2, 004 gets only Ready Stock.
+Frontend: shows "Protected" (display only). Blocks: yes.
+
+B2. **`reserved_by` is item-level, not per lot.** Page: Reservations. Seen: every lot of ESSENTIAL MEMORY PILLOW listed
+CR-SO-2612-002. Backend must: return READY reservations per lot. Test: two lots, one order → only its lot lists it.
+Frontend: judges a lot by `mrp_assigned_to` only. Blocks: no.
+
+B3. **MRP failure must not mean "all Ready Stock".** Page: Reservations, Ready Stock filter. Backend must: when the MRP run
+fails, return `assigned_qty`/`free_qty` missing (or `allocation_ok: false`), never `free_qty = qty_remaining`. Test: stop
+the run → lots show "Not checked". Frontend: done ("Not checked" when fields missing). Blocks: yes.
+
+B4. **Ready Stock eligibility in the allocator.** Backend must: exclude consignment, damaged / service, showroom / display,
+other non-sellable buckets and unverified lots from allocation and from any "free / available" figure. Test: CR-GRN-2612-004
+(KLG-SVC) must never be given to an order. Frontend: done (excluded from Ready Stock, shows "Not for sale"). Blocks: yes.
+
+B5. **Damaged / rejected quantity on the GRN line.** Page: Goods Received. Seen: only "Received". Backend must: damaged and
+rejected qty per line, landing in the service bucket, with the supplier-claim link. Test: GRN 5, 1 damaged → 4 saleable,
+1 in KLG-SVC. Frontend: waits for the field (today: receive into KLG-SVC). Blocks: yes.
+
+B6. **PO allocation chip shows the whole line against one order.** Page: PO detail. Seen: CR-PO-2612-002 line 1
+"CR-SO-2612-003 (qty 3)" though 003 needs 1. Backend must: show each order's own quantity and the spare. Blocks: no.
+
+**Delivery Order, loading, Stock Out**
+
+D1. **DO cannot be created** (`invalid input value for enum do_status: ""`). Page: Delivery Orders › Transfer from Sales Order.
+Seen again in the independent UAT 28 Dec (P0-1): a trigger compares `new.status` with `''`, which an enum cannot hold. Backend must: apply migration `2030_carres_so_crew_plan_status_cast.sql`. Test: DO from CR-SO-2612-002 saves. Frontend: no
+change. Blocks: yes — every delivery test below is BLOCKED until this passes on the real backend.
+
+D2. **Stock is deducted at DELIVERED, not at the physical hand-over.** Page: Loading List / DO scan. Backend must: deduct
+inventory exactly once when the warehouse confirms the hand-over (Loaded / Date Out), with the actual quantity handed over;
+a draft DO or a printed DO never deducts; failed / short loading returns stock only through a stock movement. Test: DO 2 pcs,
+load 2 → stock −2 once; deliver → no second deduction. Frontend: Loading List shows release state, hides Scan until Release OK.
+Blocks: yes.
+
+D3. **Release must be refused by the server on every path.** Seen: DO page disables Confirm (Draft → Loaded) and Loading List
+hides Scan while any check fails; a direct API call, bulk action, mobile scan or the auto-DO of migration 2028 can still
+hand over. Backend must: refuse the hand-over when balance + storage fee > 0 without a COO release that covers that amount,
+or stock not allocated, or no address / phone; unknown data refuses. Test: PATCH status LOADED on an unpaid TEST DO → 409.
+Frontend: done (fails safe: "Payment not checked", "Stock not checked", "Order not checked"). Blocks: yes.
+
+D4. **Deploy the delivery settings and COO release.** Route `carres-delivery.ts`, tables `20261225T2000` and history
+`20261228T1110`. Give `scm.carres_delivery.release` to the COO role. Test: save Settings › Delivery & Payment, reload →
+values stay; release CR-SO with a balance → Confirm enabled only up to that balance. Frontend: done (read-only until live).
+Blocks: yes.
+
+D5. **Assign Logistic, separate from the lorry.** Migration `20261228T1100` + board field `logisticCompany`. Backend must:
+store the company on the order, refuse a change without a reason, log every change. Test: assign NETS on a TEST SO, change to
+AL with reason → log row. Frontend: done (Delivery Planning column; shows "Lorry: …" until live). Blocks: yes.
+
+D6. **Shipped is not delivered.** Backend fix in this PR (`derivePlanningState` + `deliveredProof`): a fully shipped order
+stays on the board until a DO comes back delivered. Test: LOADED DO, all qty → board state not DELIVERED. Frontend: Delivery
+Planning queues already separate In Transit / To Check / Completed. Blocks: yes (deploy).
+
+**POD and completion**
+
+P1. **POD and delivered quantity enforced by the server.** Seen: the status endpoint accepts DELIVERED with optional proof.
+Backend must: DELIVERED needs ≥1 POD photo and either a signature or "signed DO photo" flag, and per-line delivered qty;
+a short line keeps the rest open (partial delivery). Test: PATCH DELIVERED with no photo → 400; with 1 of 2 lines → order
+stays open with 1 remaining. Frontend: phone POD now refuses unless every item is ticked and signed-DO proof is given;
+partial delivery is reported as a problem until per-line qty exists. Blocks: yes.
+
+P2. **Operations verification.** Backend must: `delivery_verified` (by, at) on the DO / order, set by Operations after
+checking the signed DO and photos; a partner's or crew's DELIVERED lands as "To Check". Test: deliver → queue "Delivered ·
+To Check"; verify → "Delivery Completed". Frontend done: queue (reads `delivery_verified`) and the DO page button "Operations
+check: signed DO is correct" posting to `/delivery-orders/:id/carres-verify`. Backend needed. Blocks: yes.
+
+P3. **Upload failure keeps the evidence.** Phone POD keeps the captured photos and refuses Confirm while any upload failed
+(existing). Needs the real-phone test in the embedded Portal (camera permission, poor signal). Blocks: test only.
+
+**Payment and charges**
+
+M1. **Storage fee as one charge line.** Backend must: one fee per group per Ref (Sofa; Mattress + Bed Frame together), Day 1 =
+first Cust. ETA or the stock-ready date when Carres caused the delay (needs a field), never charged twice over several DOs or
+legs; quotation, charge, waiver (with approver) and collected states. Test: Sofa 1 Oct → 25 Oct = RM57.14; Mattress + Bed
+Frame = one charge. Frontend done: calculation and display (SO, DO, Delivery Planning), "Waive storage" form, waiver approver
+in Settings. Blocks: yes.
+
+M2. **Payment chase facts.** BLOCKS Google Sheet replacement (UAT round 2). Backend must: Last Chased, Customer Answer, Promised Pay Date on the order (the Payment tab's
+columns). Frontend done: Payment Outstanding queue, Pay By, Storage Fee, Total To Collect, chase columns ("Needs IT (M2)") and
+the "Record chase" form posting to `PATCH /carres-delivery/payment-chase/:so`. Backend needed. Blocks Google Sheet replacement.
+
+M3. **Payment slip verified.** Backend must: per-payment "verified by PIC" flag, reversible by Finance. Frontend done: "Upload slip"
+(M5) and "Check payment" with Verify / Reject (reason), chips "Payment · Finance check" / "Payment · Slip rejected". Blocks: yes.
+
+M4. **Delivery charges** (staircase, disposal, same-day cancel, customer-caused failed delivery) as Settings + charge lines;
+never charged automatically for Carres or logistic errors. Frontend done: "Add charge" form and the rates in Settings ›
+Delivery & Payment › Other charges. Backend needed. Blocks: no.
+
+**Outstation, partners, PIC**
+
+O1. **Outstation route legs.** Backend must: route legs (KLG → AL warehouse → customer) on the order/DO; a first-leg hand-over
+never marks the order delivered; customer confirmation with proof before the first leg leaves KLG; payment complete 3 working
+days before Confirmed Delivery. Blocks: yes for outstation.
+
+O2. **Logistic partner logins.** Keep disabled until go-live. Backend must: a partner sees only its own assigned jobs and the
+customer facts needed (no prices, no Carres Remark, no other orders); its POD lands as "To Check". Blocks: no (go-live stage).
+
+O3. **Operations PIC.** Deploy the ops-pic route and migration `20261222T1700` (owner 22 Dec). Until then the PIC column,
+"My orders" and "No PIC (needs an owner)" are empty. Blocks: yes.
+
+O5. **A Service Case belongs to its order's PIC** (UAT P0-4). Fixed in this PR (`services/assr.ts` createAssrCase): when
+intake picks nobody, the case takes `mfg_sales_orders.operations_pic_id → scm.staff.user_id`; the admin default is only the
+fallback. Backend must: deploy it with O3; a PIC change on the order should also move open cases (not built). Test: new case
+on a TEST order with a PIC opens with that PIC. Frontend: Delivery Planning "No PIC (needs an owner)" filter. Blocks: yes.
+
+**Service Cases, trips, tasks**
+
+S1. **Service Case closed before the customer confirmed** (UAT P0-2, evidence ASSR/2612-001 on CR-SO-2612-002 — keep it).
+Cause: a crew POD on the delivery leg moved the case to Completed. Fixed in this PR: the crew leg only writes a remark;
+`transitionStage` refuses Completed without an owner, the customer's confirmation (date, who, how) and a note of what was
+done (migration `20261228T1300`); rejected verification closes as Void. Frontend close form on desktop and phone asks for
+the same. Backend must: deploy. Test: POD on a TEST case leaves it open; Complete without confirmation is refused. Blocks: yes.
+
+S2. **Service Trips** (UAT P1-8). Frontend in this PR: Delivery Planning queues Need date / Follow up / Scheduled /
+Waiting earlier trip / Done; a later trip of the same case waits until earlier trips are delivered. Backend must: refuse
+scheduling a trip while an earlier trip is open; Tentative and "waiting logistic confirmation" need a field (today the
+leg has only a date). Test: one case, three trips. Blocks: yes (Google Sheet replacement), UAT round 2.
+
+S3. **Tasks from business events** (UAT P1-7). Backend must: one Work item per event (payment due, stock ready, trip date
+passed, case waiting confirmation) owned by the order's PIC, closed by the event itself, never duplicated. Frontend: the
+Workspace task table already reads Work. Blocks: yes (Google Sheet replacement) — UAT round 2 saw Team Work at 0 tasks.
+
+S4. **Issue Tracker** (UAT P1-9). Constitution says the Issue Tracker build is not authorised until the owner approves its
+UI. BLOCKED by governance; the Google Sheet stays in use. Blocks: yes for replacing that sheet.
+
+**Roles, settings, data**
+
+R1. **Roles not configured** (UAT P0-3). DONE 28 Dec 2026 with Jess's yes, on the Houzs Role matrix (page access, saved
+live): Ops Exec = Operations PIC; Ops Senior (new, copied from Ops Exec) = Operations Senior; Storekeeper = Warehouse;
+Finance = Finance; Managing Director = COO; Sales Person = Sales. Action keys (approve, money, cancel) unchanged on the Roles
+tab. Still open: who is in each role (every role lists "2 members" — check the member lists), PO Duty / GRN Duty are duties
+of the Operations PIC (Staff & Duties), not roles; one TEST login per role (R6). Blocks: yes until R6 passes.
+
+R2. **Settings persistence** (UAT P1-10). Delivery & Payment settings save through D4 with history; until deployed the page
+is read-only with a red note. Blocks: yes.
+
+R3. **Carrier rates and coverage** (UAT P1-11). Must come from the logistics rate sheets; no rate is invented. Provider list
+(area, pickup days, lead days, Book by) is in Settings; rates per area/size need a table. Blocks: no.
+
+R4. **Weekly Supplier Pickup** (UAT P1-12). Supplier Pickups page exists (Supplier Platform); a weekly plan per supplier
+pickup day (the Nice Future Pickup Plan) needs a backend list by pickup day. Blocks: yes for the Nice Future sheet.
+
+R5. **Finance setup vs AutoCount** (UAT P1-13). Chart of accounts, tax, e-invoice and payment posting are Chew's module;
+not ready. Blocks: yes for leaving AutoCount, no for Operations.
+
+M5. **Customer Payment worklist** (UAT P1-5). Frontend in this PR: "Carres Payment Layout" + "Payment Outstanding" chip on
+Delivery Planning (PIC, stock, dates, balance, storage fee, total, Pay By). Chase facts wait for M2. Slip upload test
+(P1-6) is BLOCKED: file upload is not possible inside the portal frame from the test browser. Blocks: yes (Google Sheet
+replacement). 28 Dec: "No amount" / "Not checked" moved to their own chip "Payment · Check data" (still blocks release).
+
+
+O4. **Job Status values** (Pending, Done Schedule, Handed to Houzs PNG, Handed to Houzs SEL, Delivered, Delivered - Open SN,
+Delivered Fail - Open SN) in the existing Delivery Message Status list (live setting; owner's word first). Blocks: no.
+
+**UAT register — Google Sheet tab → Portal page (28 Dec 2026, PR #2416 preview frontend on the production backend)**
+
+PASS = done on the real portal with TEST data. UI CHECKED ONLY = screen seen, flow not proven. BLOCKED = cannot be proven
+until the named item is fixed. Unit tests are not counted as PASS.
+
+| # | Sheet tab | Portal page | Result | Why / item |
+|---|---|---|---|---|
+| 1 | Master › PO (paste) / Supplier | Purchase Orders, SO Batch Purchase | PASS | CR-PO-2612-002, -003 (25 Dec) |
+| 2 | KLG › Stock In | Goods Received | PASS | CR-GRN-2612-002 full, -003 partial 1 of 2 |
+| 3 | KLG › Stock / Ready Stock | Inventory › Reservations | FAIL | B1 protected stock taken (CR-SO-2612-004) |
+| 4 | KLG › Service / damaged stock | Inventory lots | PASS | CR-GRN-2612-004 shows Not for sale |
+| 5 | Master › Orders | Sales Orders | UI CHECKED ONLY | E1 header status |
+| 6 | Master › Delivery | Delivery Planning (Carres Layout, queues) | UI CHECKED ONLY | queues + Carres Layout seen by ChatGPT on the preview; O3 PIC empty; D5, D8 |
+| 7 | KLG › Stock Out / DO | Delivery Orders | BLOCKED | D1 DO cannot be created |
+| 8 | NETS loading list | Loading List | BLOCKED | D1, D2, D3 |
+| 9 | Delivered list | POD (phone) + Delivery Completed | BLOCKED | D1, P1, P2 |
+| 10 | Master › Payment | Carres Payment Layout | BLOCKED | M2 chase facts; M5 slip upload in frame |
+| 11 | Storage / release | Delivery release card, COO release | BLOCKED | D4 not deployed |
+| 12 | Master › Service Trip | Delivery Planning Service Trip queues | BLOCKED | S2; preview sign-in |
+| 13 | Issue Tracker sheet | Service Cases (+ Issue Tracker) | FAIL | S1 premature close ASSR/2612-001 (fix in PR, not deployed); S4 |
+| 14 | Settings tabs (limits, rates, partners) | Delivery Maintenance › Delivery & Payment | BLOCKED | R2, R3 |
+| 15 | Nice Future / Hookka files | Supplier Pickups | BLOCKED | R4 |
+| 16 | Staff duty / PIC | Staff & Duties, Roles | BLOCKED | O3, R1 |
+| 17 | Tasks (WhatsApp follow-ups) | Workspace tasks | BLOCKED | S3 |
+| 18 | AutoCount | Finance | BLOCKED | R5 |
+
+**Added 28 Dec 2026 (cross-check round). Type: R = reproduced on the live portal · C = code-review risk · B = test blocked.**
+
+D7. (R) **Delivery dates kept apart.** Page: Delivery Planning, DO. Seen: one "amended delivery date" holds both the proposed
+and the confirmed logistic date; no pickup date. Required: proposed Logistic ETA, confirmed Logistic ETA, pickup date,
+actual delivered date as separate fields with history. Frontend: first/new Cust. ETA, Logistic ETA, sent out, delivered
+shown apart. Backend: add the two logistic fields + pickup date. Test: book, confirm, change date; each kept. Blocks: yes.
+
+D8. (R) **Old records marked delivered without a DO** (ChatGPT: 20 in the old Delivered tab, 0 completed). Frontend done:
+"Old record · Check delivery" queue; old tabs removed; "Close with DO" / "Reopen to plan" form posting to
+`/delivery-planning/reconcile/:so`. Backend: a reconcile action (close with DO folder reference, or
+reopen to plan) with audit. Test: one TEST order closed by reconcile. Blocks: yes.
+
+D9. (C) **Release on every dispatch path.** Frontend: DO page and Loading List share one check (obligation-bound COO
+release, settings must be saved). Backend: refuse LOADED/DISPATCHED on bulk actions, auto DO and mobile when the same
+check fails; store `obligation_key` (migration `20261228T1500`). Test: bulk dispatch of a TEST order with balance is refused.
+Blocks: yes.
+
+M6. (R) **Payment worklist facts.** Page: Delivery Planning › Carres Payment Layout. Seen: no deposit, verified payments,
+other charges, last follow-up, next action/date, proof status. Required: those fields on the order; queues for overdue,
+upcoming, pending Finance verification, rejected proof, fully paid; WhatsApp templates from Settings. Frontend: Goods
+Balance, Storage Fee, Total To Collect, Payment state, Pay By, POD shown; unknown = Not checked. Backend: fields + Finance
+verify/reject with audit (with M2, M3). Blocks: yes.
+
+S5. (R) **Service worklists by Carres step.** Houzs stages kept; Carres steps that have no stage: waiting for customer,
+waiting for supplier, under repair, pending customer confirmation. Backend: a sub-status on the case (no new stages).
+Frontend done: the sub-statuses Waiting for Customer, Waiting for Supplier, Under Repair, Item Ready, Pending Service
+Scheduling, Waiting Customer Confirmation (both shared lists; sub_status has no DB CHECK, so no migration). Test: one TEST case through each step. Blocks: yes for the Issue Tracker / Service sheets.
+
+S6. (R) **Service Trip fields.** Required per trip: trip type (collect from customer, to supplier, from supplier, return,
+inspection, repair, replacement, repeat visit), logistic provider, items and quantities, charges, instructions,
+confirmation, evidence, failed reason, next action, and where the item is now. Frontend done: trip queues, earlier-trip gate,
+Delivered proof form, "Failed · try again" form posting to `/delivery-planning/assr-leg-failed`.
+Backend: fields on the ASSR leg. Upload of signed documents/photos inside the portal frame: blocked in test (M5). Blocks: yes.
+
+L1. (R) **Logistic partner workspaces and calendars** (NETS Delivery / Calendar / Service tabs). Reuse Delivery Planning
+filtered by Assign Logistic + the Houzs calendar; partners see only their own jobs (O2). Backend: partner scope + booking
+history. Frontend: Assign Logistic filter exists on the board. Blocks: yes for the NETS sheet.
+
+T1. (R) **PIC To Do and duties from Settings** (with S3). New-order allocation, PO Duty, GRN Duty, areas, leave cover and
+reassignment from Settings; history kept; unfinished work stays visible. Backend: ops-pic route (O3) + Work items. Blocks: yes.
+
+Rp1. (R) **Reports use one lifecycle.** Frontend done on Logistic Overview (Sent out vs Delivered with proof). Backend: on-time
+and performance figures must count delivered-with-POD, verified, failed and partial separately. Blocks: no.
+
+R6. (B) **Role testing with separate accounts** (Sales, Operations, PO Duty, GRN Duty, Warehouse, Finance, COO, logistic
+partner). Needs one TEST login per role; the role matrix (page access) exists only on the PR preview. Blocks: yes.
+
+S7. (R, UAT round 2) **Supplier return showed "Sent to Supplier" when only planned** (SVC-RTN-2612-0003 on ASSR/2612-002).
+Frontend fixed: the timeline says "Supplier return planned"; "Sent to Supplier" is only the recorded pickup date. Trip
+"Delivered" now needs proof (actual date, where the item is now, evidence) — frontend form + backend refusal in this PR
+(`assrLegProof`, `writeAssrLegStatus`), not deployed; back to "—" clears the actual date. Blocks: yes.
+
+S8. (R, UAT round 2) **Supplier-return rounds are not trips on Delivery Planning** (3 returns, 1 trip shown). Backend must emit
+each round's legs as board rows; frontend gate is ready. Spec: `docs/carres/IT-BACKEND-PACKAGE.md` S8. Blocks: yes.
+
+R7. (R, UAT round 2) **Role matrix corrections** — the account used on 28 Dec 17:30 can no longer edit roles (matrix is
+read-only for it), so these wait for someone with Manage roles: Driver and Logistic not configured; Sales Person POS = Edit
+(saved as None); Ops Exec and Ops Senior Service Cases › Settings = None; check each role's members (all show "2 members").
+Test with one TEST login per role (R6). Blocks: yes.
+
+**IT execution package:** `docs/carres/IT-BACKEND-PACKAGE.md` — deployment order, and per item: page/action, behaviour,
+API/DB, TEST steps, expected result, DB change, failure/rollback, go-live block.
+
+**Acceptance test report (28 Dec 2026, TEST records). PASS needs live evidence; unit tests are not counted.**
+
+| # | Scenario | Result | Evidence / reason |
+|---|---|---|---|
+| 1 | SO → PO → GRN | PASS | CR-SO-2612-002/003 → CR-PO-2612-002 → CR-GRN-2612-002 |
+| 2 | Full, partial, damaged receipt | FAIL | full + partial PASS (CR-PO-2612-003 1 of 2); damaged qty has no field (B5) |
+| 3 | Ready Stock and protected reservations | FAIL | protected stock taken by CR-SO-2612-004 (B1) |
+| 4 | Payment collection and Finance verification | BLOCKED | M2, M3, M6; slip upload not possible inside the frame |
+| 5 | Outstanding payment blocks dispatch | BLOCKED | needs a DO (D1); frontend check unit-tested only |
+| 6 | Approved COO release | BLOCKED | release route not deployed (D4, D9) |
+| 7 | Logistic booking and confirmation | BLOCKED | D5, D7 not deployed |
+| 8 | DO creation | FAIL | enum do_status error again 28 Dec round 2 on CR-SO-2612-002 (D1, fix = deploy step 1) |
+| 9 | Loading and stock deducted once | BLOCKED | D1, D2 |
+| 10 | Partial and multi-leg delivery | BLOCKED | D1, O1, P1 |
+| 11 | POD upload and Operations check | BLOCKED | D1, P1, P2 |
+| 12 | Delivery Completed | BLOCKED | D1, P2 |
+| 13 | Service Note → Trip → repair → return | FAIL | S1 fix in PR not deployed; round 2: planned return shown as sent (S7, frontend fixed), trip Done without proof (S7, fix in PR), returns not trips (S8) |
+| 14 | Repeat visits and final closure | BLOCKED | S1, S5, S6 |
+| 15 | Leave cover and reassignment | BLOCKED | O3, T1 |
+| 16 | Role permissions | FAIL | round 2: Driver/Logistic not set, Sales POS None, Ops Service Settings Full (R7); logins (R6) |
+| 17 | Settings change and history | BLOCKED | D4, R2 |
+| 18 | Finance and AutoCount reconciliation | NOT TESTED | R5 (Finance setup not ready) |
+
+**Earlier list**
+
+E1. SO header stays "Ready To Ship" after its Processing Date is cleared and stock released (CR-SO-2612-004).
+E2. DO picker shows READY with 0 stock.
+
 ## `subscription-so-link-writer` — OPEN, found 2026-11-19
 
 **What.** The Supplier Platform's Finance page names each subscription's Sales Order from

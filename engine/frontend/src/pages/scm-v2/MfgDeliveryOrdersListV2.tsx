@@ -24,8 +24,6 @@ import {
   ChevronDown,
   Truck,
   Wrench,
-  LayoutGrid,
-  Table as TableIcon,
   X as XIcon,
   ExternalLink,
   Edit3,
@@ -41,6 +39,7 @@ import { fetchPrintBundle } from "../../lib/printDocumentPdf";
 import type { PdfAction } from "../../vendor/scm/lib/pdf-common";
 import { PageHeader } from "../../components/Layout";
 import { StatCard } from "../../components/StatCard";
+import { CarresSummary } from "../../carres/summarySlot";
 import { FilterPills } from "../../components/FilterPills";
 import { DataTable, type Column, type ColumnLayoutPreset } from "../../components/DataTable";
 import { fetchDoExportRows } from "../../vendor/scm/lib/so-list-export";
@@ -70,7 +69,6 @@ import {
 } from "../../vendor/scm/lib/do-next-step";
 import { PullToRefresh } from "../../components/PullToRefresh";
 import { ListErrorPanel, SearchPendingPanel, SearchProgress } from "../../components/SearchProgress";
-import { SearchScopeHint } from "../../components/SearchScopeHint";
 import { useStaffLookup } from "../../hooks/useStaffLookup";
 import { useBranding } from "../../hooks/useBranding";
 import { shortCompanyName } from "../../lib/branding";
@@ -95,6 +93,10 @@ import { useHoldAction } from "./use-hold-action";
 import { StatusWithHold, rowIsHeld, type HoldFields } from "../../vendor/scm/components/HoldChip";
 import { customerRefOf } from '../../lib/customer-ref';
 import { todayMyt } from "../../vendor/scm/lib/dates";
+import { ViewToggle } from "../../components/ListViewToggle";
+import { useOpsPicNames } from "../../carres/opsPic";
+import { opsPicColumn, withOpsPicColumn } from "../../carres/opsPicColumn";
+import { MetaItem, SectionHeading, RowKV } from "../../carres/quickParts"; // Carres: one quick-view look on every list (owner 2026-12-24)
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 // Subset of the full DoRow (see MfgDeliveryOrdersList.tsx for the 40-field
@@ -256,39 +258,6 @@ function SplitDropdown({
   );
 }
 
-function ViewToggle({
-  value,
-  onChange,
-}: {
-  value: "table" | "cards";
-  onChange: (v: "table" | "cards") => void;
-}) {
-  const btn = (which: "table" | "cards", label: string, Icon: typeof TableIcon) => {
-    const active = value === which;
-    return (
-      <button
-        type="button"
-        onClick={() => onChange(which)}
-        aria-pressed={active}
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors",
-          active
-            ? "bg-primary text-white shadow-sm"
-            : "text-ink-secondary hover:bg-primary-soft hover:text-primary"
-        )}
-      >
-        <Icon size={13} />
-        {label}
-      </button>
-    );
-  };
-  return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface p-1 shadow-stone">
-      {btn("table", "Table", TableIcon)}
-      {btn("cards", "Cards", LayoutGrid)}
-    </div>
-  );
-}
 
 // ─── Cards grid (shared shape with SO V2 — only fields differ) ─────────────
 
@@ -460,7 +429,7 @@ function DetailDrawer({
                 </span>
               </div>
 
-              <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-surface-2 px-4 py-4">
+              <dl className="mt-5 grid grid-cols-1 gap-y-1.5 rounded-lg border border-border bg-surface px-4 py-3.5" /* Carres: as the Sales Orders quick view */>
                 <MetaItem k={transferFromColumnLabel('so')} v={soOf(row)} mono />
                 <MetaItem k="Ref No." v={refOf(row)} mono />
                 {/* Owner 2026-07-24 — Processing date (linked SO's
@@ -625,44 +594,8 @@ function DetailDrawer({
   );
 }
 
-function MetaItem({ k, v, mono }: { k: string; v: ReactNode; mono?: boolean }) {
-  return (
-    <div>
-      <dt className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {k}
-      </dt>
-      <dd
-        className={cn(
-          "mt-0.5 text-[13px] font-semibold text-ink",
-          mono && "font-mono"
-        )}
-      >
-        {v}
-      </dd>
-    </div>
-  );
-}
 
-function SectionHeading({ children }: { children: ReactNode }) {
-  return (
-    <div className="mb-2.5 mt-6 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">
-      {children}
-    </div>
-  );
-}
 
-function RowKV({ k, v }: { k: string; v: ReactNode }) {
-  return (
-    <div className="flex items-start gap-3 border-b border-border-subtle px-4 py-2.5 last:border-b-0">
-      <span className="w-20 shrink-0 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {k}
-      </span>
-      <span className="flex-1 text-[13px] font-semibold leading-relaxed text-ink">
-        {v}
-      </span>
-    </div>
-  );
-}
 
 function TotalRow({
   k,
@@ -1129,7 +1062,10 @@ export function MfgDeliveryOrdersListV2() {
   // Table columns
   /* Labels are AutoCount's captions; Doc No / Debtor Code / Agent are the book's
      spellings where the delivery order is in AutoCount (server-stamped ac_*). */
-  const columns: Column<DoRow, DoListLine>[] = [
+  // Carres (owner 2026-12-23): the Operations PIC of this row's Sales Order(s).
+  const soDocsOfRow = (r: DoRow) => (r.source_sos?.length ? r.source_sos : r.so_doc_no ? [r.so_doc_no] : []);
+  const opsPicName = useOpsPicNames(rows.flatMap(soDocsOfRow));
+  const baseColumns: Column<DoRow, DoListLine>[] = [
     {
       key: "do_number",
       label: DO_LABELS.docNo,
@@ -1568,6 +1504,7 @@ export function MfgDeliveryOrdersListV2() {
     ...(canFinance ? financeColumns<DoRow, DoListLine>(undefined) : []),
     ...Object.values(doLineColumns<DoRow>()),
   ];
+  const columns = withOpsPicColumn(baseColumns, "so_doc_no", opsPicColumn(soDocsOfRow, opsPicName));
 
   const statusPillOptions: Array<{ value: StatusTab; label: string }> = (
     // `on_hold` sits before Cancelled, as on the other four lists. Mig 0324.
@@ -1604,20 +1541,11 @@ export function MfgDeliveryOrdersListV2() {
           + ViewToggle. Matches SO listing V2 pattern. */}
       <div className="-mx-4 hidden pb-3 sm:-mx-6 md:block">
         <div className="px-4 sm:px-6">
-          <PageHeader
-            eyebrow="Supply Chain"
+          <PageHeader dense
             title="Delivery Orders"
-            description={`Every ${shortCompanyName(branding.companyName)} delivery order — Loaded to Delivered. Click any row for the quick view; open the full page to edit.`}
             primaryAction={
               canWriteDo ? (
                 <div className="flex items-stretch gap-2">
-                  <Button
-                    variant="secondary"
-                    icon={<ArrowRightLeft size={14} />}
-                    onClick={goFromSo}
-                  >
-                    {transferFromLabel('so')}
-                  </Button>
                   <div className="flex items-stretch">
                     <Button
                       variant="primary"
@@ -1636,12 +1564,13 @@ export function MfgDeliveryOrdersListV2() {
               ) : undefined
             }
             secondaryActions={[
+              ...(canWriteDo ? [{ label: transferFromLabel('so'), icon: ArrowRightLeft, onClick: goFromSo }] : []), // Carres (owner 2026-12-23): same button style as the others
               { label: "Sales Orders", icon: Wrench, onClick: goSoList },
               { label: "Delivery Planning", icon: Truck, onClick: goPlanning },
             ]}
           />
 
-          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
             {/* Every tile describes the rows ON SCREEN and says so while a
                 column funnel narrows them (owner 2026-08-13). The count tiles
                 switch SOURCE, not just wording: the server's counts are right
@@ -1686,7 +1615,7 @@ export function MfgDeliveryOrdersListV2() {
               tone="success"
               rail="bg-synced"
             />
-          </div>
+          </CarresSummary>
 
           <div className="flex flex-wrap items-center gap-3">
             <FilterPills
@@ -1696,7 +1625,7 @@ export function MfgDeliveryOrdersListV2() {
             />
             <DoDateFilter from={dateFrom} to={dateTo} dateBy={dateBy} onChange={setDateWindow} />
             <div className="flex-1" />
-            <ViewToggle value={view} onChange={setView} />
+            {view !== "table" && <ViewToggle value={view} onChange={setView} />}
           </div>
         </div>
       </div>
@@ -1711,7 +1640,6 @@ export function MfgDeliveryOrdersListV2() {
           className="h-10 w-full rounded-lg border border-border bg-surface px-3.5 text-[14px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
         <SearchProgress active={searchTransition.isSearching} label={searchTransition.statusText} className="mt-1.5" />
-        <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={total} term={search} className="mt-1" />
       </div>
 
       {/* Mobile filter row — desktop pills live inside the sticky chrome above. */}
@@ -1787,6 +1715,14 @@ export function MfgDeliveryOrdersListV2() {
               </div>
             )}
             <DataTable<DoRow, DoListLine>
+              toolbarExtra={<ViewToggle value={view} onChange={setView} />} // Carres (owner 2026-12-23): Table / Cards in the table toolbar
+              pager={!searchTransition.resultsAreStale && <ListPager
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPageParam}
+              onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
+            />} // Carres (owner 2026-12-23): pager on the count line inside the table box
               tableId="delivery-orders-v2"
               rows={rows}
               /* Feeds the stat strip so the tiles describe what is on screen. */
@@ -1857,13 +1793,6 @@ export function MfgDeliveryOrdersListV2() {
                 label: "Reset layout",
               }}
             />
-            {!searchTransition.resultsAreStale && <ListPager
-              page={page}
-              pageSize={pageSize}
-              total={total}
-              onPageChange={setPageParam}
-              onPageSizeChange={(n) => { setPageSize(n); setPageParam(0); }}
-            />}
           </>
         ) : (
           <>
@@ -1877,7 +1806,6 @@ export function MfgDeliveryOrdersListV2() {
                   className="h-9 max-w-[320px] flex-1 rounded-md border border-border bg-surface px-3.5 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
                 <SearchProgress active={searchTransition.isSearching} />
-                <SearchScopeHint scope="server" searching={searchTransition.isSearching} countPending={isLoading || isPlaceholderData || Boolean(error) || searchTransition.resultsAreStale} resultCount={total} term={search} />
                 {filtersActive && (
                   <button
                     type="button"

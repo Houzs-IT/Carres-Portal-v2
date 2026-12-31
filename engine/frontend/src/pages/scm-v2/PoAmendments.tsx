@@ -177,14 +177,8 @@ export const PoAmendments = () => {
 
   return (
     <div className={quick ? 'md:pr-[540px]' : undefined}>
-      <PageHeader
-        eyebrow="Revision inbox"
+      <PageHeader dense
         title="PO Amendments"
-        description={
-          isLoading
-            ? 'Loading amendments…'
-            : `${rows.length} purchase order revision${rows.length === 1 ? '' : 's'} — raised from a PO or flowing from a Sales Order amendment`
-        }
       />
 
       <div className="space-y-4">

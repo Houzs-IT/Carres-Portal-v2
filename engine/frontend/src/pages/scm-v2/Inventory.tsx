@@ -15,7 +15,7 @@
 // COGS auto-posted via DB trigger trg_inventory_movement_fifo (migration 0053).
 // ----------------------------------------------------------------------------
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AsOfSection } from './InventoryAsOf';
 import { DemandSoPanel } from './InventoryDemandSoPanel';
@@ -27,8 +27,9 @@ import {
 import { Button } from '../../components/Button';
 import { PageHeader } from '../../components/Layout';
 import { StatCard } from '../../components/StatCard';
+import { CarresSummary } from "../../carres/summarySlot";
+import { useSoPlanningByDoc } from "../../carres/soWorkView"; // Carres
 import { SearchProgress } from '../../components/SearchProgress';
-import { SearchScopeHint } from '../../components/SearchScopeHint';
 import { useDebouncedSearchTerm, useSearchResultTransition } from '../../hooks/useServerSearch';
 import { adjustmentReasonLabel, fmtSen, fmtDate, fmtDateTime, fmtQty, formatVariantKey } from '@2990s/shared';
 import { DataTable, type Column } from '../../components/DataTable';
@@ -153,8 +154,7 @@ export const Inventory = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Stock"
+      <PageHeader dense
         title="Inventory"
         /* Owner 2026-07-24 (ask B) — the default brochure h1 (28px) read too big
            and, with the tab rail in the actions slot, pushed the header into
@@ -204,28 +204,17 @@ export const Inventory = () => {
 
       {tab === 'balances' && (
         <>
-          <div className={styles.filterRow}>
-            {/* ask A (2026-07-24) — compact SEARCHABLE warehouse filter (was a
-                big-card / chip rail). Scopes Stock / Incoming / Scheduled /
-                Unscheduled to the picked warehouses. */}
-            <WarehouseFilter
-              warehouses={warehouses.data ?? []}
-              value={warehouseIds}
-              onChange={setWarehouseIds}
-            />
-            <div className={styles.searchBox} style={{ width: '100%' }}>
-              <Search {...ICON} className={styles.searchIcon} />
-              <input
-                type="search"
-                className={styles.searchInput}
-                placeholder="Search code / barcode / description…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-          </div>
+          {/* Carres list look (28 Dec 2026): warehouse filter and search inside the table toolbar, as on Sales Orders. */}
           <BalancesTab category={category} search={search} warehouseIds={warehouseIds}
-            onDrilldown={(code, name) => setBreakdownFor({ code, name })} />
+            onDrilldown={(code, name) => setBreakdownFor({ code, name })}
+            lead={<>
+              <WarehouseFilter warehouses={warehouses.data ?? []} value={warehouseIds} onChange={setWarehouseIds} />
+              <div className={styles.searchBox} style={{ width: 288 }}>
+                <Search {...ICON} className={styles.searchIcon} />
+                <input type="search" className={styles.searchInput} placeholder="Search code / barcode / description…"
+                  value={search} onChange={(e) => setSearch(e.target.value)} />
+              </div>
+            </>} />
         </>
       )}
       {tab === 'batches' && (
@@ -298,7 +287,7 @@ const AnalyticsTab = ({ warehouseId }: { warehouseId: string | null }) => {
       </div>
 
       {/* KPI cards — shared <StatCard> */}
-      <div className={STAT_GRID}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard label="Inventory Value" value={fmtRm(data.totalValueSen)} />
         <StatCard label="Distinct SKUs in stock" value={fmtQty(data.distinctSkus)} />
         <StatCard label="Stock Turn (annualised)" value={turns > 0 ? `${turns.toFixed(1)}×` : '—'} />
@@ -306,7 +295,7 @@ const AnalyticsTab = ({ warehouseId }: { warehouseId: string | null }) => {
           label="Days of Stock on Hand"
           value={data.turnover.daysOnHand != null ? `${Math.round(data.turnover.daysOnHand)}d` : '—'}
         />
-      </div>
+      </CarresSummary>
 
       {/* Stock aging — batch 2: DataTable, aging-bucket order preserved (the
           buckets arrive youngest→oldest from the server; keep insertion order,
@@ -338,7 +327,7 @@ const AnalyticsTab = ({ warehouseId }: { warehouseId: string | null }) => {
 
       {/* ABC classification */}
       <p className={styles.eyebrow}>ABC Classification — by sales value over the window</p>
-      <div className={STAT_GRID}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         {(['A', 'B', 'C'] as const).map((cls) => (
           <StatCard
             key={cls}
@@ -347,7 +336,7 @@ const AnalyticsTab = ({ warehouseId }: { warehouseId: string | null }) => {
             subtitle={`${fmtRm(data.abc.summary[cls].valueSen)} on hand`}
           />
         ))}
-      </div>
+      </CarresSummary>
 
       {/* Dead stock — batch 2: DataTable. */}
       <p className={styles.eyebrow}>Dead Stock — has stock, no sale in {days} days</p>
@@ -375,12 +364,14 @@ const AnalyticsTab = ({ warehouseId }: { warehouseId: string | null }) => {
    Double-click row → per-warehouse breakdown drawer
    ════════════════════════════════════════════════════════════════════════ */
 const BalancesTab = ({
-  category, search, warehouseIds, onDrilldown,
+  category, search, warehouseIds, onDrilldown, lead,
 }: {
   category: Category;
   search: string;
   warehouseIds: readonly string[];
   onDrilldown: (code: string, name: string) => void;
+  /** Carres list look: the warehouse filter and the search sit in the table's own toolbar. */
+  lead?: ReactNode;
 }) => {
   const [asOf, setAsOf] = useState(''); // 选日期 (GL item 5) — see InventoryAsOf.tsx
   const { requestTerm } = useDebouncedSearchTerm(search);
@@ -436,12 +427,12 @@ const BalancesTab = ({
 
   return (
     <AsOfSection asOf={asOf} onChange={setAsOf} category={category} search={search}>
-      <div className={STAT_GRID}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard label="Own Stock Qty" value={fmtQty(stats.ownQty)} pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} />
         <StatCard label="Consignment Qty" value={fmtQty(stats.heldQty)} pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} />
         <StatCard label="Inventory Value" value={fmtRm(stats.totalValue)} pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} />
         <StatCard label="Consignment Value" value={fmtRm(stats.heldValue)} pending={statsPending} failed={statsFailed} onRetry={() => void refetch()} />
-      </div>
+      </CarresSummary>
 
       {/* Dead-stock view — SKUs with Spare (surplus) stock beyond all demand.
           Make-to-order (SOFA/BEDFRAME) rows are the abnormal ones (red badge). */}
@@ -457,17 +448,7 @@ const BalancesTab = ({
         </button>
       </div>
 
-      <p className={styles.eyebrow}>
-        {isLoading || searching ? 'Loading…' : `${visibleRows.length} SKU rows · click a row for the per-warehouse breakdown · chevron for SOs, POs and variants`}
-      </p>
       <SearchProgress active={searching} label={search.trim() ? searchTransition.statusText : 'Loading inventory…'} />
-      <SearchScopeHint
-        scope="server"
-        searching={searching}
-        countPending={isLoading || Boolean(error) || resultsAreStale}
-        resultCount={visibleRows.length}
-        term={search}
-      />
 
       {error && !isLoading && (
         <div className={BANNER_ERR}>
@@ -491,6 +472,7 @@ const BalancesTab = ({
         emptyLabel="No SKUs match the filters."
         getRowKey={(r) => r.item_code}
         columns={BALANCE_COLUMNS}
+        toolbarLead={lead}
         onRowClick={(r) => onDrilldown(r.item_code, r.product_name)}
         /* Variant drill (Commander 2026-05-29): chevron expands the SKU into
            its attribute-composition buckets. Lazy: only fetches when expanded. */
@@ -946,15 +928,11 @@ const BatchesTab = ({
         {q ? ` · ${batches.length.toLocaleString()} matches` : ''}
       </p>
 
-      <div className={STAT_GRID_3}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard label="Open Batches" value={stats.batchCount} />
         <StatCard label="Modules On Hand" value={fmtQty(stats.totalQty)} />
         <StatCard label="Distinct SKUs" value={stats.skuCount} />
-      </div>
-
-      <p className={styles.eyebrow}>
-        {isLoading ? 'Loading…' : `${batches.length} open batch${batches.length === 1 ? '' : 'es'} · click a row to see component SKUs`}
-      </p>
+      </CarresSummary>
 
       {error && !isLoading && (
         <div className={BANNER_ERR}>
@@ -1096,7 +1074,7 @@ const BatchComponentsPanel = ({ batch }: { batch: InventoryBatch }) => (
    order). Shared by the drawer's owned/consignment rows + the Reservations tab. */
 const renderAssignedFor = (r: InventoryReservation) => {
   const claims = r.mrp_assigned_to ?? [];
-  if (claims.length === 0) return <span className={styles.numCellZero}>No order (free)</span>;
+  if (claims.length === 0) return <span className={styles.numCellZero}>—</span>; // no order: the status column says what it is
   return claims.map((x) => (
     <div key={x.doc_no} style={{ whiteSpace: 'nowrap' }}>
       <Link to={`/scm/sales-orders/${encodeURIComponent(x.doc_no)}`} className={styles.docLink}>
@@ -1115,6 +1093,46 @@ const renderAssignedFor = (r: InventoryReservation) => {
    candidate, emphasised (red) for make-to-order SOFA/BEDFRAME where free stock is
    abnormal, soft (amber) for make-to-stock (MATTRESS) where it is normal.
    Consignment lots (held, not owned) never read as dead stock. */
+/* Carres (owner 25 Dec 2026) — one plain stock status per lot, so the page reads like the KLG Stock sheet.
+   Order of truth: (1) allocation data missing -> "Not checked" (never call it Ready Stock); (2) a showroom /
+   display / service / other warehouse is "Not for sale"; (3) a READY reservation (reserved_by) is "Kept for SO",
+   and "Protected" when that order already has a lorry in Delivery Planning; (4) MRP floating assignment only is
+   "Planned for SO"; (5) the rest is "Ready Stock". Inventory Balances' Available is NOT used (it counts incoming PO). */
+const carresSellable = (r: InventoryReservation, whById: Map<string, Warehouse>): boolean => {
+  if (r.is_consignment) return false; // held for someone else, not Carres stock
+  const wh = whById.get(r.warehouse_id);
+  const bucket = wh?.stock_bucket ?? null;
+  return (wh?.type ?? "warehouse") === "warehouse" && !wh?.is_showroom && (bucket === null || bucket === "customer");
+};
+/* Ready Stock units in a lot: checked, sellable, and not given to any order. A lot can be part kept, part Ready Stock. */
+const carresReadyQty = (r: InventoryReservation, whById: Map<string, Warehouse>): number =>
+  r.assigned_qty === undefined || r.free_qty === undefined || !carresSellable(r, whById) ? 0 : lotFreeQty(r);
+type CarresLotState = "Not checked" | "Not for sale" | "Protected" | "Kept for SO" | "Planned for SO" | "Ready Stock";
+const carresLotState = (
+  r: InventoryReservation,
+  whById: Map<string, Warehouse>,
+  lorryByDoc: (doc: string) => string | null,
+): CarresLotState => {
+  if (r.assigned_qty === undefined || r.free_qty === undefined) return "Not checked";
+  if (!carresSellable(r, whById)) return "Not for sale";
+  // Judge a lot only by the orders THIS lot is given to (mrp_assigned_to, the same list the Assigned SO column
+  // shows). reserved_by lists READY orders of the whole item (other lots too), so it only confirms "kept".
+  const lotDocs = new Set((r.mrp_assigned_to ?? []).filter((x) => x.qty > 0).map((x) => x.doc_no));
+  if (lotDocs.size === 0 || lotAssignedQty(r) <= 0) return "Ready Stock";
+  if ([...lotDocs].some((d) => lorryByDoc(d))) return "Protected";
+  if ((r.reserved_by ?? []).some((x) => x.qty_ready > 0 && lotDocs.has(x.doc_no))) return "Kept for SO";
+  if (lotAssignedQty(r) > 0) return "Planned for SO";
+  return "Ready Stock";
+};
+const CARRES_STATE_CLASS: Record<CarresLotState, string> = {
+  "Not checked": "text-[var(--danger,#c62828)]",
+  "Not for sale": "text-ink-secondary",
+  Protected: "font-semibold",
+  "Kept for SO": "",
+  "Planned for SO": "text-ink-secondary",
+  "Ready Stock": "text-[var(--success,#2f7d4f)] font-semibold",
+};
+
 const renderAssignedFreeStatus = (r: InventoryReservation) => {
   const assigned = lotAssignedQty(r);
   const free = lotFreeQty(r);
@@ -1130,11 +1148,11 @@ const renderAssignedFreeStatus = (r: InventoryReservation) => {
           className={`${styles.movementPill} ${deadStock && mto ? styles.pillDeadStock : styles.pillFreeSoft}`}
           title={deadStock
             ? (mto
-                ? 'Make-to-order (SOFA/BEDFRAME): free stock is abnormal — dead-stock candidate.'
-                : 'Make-to-stock: free stock is expected. Softer dead-stock signal.')
+                ? 'Sofa / bed frame: Ready Stock with no order for a long time — check it.'
+                : 'Mattress: Ready Stock with no order is normal.')
             : undefined}
         >
-          {fmtQty(free)} free{deadStock && mto ? ' · dead' : ''}
+          {fmtQty(free)} Ready Stock{deadStock && mto ? ' · dead' : ''}
         </span>
       )}
       {assigned === 0 && free === 0 && <span className={styles.numCellZero}>—</span>}
@@ -1158,11 +1176,14 @@ const ReservationsTab = ({
     warehouseId: warehouseId ?? undefined,
   });
   const all: InventoryReservation[] = useMemo(() => data ?? [], [data]);
+  const planningByDoc = useSoPlanningByDoc();
+  const whById = useMemo(() => new Map(warehouses.map((w) => [w.id, w])), [warehouses]);
+  const stateOf = (r: InventoryReservation) => carresLotState(r, whById, (doc) => planningByDoc[doc]?.lorryPlate ?? null);
 
   const q = search.trim().toLowerCase();
   const rows = useMemo(() => all.filter((r) => {
     if (statusFilter === 'ASSIGNED' && lotAssignedQty(r) <= 0) return false;
-    if (statusFilter === 'FREE' && lotFreeQty(r) <= 0) return false;
+    if (statusFilter === 'FREE' && carresReadyQty(r, whById) <= 0) return false; // Carres: sellable, unassigned, checked
     if (statusFilter === 'DEAD' && !lotIsDeadStock(r)) return false;
     if (!q) return true;
     return r.item_code.toLowerCase().includes(q) ||
@@ -1170,14 +1191,16 @@ const ReservationsTab = ({
       (r.batch_no ?? '').toLowerCase().includes(q) ||
       (r.mrp_assigned_to ?? []).some((x) => x.doc_no.toLowerCase().includes(q)) ||
       (r.reserved_by ?? []).some((x) => x.doc_no.toLowerCase().includes(q));
-  }), [all, q, statusFilter]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- stateOf reads whById / planningByDoc, listed
+  }), [all, q, statusFilter, whById, planningByDoc]);
 
   const stats = useMemo(() => ({
     assignedQty: rows.reduce((s, r) => s + lotAssignedQty(r), 0),
-    freeQty: rows.reduce((s, r) => s + lotFreeQty(r), 0),
+    freeQty: rows.reduce((s, r) => s + carresReadyQty(r, whById), 0),
     // Dead stock = free un-assigned units on OWNED lots (consignment excluded).
     deadQty: rows.reduce((s, r) => s + (lotIsDeadStock(r) ? lotFreeQty(r) : 0), 0),
-  }), [rows]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- stateOf reads whById / planningByDoc
+  }), [rows, whById, planningByDoc]);
 
   return (
     <>
@@ -1195,17 +1218,17 @@ const ReservationsTab = ({
         ))}
       </div>
 
-      <div className={STAT_GRID_3}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard label="Assigned to SO (MRP)" value={fmtQty(stats.assignedQty)} pending={isLoading} />
-        <StatCard label="Free (no order)" value={fmtQty(stats.freeQty)} pending={isLoading} />
+        <StatCard label="Ready Stock" value={fmtQty(stats.freeQty)} pending={isLoading} />
         <StatCard label="Dead-stock candidate" value={fmtQty(stats.deadQty)} pending={isLoading} />
-      </div>
+      </CarresSummary>
 
       <div className={styles.warehouseChips} style={{ marginTop: 'var(--space-3)' }}>
         {([
           { value: 'all' as const, label: 'All' },
           { value: 'ASSIGNED' as const, label: 'Assigned' },
-          { value: 'FREE' as const, label: 'Free (no order)' },
+          { value: 'FREE' as const, label: 'Ready Stock' },
           { value: 'DEAD' as const, label: 'Dead stock' },
         ]).map((f) => (
           <button key={f.value} type="button" className={styles.chip}
@@ -1229,7 +1252,7 @@ const ReservationsTab = ({
       </div>
 
       <p className={styles.eyebrow}>
-        {isLoading ? 'Loading…' : `${rows.length} open lot${rows.length === 1 ? '' : 's'} · ASSIGNED = MRP allocates on-hand stock to a Sales Order; FREE (un-assigned) stock is a dead-stock candidate, abnormal for make-to-order (SOFA/BEDFRAME)`}
+        {isLoading ? 'Loading…' : `${rows.length} lot${rows.length === 1 ? '' : 's'} in stock · Assigned = kept for a Sales Order · Ready Stock = no order yet`}
       </p>
 
       {error && !isLoading && (
@@ -1251,7 +1274,21 @@ const ReservationsTab = ({
         emptyLabel="No open lots match the filters."
         getRowKey={(r) => `${r.warehouse_id}|${r.item_code}|${r.variant_key}|${r.batch_no ?? ''}|${rows.indexOf(r)}`}
         columns={[
-          { key: 'status', label: 'Assigned / Free', width: '150px', getValue: (r) => (lotAssignedQty(r) > 0 ? 'assigned' : 'free'), render: (r) => renderAssignedFreeStatus(r) },
+          {
+            key: 'carres_status', label: 'Stock Status', width: '200px',
+            getValue: (r) => stateOf(r),
+            render: (r) => {
+              const st = stateOf(r);
+              const ready = st === 'Ready Stock' ? 0 : carresReadyQty(r, whById);
+              return (
+                <span className="text-[12.5px]">
+                  <span className={CARRES_STATE_CLASS[st]}>{st}</span>
+                  {ready > 0 && <span className={CARRES_STATE_CLASS['Ready Stock']}> · {fmtQty(ready)} Ready Stock</span>}
+                </span>
+              );
+            },
+          },
+          { key: 'status', label: 'Assigned / Ready Stock', width: '150px', getValue: (r) => (lotAssignedQty(r) > 0 ? 'assigned' : 'free'), render: (r) => (stateOf(r) === 'Not for sale' ? <span className="text-[12.5px] text-ink-secondary">{fmtQty(r.qty_remaining)} not for sale</span> : renderAssignedFreeStatus(r)) },
           {
             key: 'product', label: 'Product', width: '240px',
             getValue: (r) => `${r.item_code} ${r.product_name ?? ''}`,
@@ -1275,6 +1312,26 @@ const ReservationsTab = ({
           },
           { key: 'warehouse', label: 'Warehouse', width: '120px', getValue: (r) => r.warehouse_code ?? r.warehouse_name ?? '—', render: (r) => r.warehouse_code ?? r.warehouse_name ?? '—' },
           { key: 'batch', label: 'Batch', width: '140px', getValue: (r) => r.batch_no ?? '', render: (r) => <span className={styles.numCellZero}>{r.batch_no ?? '—'}</span> },
+          /* Carres (owner 25 Dec 2026): where the lot came from, with links back to the documents. */
+          {
+            key: 'received', label: 'Received', width: '120px',
+            getValue: (r) => r.received_at ?? '',
+            render: (r) => <span className={styles.numCellZero}>{r.received_at ? fmtDate(r.received_at) : '—'}</span>,
+          },
+          {
+            key: 'grn_no', label: 'GRN No.', width: '150px',
+            getValue: (r) => (r.source_doc_type === 'GRN' ? r.source_doc_no ?? '' : ''),
+            render: (r) => r.source_doc_type === 'GRN' && r.source_doc_no
+              ? <Link to={`/scm/grns?q=${encodeURIComponent(r.source_doc_no)}`} className={styles.docLink}>{r.source_doc_no}</Link>
+              : <span className={styles.numCellZero}>{r.source_doc_no ?? '—'}</span>,
+          },
+          {
+            key: 'po_no', label: 'PO No.', width: '150px',
+            getValue: (r) => r.source_po_no ?? '',
+            render: (r) => r.source_po_no
+              ? <Link to={`/scm/purchase-orders?q=${encodeURIComponent(r.source_po_no)}`} className={styles.docLink}>{r.source_po_no}</Link>
+              : <span className={styles.numCellZero}>—</span>,
+          },
           {
             key: 'qty', label: 'Qty on Shelf', align: 'right', width: '110px',
             getValue: (r) => r.qty_remaining,
@@ -1412,7 +1469,7 @@ const ProductBreakdownDrawer = ({
               Free (un-assigned) OWNED stock is the dead-stock slice; for a
               make-to-order SKU it is abnormal (emphasised in the lot rows). */}
           <StatCard
-            label="Assigned / Free (owned)"
+            label="Assigned / Ready Stock (owned)"
             value={`${fmtQty(bd.ownedAssignedQty)} / ${fmtQty(bd.ownedFreeQty)}`}
             pending={breakdownPending} failed={Boolean(reservations.error)} onRetry={() => void reservations.refetch()}
           />
@@ -1510,7 +1567,7 @@ const ProductBreakdownDrawer = ({
               render: (r) => <span className={styles.numCellZero}>{r.received_at ? fmtDate(r.received_at) : '—'}</span>,
             },
             { key: 'assigned_for', label: 'Assigned SO · Qty · Delivery', width: '220px', render: (r) => renderAssignedFor(r) },
-            { key: 'assigned_free', label: 'Assigned / Free', width: '140px', render: (r) => renderAssignedFreeStatus(r) },
+            { key: 'assigned_free', label: 'Assigned / Ready Stock', width: '140px', render: (r) => renderAssignedFreeStatus(r) },
           ] satisfies Column<(typeof lotTableRows)[number]>[]}
         />
 
@@ -1767,7 +1824,7 @@ export const CogsTab = ({
 
   return (
     <>
-      <div className={STAT_GRID_3}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard
           label="Total COGS"
           value={fmtRm(totalCogs)}
@@ -1780,7 +1837,7 @@ export const CogsTab = ({
           failed={isError}
           onRetry={() => void refetch()}
         />
-      </div>
+      </CarresSummary>
 
       <p className={styles.eyebrow} style={isError ? { color: 'var(--c-festive-b, #B8331F)' } : undefined}>
         {isLoading ? 'Loading…'

@@ -202,13 +202,23 @@ describe('writeNonSoFields (amend reason)', () => {
 describe('writeAssrLegStatus (Malaysian date)', () => {
   afterEach(() => { vi.useRealTimers(); });
 
-  it('stamps a leg delivered at 01:30 Malaysia time with that Malaysian day', async () => {
+  it('a delivered leg takes the actual date from its proof; today in Malaysia is the limit', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-09T17:30:00Z'));
     const { c, runs } = fakeCtx();
-    const r = await writeAssrLegStatus(c, 7, 'delivery', 'delivered', 'Ali');
+    const proof = { actualDate: '2026-11-10', custody: 'customer' as const, evidence: 'Signed paper photo on the case' };
+    const r = await writeAssrLegStatus(c, 7, 'delivery', 'delivered', 'Ali', proof);
     expect(r.body).toMatchObject({ assr: { delivered_at: '2026-11-10', cancelled_at: null } });
     expect(runs[0]!.binds).toEqual(['2026-11-10', null, 7]);
+  });
+
+  it('refuses Delivered with no proof, or a date after today (Carres, 28 Dec 2026)', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-09T17:30:00Z'));
+    const { c, runs } = fakeCtx();
+    expect((await writeAssrLegStatus(c, 7, 'delivery', 'delivered', 'Ali')).status).toBe(400);
+    expect((await writeAssrLegStatus(c, 7, 'delivery', 'delivered', 'Ali', { actualDate: '2026-11-11', custody: 'klg', evidence: 'photo' })).status).toBe(400);
+    expect(runs.length).toBe(0);
   });
 
   it('stamps a cancelled leg the same way', async () => {

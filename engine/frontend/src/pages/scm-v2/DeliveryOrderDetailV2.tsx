@@ -22,7 +22,11 @@
 // Route: /scm/delivery-orders/:id. Data: useMfgDeliveryOrderDetail /
 // useUpdateMfgDeliveryOrderStatus (unchanged from prior V2).
 
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { LazySlot } from "../../components/LazySlot";
+import { CarresFormDialog } from "../../carres/CarresFormDialog";
+import { carresWrite } from "../../carres/pendingBackend";
+import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useDocumentFlow } from "../../vendor/scm/lib/flow-queries";
 import { scmListReturnTo } from "../../lib/scmListReturn";
@@ -72,6 +76,7 @@ import { useWarehouses } from "../../vendor/scm/lib/inventory-queries";
 import { warehouseLabel } from "../../vendor/scm/lib/warehouse-label";
 import { useSetBreadcrumbs } from "../../hooks/useBreadcrumbs";
 import { DoProofOfDeliveryCard, doIsDelivered } from "./DoProofOfDeliveryCard";
+import { DeliveryReleaseCard, useCarresRelease } from "../../carres/DeliveryReleaseCard";
 import { DoEarlierPodAttempts } from "../../components/scm-v2/DoEarlierPodAttempts";
 import { DoDeliveryIssuesCard } from "../../components/scm-v2/DeliveryIssuesCard";
 import { useStaffLookup } from "../../hooks/useStaffLookup";
@@ -104,6 +109,8 @@ import { DocumentHistoryDrawer } from "./DocumentHistoryDrawer";
 import { isFocLine } from '../../vendor/scm/lib/foc-line';
 import { CollectedOnOrderCard } from "../../vendor/scm/components/CollectedOnOrderCard";
 import { shortRackLabels } from "../../vendor/scm/lib/rack-label";
+import { Field, AsideCard, KeyDateRow } from "../../carres/detailParts"; // Carres: one record look on every page (owner 2026-12-24)
+const MobilePOD = lazy(() => import("../../mobile/MobilePOD").then((m) => ({ default: m.MobilePOD })));
 // ─── Header + item shapes (subset — full 40-field row lives in the list V2) ─
 
 type DoLifecycle = "shipped" | "invoiced" | "returned";
@@ -323,49 +330,9 @@ const shipTo = (h: DoHeader): string[] =>
 
 // ─── Field cell ────────────────────────────────────────────────────────────
 
-function Field({
-  label,
-  value,
-  muted,
-  mono,
-  accent,
-}: {
-  label: string;
-  value: ReactNode;
-  muted?: boolean;
-  mono?: boolean;
-  accent?: boolean;
-}) {
-  return (
-    <div>
-      <div className="font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-muted">
-        {label}
-      </div>
-      <div
-        className={cn(
-          "mt-1 text-[14px] font-semibold leading-snug",
-          muted ? "text-ink-muted" : accent ? "text-accent-ink" : "text-ink",
-          mono && "font-mono"
-        )}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}
 
 // ─── Aside primitives ──────────────────────────────────────────────────────
 
-function AsideCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-stone">
-      <div className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-brand text-ink-muted">
-        {title}
-      </div>
-      {children}
-    </div>
-  );
-}
 
 // ─── Totals · Margin card — REMOVED (owner 2026-07-17) ─────────────────────
 // The Revenue / Cost / Margin / Margin% aside card is gone from the DO document
@@ -460,21 +427,6 @@ function SourceRackCard({
   );
 }
 
-function KeyDateRow({ k, v, muted }: { k: string; v: string; muted?: boolean }) {
-  return (
-    <div className="flex items-center justify-between border-b border-border-subtle py-2 last:border-b-0">
-      <span className="text-[12.5px] text-ink-muted">{k}</span>
-      <span
-        className={cn(
-          "text-[13px] font-semibold",
-          muted ? "text-ink-muted" : "text-ink"
-        )}
-      >
-        {v}
-      </span>
-    </div>
-  );
-}
 
 function PersonRow({
   initials,
@@ -558,11 +510,11 @@ function DeliveryStatusCard({
   const eff = effectiveOf(header);
   const t = EFFECTIVE_TONE[eff];
   return (
-    <div className="rounded-lg bg-sidebar px-5 py-5 text-sidebar-ink shadow-stone">
-      <div className="font-mono text-[10px] font-semibold uppercase tracking-brand text-sidebar-ink-muted">
+    <div className="rounded-lg border border-border bg-surface p-4 text-ink shadow-stone">
+      <div className="text-[14px] font-semibold text-ink">
         Delivery status
       </div>
-      <div className="mt-2 font-display text-[22px] font-bold leading-tight tracking-tight text-white">
+      <div className="mt-2 font-display text-[22px] font-bold leading-tight tracking-tight text-ink">
         {t.label}
       </div>
       <div className="mt-2.5 flex items-center gap-2">
@@ -575,10 +527,10 @@ function DeliveryStatusCard({
                 ? "bg-accent-bright"
                 : t.tone === "error"
                   ? "bg-err"
-                  : "bg-sidebar-ink-muted"
+                  : "bg-ink-muted"
           )}
         />
-        <span className="text-[12.5px] text-sidebar-ink-muted">
+        <span className="text-[12.5px] text-ink-muted">
           {header.customer_delivery_date
             ? `Scheduled ${fmtDate(header.customer_delivery_date)}`
             : header.expected_delivery_at
@@ -587,16 +539,16 @@ function DeliveryStatusCard({
         </span>
       </div>
 
-      <div className="mt-4 space-y-2.5 border-t border-white/10 pt-4">
+      <div className="mt-4 space-y-2.5 border-t border-border pt-4">
         <div className="flex items-center justify-between">
-          <span className="text-[12.5px] text-sidebar-ink-muted">Total items</span>
-          <span className="font-money text-[14px] font-bold text-white">
+          <span className="text-[12.5px] text-ink-muted">Total items</span>
+          <span className="font-money text-[14px] font-bold text-ink">
             {totalQty}
           </span>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-[12.5px] text-sidebar-ink-muted">Warehouse</span>
-          <span className="text-[13px] font-semibold text-sidebar-ink">
+          <span className="text-[12.5px] text-ink-muted">Warehouse</span>
+          <span className="text-[13px] font-semibold text-ink">
             {shipFrom || "—"}
           </span>
         </div>
@@ -613,7 +565,7 @@ function DriverSubCard({ header }: { header: DoHeader }) {
       <div className="mb-3 font-mono text-[9.5px] font-semibold uppercase tracking-brand text-ink-secondary">
         Driver
       </div>
-      <div className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
         <Field label="Driver name" value={header.driver_name || "Unassigned"} muted={!header.driver_name} />
         <Field label="IC number" value={header.driver_ic || "—"} mono={!!header.driver_ic} muted={!header.driver_ic} />
         <Field
@@ -690,6 +642,12 @@ export function DeliveryOrderDetailV2() {
     ((detail.data as { items?: DoItem[] } | undefined)?.items ?? []).filter(
       (l) => !l.cancelled
     );
+  /* Carres (Blueprint M8/M9): the release check before this DO is handed to logistics. */
+  const carresRelease = useCarresRelease(deliveryOrder, items);
+  /* Carres (Blueprint M8): the PIC records the delivery from the signed DO photo the partner sends,
+     on the same POD screen the crew uses (photo of the signed note is the proof). */
+  const [podOpen, setPodOpen] = useState(false);
+  const [verifyOpen, setVerifyOpen] = useState(false); // Carres P2: Operations check of the signed DO
 
   const totalQty = useMemo(
     () => items.reduce((sum, l) => sum + Number(l.qty ?? 0), 0),
@@ -814,7 +772,7 @@ export function DeliveryOrderDetailV2() {
   const doAdvance = () => {
     if (!deliveryOrder) return;
     const step = doAdvanceStep(deliveryOrder.status);
-    if (!step) return;
+    if (!step || carresRelease.problems.length > 0) return;
     /* The only advance step now is DRAFT → Confirm (owner 2026-08-21 removed
        "Mark signed"); closing a delivery with its signature is the driver's
        Proof-of-Delivery screen. So there is nothing to warn about here. */
@@ -1079,8 +1037,11 @@ export function DeliveryOrderDetailV2() {
      import. They used to be re-derived here by hand, and the copies disagreed:
      on DISPATCHED this page offered "Mark signed" while the mobile shell offered
      "Mark In Transit" for the same document. See vendor/scm/lib/do-next-step.ts. */
-  const advanceStep = doAdvanceStep(deliveryOrder.status);
-  const advanceReason = doAdvanceBlockReason(deliveryOrder.status);
+  /* Carres: Confirm is the hand-over to logistics; it waits while any release check fails. */
+  const carresBlock = doAdvanceStep(deliveryOrder.status) && carresRelease.problems.length > 0
+    ? `Cannot confirm yet: ${carresRelease.problems.join(' · ')}.` : null;
+  const advanceStep = carresBlock ? null : doAdvanceStep(deliveryOrder.status);
+  const advanceReason = carresBlock ?? doAdvanceBlockReason(deliveryOrder.status);
   const siReason = siTransferBlockReason(deliveryOrder.status);
   const canConvertToSi = siReason === null;
   const isCancelled = rawStatus === "cancelled";
@@ -1321,7 +1282,7 @@ export function DeliveryOrderDetailV2() {
           <DetailMain>
             {/* Customer info — Customer SO No. first, per design */}
             <Section title="Customer info">
-              <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
                 <Field
                   label="Customer SO No."
                   value={soOf(deliveryOrder)}
@@ -1440,7 +1401,7 @@ export function DeliveryOrderDetailV2() {
 
             {/* Delivery info (with embedded Driver sub-card) */}
             <Section title="Delivery info">
-              <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2" /* Carres: record grid as on the order page */>
                 <Field label="DO date" value={fmtDate(deliveryOrder.do_date)} />
                 <Field
                   label="Expected delivery"
@@ -1545,7 +1506,45 @@ export function DeliveryOrderDetailV2() {
               </AsideCard>
 
               <DoDeliveryIssuesCard doId={deliveryOrder.id} />
+              <DeliveryReleaseCard h={deliveryOrder} r={carresRelease} />
               <DoProofOfDeliveryCard h={deliveryOrder} />
+              {canWriteDo && deliveryOrder.do_number && !doIsDelivered(deliveryOrder)
+                && ["LOADED", "DISPATCHED", "IN_TRANSIT"].includes((deliveryOrder.status || "").toUpperCase()) && (
+                <button type="button" onClick={() => setPodOpen(true)}
+                  className="h-9 w-full rounded-lg border border-border bg-surface text-[12.5px] font-semibold text-ink hover:bg-surface-dim">
+                  Record delivery (signed DO photo)
+                </button>
+              )}
+              {podOpen && deliveryOrder.do_number && createPortal(
+                <div className="fixed inset-0 z-[1000] flex justify-center bg-black/40" role="dialog" aria-label="Record delivery" onClick={(e) => { if (e.target === e.currentTarget) setPodOpen(false); }}>
+                  <div className="h-full w-full max-w-[480px] overflow-y-auto bg-surface">
+                    <LazySlot resetKey={deliveryOrder.do_number} fallback={null}>
+                      <MobilePOD docNo={deliveryOrder.do_number} onBack={() => setPodOpen(false)}
+                        onDone={() => { setPodOpen(false); void detail.refetch(); }} />
+                    </LazySlot>
+                  </div>
+                </div>, document.body,
+              )}
+              {/* Carres P2: Delivery Completed only after Operations checks the signed DO (backend item P2). */}
+              {doIsDelivered(deliveryOrder) && (
+                (deliveryOrder as unknown as { delivery_verified_at?: string | null }).delivery_verified_at
+                  ? <div className="rounded-lg border border-border bg-surface p-3 text-[12.5px] text-ink">Operations checked the signed DO · Delivery Completed</div>
+                  : <button type="button" onClick={() => setVerifyOpen(true)}
+                      className="h-9 w-full rounded-lg border border-border bg-surface text-[12.5px] font-semibold text-ink hover:bg-surface-dim">
+                      Operations check: signed DO is correct
+                    </button>
+              )}
+              {verifyOpen && (
+                <CarresFormDialog title={`Operations check · ${deliveryOrder.do_number ?? ''}`}
+                  intro="Open the signed DO photo first. Every item and quantity must match."
+                  fields={[
+                    { key: 'result', label: 'Result', kind: 'select', options: [['ok', 'All items and quantities match'], ['problem', 'Something is wrong']] },
+                    { key: 'note', label: 'Note', kind: 'text', optional: true },
+                  ]}
+                  saveLabel="Save check"
+                  onSave={async (v) => { await carresWrite(`/delivery-orders/${deliveryOrder.id}/carres-verify`, v, 'P2'); void detail.refetch(); }}
+                  onClose={() => setVerifyOpen(false)} />
+              )}
               <DoEarlierPodAttempts doId={deliveryOrder.id} docNo={deliveryOrder.do_number || `DO ${deliveryOrder.id.slice(0, 8)}`} />
 
               <AsideCard title="People">

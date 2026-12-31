@@ -267,8 +267,7 @@ export function LogisticOverview({ embedded }: { embedded: boolean }) {
       ))}
     </div>
   );
-  const header = !embedded && <PageHeader eyebrow="Supply chain · Transportation" title="Logistic Overview"
-    description="What was delivered in the period, what is still to deliver and when, what is overdue, and the weekly report — straight from the orders and delivery orders." />;
+  const header = !embedded && <PageHeader dense title="Logistic Overview" />;
 
   if (view === "capacity") {
     return (
@@ -302,7 +301,7 @@ export function LogisticOverview({ embedded }: { embedded: boolean }) {
       <BoardLoadStatus updatedAt={board.updatedAt} bands={board} onRefresh={boardRefresh.refreshNow} />
       {hist.error && <div className="rounded-md border border-err/40 bg-err/5 px-3 py-2 text-[12.5px] text-err">Could not load: {(hist.error as Error).message}</div>}
 
-      <h2 className="pt-1 text-[14px] font-semibold text-ink">1 · Delivered in the period</h2>
+      <h2 className="pt-1 text-[14px] font-semibold text-ink">1 · Sent out and delivered in the period</h2>
       <LogisticPeriodSection rows={regionRows} period={period} progress={progressMap} totals={focus}
         overdue={{ count: overdueRows.length, sen: overdueSen }} onOverdue={() => openSos("Overdue · ready, no delivery date confirmed", overdueRows, "open sales orders, as of today", false)} onDrill={openDos} />
       {h?.period && focus && <LogisticDailySection days={focus.days} regions={h.period.byRegion} region={region} setRegion={setRegion} day={day} setDay={setDay} onDrill={openDos} />}

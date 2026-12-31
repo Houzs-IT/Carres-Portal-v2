@@ -139,10 +139,8 @@ export function OcrDashboard() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        eyebrow="System · IT"
+      <PageHeader dense
         title="OCR"
-        description="How well the AI read scanned sales slips and supplier documents, for the company you are working in. Read-only."
         actions={
           <div className="flex items-center gap-2">
             <input

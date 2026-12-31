@@ -85,7 +85,7 @@ describe('a cancelled order\'s payments: Finance may remove one, nobody may do a
     expect(promptSpy.mock.calls[0]![0]).toMatchObject({ title: 'Why is this payment being removed?' });
     const ask = confirmSpy.mock.calls[0]![0] as { title: string; body: string; confirmLabel: string };
     expect(ask.title).toContain('from the cancelled order');
-    expect(ask.body).toContain('reversed on 2026/07/22, not today');
+    expect(ask.body).toContain('reversed on 22 Jul, Wed, not today');
     expect(ask.body).toContain('draft receipt is removed');
     expect(ask.confirmLabel).toBe('Remove');
     expect(deleteMutate.mock.calls[0]![0]).toEqual({ docNo: DUP, id: 'dup', version: 1, reason: REASON });

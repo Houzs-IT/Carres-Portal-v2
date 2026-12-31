@@ -31,15 +31,13 @@ const rowOf = (code: string) => screen.getAllByText(code).map((el) => el.closest
 describe('the currency master', () => {
   test('Finance · Setup, the design’s columns, MYR the base, status as tags', () => {
     draw();
-    expect(screen.getByText('Finance · Setup')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Currencies' })).toBeTruthy();
-    expect(screen.getByText('The currency master and each currency’s rate to MYR')).toBeTruthy();
     expect(within(rowOf('MYR')).getByText('1 · base')).toBeTruthy();
     expect(within(rowOf('USD')).getByText('4.452')).toBeTruthy();
     expect(within(rowOf('USD')).getByText('Active')).toBeTruthy();
     expect(within(rowOf('EUR')).getByText('Not offered')).toBeTruthy();
     /* Updated is the row's own date, in the house format. */
-    expect(within(rowOf('USD')).getByText('2026/10/28')).toBeTruthy();
+    expect(within(rowOf('USD')).getByText('28 Oct, Wed')).toBeTruthy();
     /* No Edit button repeats the double-click. */
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });

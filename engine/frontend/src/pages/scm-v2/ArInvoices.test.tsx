@@ -219,7 +219,7 @@ describe('one list: sales invoices, deposit invoices and debtor bills', () => {
 describe('the backlogs and the steps', () => {
   test("the switch's backlogs sit at the head: Issue them now; Invoice them now waits for the deposit invoices", async () => {
     draw();
-    expect(screen.getByText('2 payments dated from 2026/09/15 still without a deposit invoice.')).toBeTruthy();
+    expect(screen.getByText('2 payments dated from 15 Sep, Tue still without a deposit invoice.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Issue them now/ }));
     expect(issueMutate).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/3 delivered orders still without a final invoice/)).toBeTruthy();

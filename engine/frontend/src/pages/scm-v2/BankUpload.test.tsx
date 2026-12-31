@@ -88,7 +88,7 @@ describe('uploading', () => {
     const go = screen.getByRole('button', { name: /Upload & match/ }) as HTMLButtonElement;
     await waitFor(() => expect(go.disabled).toBe(false));
     fireEvent.click(go);
-    expect(await screen.findByText('41 movements · 2026/10/22 → 2026/10/28 · RM 58,818.00 in · RM 1,200.00 out')).toBeTruthy();
+    expect(await screen.findByText('41 movements · 22 Oct, Thu → 28 Oct, Wed · RM 58,818.00 in · RM 1,200.00 out')).toBeTruthy();
     expect(screen.getByText('matched automatically')).toBeTruthy();
     expect(screen.getByText('Added to To do as “Decide 5 Maybank lines”')).toBeTruthy();
     expect(screen.getByText('already recorded')).toBeTruthy();

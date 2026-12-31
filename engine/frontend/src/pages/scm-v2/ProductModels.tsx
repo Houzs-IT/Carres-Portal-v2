@@ -293,15 +293,8 @@ export const ProductModels = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Catalog"
+      <PageHeader dense
         title="Product Models"
-        description={
-          /* The bespoke .count chip that sat next to the title — the live
-             filtered tally keeps its wording verbatim, it just reads as the
-             header's own description line now. */
-          `${filtered.length} models`
-        }
         actions={
           <>
             <ShowInactiveModelsToggle hidden={models.length - shown.length} />

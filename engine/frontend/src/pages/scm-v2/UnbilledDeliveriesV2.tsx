@@ -365,7 +365,7 @@ export function UnbilledDeliveriesV2() {
         </div>
 
         <div className="hidden md:block">
-          <PageHeader eyebrow="Finance · Money in" title="Not yet billed" />
+          <PageHeader dense title="Not yet billed" />
         </div>
 
         <div className={`${s.cardsWrap} hidden md:block`}>

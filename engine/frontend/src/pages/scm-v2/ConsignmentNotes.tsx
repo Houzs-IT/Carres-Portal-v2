@@ -42,6 +42,7 @@ import soDetailStyles from './SalesOrderDetail.module.css';
 import { cancelledDocNoClass, cancelledRowClass } from '../../lib/scm';
 import { PageHeader } from '../../components/Layout';
 import { StatCard } from '../../components/StatCard';
+import { CarresSummary } from "../../carres/summarySlot";
 import { FilterPills } from '../../components/FilterPills';
 
 /* ── Row shape (CN header — mirrors the DO header) ─────────────────────── */
@@ -673,8 +674,7 @@ export const ConsignmentNotes = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Supply Chain"
+      <PageHeader dense
         title="Consignment Notes"
         actions={
           <div style={{ display: 'inline-flex', gap: 'var(--space-2)' }}>
@@ -696,7 +696,7 @@ export const ConsignmentNotes = () => {
       {/* SO StatCard family (owner 2026-07-26). Cost / Margin cards stay CUT
           for a non-finance viewer (off, not hidden — no card, no RM 0.00);
           the server also omits costSen / marginSen for such a caller. */}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard pending={isLoading} label="Total Notes" value={fmtQty(total)} subtitle="All matching notes" rail="bg-primary" active />
         <StatCard pending={isLoading} label="Revenue" value={fmtSen(kpis.revenue)} subtitle="All matching notes" rail="bg-accent" />
         {canFinance && (
@@ -712,7 +712,7 @@ export const ConsignmentNotes = () => {
             rail={kpis.margin > 0 ? 'bg-synced' : kpis.margin < 0 ? 'bg-err' : 'bg-border-strong'}
           />
         )}
-      </div>
+      </CarresSummary>
 
       {/* Status chips + page-level search. Both drive the SERVER query (the
           DataGrid's own search is hidden via `hideSearch` so it can't silently
@@ -726,6 +726,11 @@ export const ConsignmentNotes = () => {
           value={statusChip}
           onChange={(v) => setStatusChip(v)}
         />
+      </div>
+
+      <DataGridCompat<CnRow>
+
+        toolbarLead={ // Carres (owner 2026-12-23): the search sits in the table toolbar
         <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
           <Search size={14} strokeWidth={1.75} style={{ position: 'absolute', left: 10, color: 'var(--fg-muted)' }} />
           <input
@@ -741,9 +746,16 @@ export const ConsignmentNotes = () => {
           />
           <SearchProgress active={searchTransition.isSearching} className="ml-2" />
         </div>
-      </div>
 
-      <DataGridCompat<CnRow>
+        }
+        pager={!searchTransition.resultsAreStale && <ListPager
+        page={page}
+        pageSize={pageSize}
+        total={total}
+        noun="notes"
+        onPageChange={setPage}
+        onPageSizeChange={(n) => { setPageSize(n); setPage(0); }}
+      />} // Carres (owner 2026-12-23): pager on the count line inside the table box
         rows={searchTransition.resultsAreStale ? [] : rows}
         columns={COLUMNS}
         storageKey={STORAGE_KEY}
@@ -789,14 +801,6 @@ export const ConsignmentNotes = () => {
         }}
       />
 
-      {!searchTransition.resultsAreStale && <ListPager
-        page={page}
-        pageSize={pageSize}
-        total={total}
-        noun="notes"
-        onPageChange={setPage}
-        onPageSizeChange={(n) => { setPageSize(n); setPage(0); }}
-      />}
 
       <ConsignmentNoteDrawer
         row={selected}

@@ -7,7 +7,7 @@
 // collapsed still exports whole, as the PDF prints it.
 // ----------------------------------------------------------------------------
 
-import { fmtDate } from '../../../vendor/shared/format';
+import { fmtDateData as fmtDate } from '../../../vendor/shared/format';
 import { counterLabel, journalLabel, type LedgerBlock, type LedgerReport } from '../../../vendor/scm/lib/ledger-queries';
 import type { ReportSheet, SheetColumn, SheetRow } from '../../../vendor/scm/lib/report-sheet';
 

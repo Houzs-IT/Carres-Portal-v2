@@ -167,7 +167,7 @@ describe('FairPending', () => {
     /* Owner 2026-10-22: 「这里也帮我显示sales person」. */
     show();
     const pick = screen.getByText('HC-SO-2609-064').closest('tr') as HTMLTableRowElement;
-    expect([...pick.cells].map((c) => c.textContent).slice(2, 5)).toEqual(['2026/09/13', 'Alice', 'MID VALLEY']);
+    expect([...pick.cells].map((c) => c.textContent).slice(2, 5)).toEqual(['13 Sep, Sun', 'Alice', 'MID VALLEY']);
     const keyedBefore = screen.getByText('HC-SO-2609-009').closest('tr') as HTMLTableRowElement;
     expect(keyedBefore.cells[3]!.textContent).toBe('—');
   });
@@ -354,7 +354,7 @@ describe('FairPending — put aside', () => {
     fireEvent.click(toggle);
     const row = screen.getByText('HC-SO-2610-066').closest('tr') as HTMLTableRowElement;
     expect(row.cells[3]!.textContent).toBe('Chong');
-    expect(row.textContent).toContain('Chew · 2026/10/21');
+    expect(row.textContent).toContain('Chew · 21 Oct, Wed');
     fireEvent.click(within(row).getByRole('button', { name: 'Bring back' }));
     expect(aside.mutate).toHaveBeenCalledWith({ docNo: 'HC-SO-2610-066', aside: false });
   });
@@ -499,7 +499,7 @@ describe('FairPending — report says another fair (owner 2026-10-20)', () => {
     const linked = body.rows[0]!;
     expect(linked.cells[0]!.querySelector('input[aria-label="Tick HC-SO-2610-167"]')).toBeTruthy();
     expect([...linked.cells].map((c) => c.textContent).slice(0, 7)).toEqual([
-      'HC-SO-2610-167', 'HC13316', '2026/10/12', 'Alice', '[AKEMI] MALL MGTIOI MALL PUTRAJAYA · 09/16 - 09/20', 'AKEMI', 'RM 3,388.00',
+      'HC-SO-2610-167', 'HC13316', '12 Oct, Mon', 'Alice', '[AKEMI] MALL MGTIOI MALL PUTRAJAYA · 09/16 - 09/20', 'AKEMI', 'RM 3,388.00',
     ]);
     /* The Fair box holds the booth the report names, what the report says under it. */
     expect(fairInput('HC-SO-2610-167').value).toBe('AKEMI — IOIGECC — HOMELOVE (10/09 - 10/11)');

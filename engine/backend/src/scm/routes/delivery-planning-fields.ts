@@ -43,6 +43,9 @@ export const fieldsSchema = z.object({
   deliveryMessageStatus: z.string().nullable().optional(),  // one of the 23 workflow values, or blank
   disposalRequest: z.string().nullable().optional(),
   dpRemark: z.string().nullable().optional(),
+  // Carres (28 Dec 2026): the logistics company is assigned on its own, before any lorry or driver is known.
+  logisticCompany: z.string().max(60).nullable().optional(),
+  logisticChangeReason: z.string().max(300).nullable().optional(),
   amendReason: z.string().nullable().optional(),  // preset reason or free text
   // Amendment dates — the customer's ORIGINAL customer_delivery_date is NEVER
   // edited here; only the amendment columns are.
@@ -81,6 +84,8 @@ export const SO_FIELD_COLS: Record<string, string> = {
   deliveryMessageStatus: 'delivery_message_status',
   disposalRequest: 'disposal_request',
   dpRemark: 'dp_remark',
+  logisticCompany: 'logistic_company',
+  logisticChangeReason: 'logistic_change_reason',
   amendReason: 'amend_reason',
   // Amendment dates — NEVER customer_delivery_date (the original).
   amendDateFromCustomer: 'amend_date_from_customer',

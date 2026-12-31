@@ -102,8 +102,8 @@ describe('Record journal', () => {
   test('opens on the line’s day with the bank’s leg fixed — Cr the bank for money out — and the other side ready for its account', () => {
     draw();
     expect(screen.getByText('Record journal')).toBeTruthy();
-    expect(screen.getByText(/Bank line 12 · 2026\/10\/23 · Out 25\.00/)).toBeTruthy();
-    expect(screen.getByLabelText('Date').textContent).toBe('2026/10/23');
+    expect(screen.getByText(/Bank line 12 · 23 Oct, Fri · Out 25\.00/)).toBeTruthy();
+    expect(screen.getByLabelText('Date').textContent).toBe('23 Oct, Fri');
     expect(screen.getByLabelText("The bank's leg").textContent).toContain('310-0010 — MAYBANK 5144');
     expect(screen.getByLabelText('Bank credit').textContent).toBe('25.00');
     expect(screen.getByLabelText('Bank debit').textContent).toBe('');

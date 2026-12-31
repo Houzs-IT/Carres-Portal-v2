@@ -154,9 +154,7 @@ const lastBody = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.at(-1)![0] as u
 describe('the page in the design’s order and words', () => {
   test('Finance · Setup / Recon setup, and the sections top to bottom', () => {
     draw();
-    expect(screen.getByText('Finance · Setup')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Recon setup' })).toBeTruthy();
-    expect(screen.getByText('Merchants, banks, statements and voucher numbers')).toBeTruthy();
     const order = [...document.querySelectorAll('section[aria-label]')].map((s) => s.getAttribute('aria-label'));
     expect(order).toEqual(['Merchants', 'Banks', 'Voucher numbering', 'Default bank', 'Bank statements', 'Bank recognition rules']);
   });

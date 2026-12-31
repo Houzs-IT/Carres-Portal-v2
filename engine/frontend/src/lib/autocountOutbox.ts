@@ -72,7 +72,7 @@ import { useCallback, useState } from "react";
 
 import { api } from "../api/client";
 import { useQuery } from "../hooks/useQuery";
-import { fmtDateTime } from "../vendor/shared/format";
+import { fmtDateTimeData as fmtDateTime } from "../vendor/shared/format";
 /* THE ARCHIVE HALF, in its own file for the 2,000-line cap and nothing else —
    the same reason autocountRegister.ts is separate. One layer, three files. */
 import {

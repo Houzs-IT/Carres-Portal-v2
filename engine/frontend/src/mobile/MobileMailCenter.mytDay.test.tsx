@@ -56,6 +56,6 @@ describe("phone inbox row time judges today by the Malaysian day", () => {
 
   it("23:30 on the 8th (Malaysia) shows its date", async () => {
     await mount("2026-11-08T15:30:00Z");
-    expect(screen.getByText("2026/11/08")).toBeTruthy();
+    expect(screen.getByText("8 Nov, Sun")).toBeTruthy();
   });
 });

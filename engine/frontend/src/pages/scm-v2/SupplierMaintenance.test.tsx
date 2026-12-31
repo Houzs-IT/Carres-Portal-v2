@@ -119,7 +119,7 @@ describe('the pop-out', () => {
     expect(d.getByText('PV-2609-001').getAttribute('href')).toBe('/scm/payment-vouchers/pv-1');
     /* A foreign-currency bill reads in its own currency; the dates year-first. */
     expect(d.getByText('USD 500.00')).toBeTruthy();
-    expect(d.getByText('2026/10/20')).toBeTruthy();
+    expect(d.getByText('20 Oct, Tue')).toBeTruthy();
     /* A credit note is not a link (it has no page here). */
     expect(d.getByText('HC-SCN-2609-001').closest('a')).toBeNull();
     /* The voucher's state in Money out's words. */

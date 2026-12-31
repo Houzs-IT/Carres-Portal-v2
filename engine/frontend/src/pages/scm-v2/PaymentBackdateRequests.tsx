@@ -130,14 +130,8 @@ export const PaymentBackdateRequests = () => {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Approval inbox"
+      <PageHeader dense
         title="Payment Backdate Requests"
-        description={
-          q.isLoading
-            ? 'Loading requests…'
-            : `${openCount} waiting — payments whose slip date is more than 14 days old; approving records the payment on its Sales Order`
-        }
       />
 
       <div className="space-y-4">

@@ -313,7 +313,7 @@ describe('the Event Commission tab', () => {
     expect(screen.getByText('Orders opened in the range (SO date)')).toBeTruthy();
     expect(screen.queryByText('Total sales')).toBeNull();
     const row = cellsOf(rowOf(tables()[0]!, 'HC-SO-2610-010'));
-    for (const t of ['2026/10/01', 'ZANOTTI', 'BIGHOME', 'SUNWAY PYRAMID', 'Jason', '36.4%', '130.00']) expect(row).toContain(t);
+    for (const t of ['1 Oct, Thu', 'ZANOTTI', 'BIGHOME', 'SUNWAY PYRAMID', 'Jason', '36.4%', '130.00']) expect(row).toContain(t);
     expect(screen.getByText(/No earlier order reached 30% or was cancelled in this range/)).toBeTruthy();
     expect(screen.getByText('No upsale or drop sale on an earlier order in this range.')).toBeTruthy();
   });

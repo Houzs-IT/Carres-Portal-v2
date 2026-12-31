@@ -40,7 +40,7 @@ describe('the never-booked state', () => {
     expect(screen.getByText('none, ever')).toBeTruthy();
     expect(screen.getByText('RM 403,593.50')).toBeTruthy();
     expect(screen.getByText('171 payments were recorded and none ever reached the books')).toBeTruthy();
-    expect(screen.getByText(/171 were recorded between 2026\/06\/11 and 2026\/09\/06/)).toBeTruthy();
+    expect(screen.getByText(/171 were recorded between 11 Jun, Thu and 6 Sep, Sun/)).toBeTruthy();
 
     fireEvent.click(screen.getByText('Why? (dry run)'));
     await waitFor(() => expect(mockedFetch).toHaveBeenCalledWith('/accounting/backfill/customer-payments', {
@@ -65,8 +65,8 @@ describe('the never-booked state', () => {
       { source: 'SOPAY', id: 'p3', docNo: 'SO-3', paidOn: '2026-08-05', amountSen: 12345, method: 'cash' },
     ] });
     expect(screen.getByText('1 not in the books')).toBeTruthy();
-    expect(screen.getByText('1 payment since 2026/08/01 did not')).toBeTruthy();
-    expect(screen.getByText(/Counting from 2026\/08\/01, the first day this company booked a payment/)).toBeTruthy();
+    expect(screen.getByText('1 payment since 1 Aug, Sat did not')).toBeTruthy();
+    expect(screen.getByText(/Counting from 1 Aug, Sat, the first day this company booked a payment/)).toBeTruthy();
     expect(screen.getByText('Why? (dry run)')).toBeTruthy();
   });
 

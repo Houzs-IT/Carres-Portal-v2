@@ -13,3 +13,10 @@
 html.carres-embedded .tracking-brand.text-accent {
   color: #4B5563;
 }
+
+/* Carres (owner 2026-12-14 "IN_PRODUCTION reads In Production", every page 24 Dec 2026): status words in normal
+   case, as on the order page — no capitals, no letter spacing. */
+html.carres-embedded [data-badge-tone] {
+  text-transform: none;
+  letter-spacing: 0;
+}

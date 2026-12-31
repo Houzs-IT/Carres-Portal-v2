@@ -136,7 +136,7 @@ export const MerchantRecon = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Finance · Bank & cards" title="Merchant reports" />
+      <PageHeader dense title="Merchant reports" />
       <div className={top.top}>
         <div className={top.headRow}>
           <span className={top.grow} />

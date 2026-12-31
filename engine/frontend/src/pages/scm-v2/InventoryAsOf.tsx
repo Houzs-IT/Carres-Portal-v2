@@ -16,6 +16,7 @@ import { fmtSen, fmtQty } from '@2990s/shared';
 import { authedFetch } from '../../vendor/scm/lib/authed-fetch';
 import { DateField } from '../../vendor/scm/components/DateField';
 import { StatCard } from '../../components/StatCard';
+import { CarresSummary } from "../../carres/summarySlot";
 import { DataTable, type Column } from '../../components/DataTable';
 import styles from './Inventory.module.css';
 import { mfgCategoryLabel } from '../../vendor/shared/product-categories';
@@ -98,11 +99,11 @@ const AsOfView = ({ asOf, category, search }: { asOf: string; category: string; 
 
   return (
     <>
-      <div className={STAT_GRID}>
+      <CarresSummary /* Carres (owner 2026-12-23): figures behind the Summary button */>
         <StatCard label={`Qty as of ${asOf}`} value={fmtQty(shownQty)} />
         <StatCard label={`Value as of ${asOf}`} value={fmtSen(shownValue)} />
         <StatCard label="Products" value={String(onScreen.length)} />
-      </div>
+      </CarresSummary>
       <div style={{ margin: 'var(--space-2) 0', display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
         {subtotals.map((s) => (
           <span key={s.category} className={styles.chip} data-active={category === s.category}>

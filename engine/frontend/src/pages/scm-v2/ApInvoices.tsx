@@ -452,8 +452,7 @@ export const ApInvoices = ({ docKind }: { docKind?: 'DN' } = {}) => {
 
   return (
     <div className="space-y-4">
-      {!debitNotes && <PageHeader
-        eyebrow="Finance · Money out"
+      {!debitNotes && <PageHeader dense
         title="Supplier bills"
         actions={canCreate || canPost || canCancel ? (
           <span style={{ display: 'inline-flex', gap: 'var(--space-2)', alignItems: 'center', flexWrap: 'wrap' }}>

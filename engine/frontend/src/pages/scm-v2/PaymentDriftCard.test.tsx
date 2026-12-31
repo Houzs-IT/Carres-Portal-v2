@@ -51,8 +51,8 @@ describe('the payment-drift row', () => {
   test('a method change is named in words the owner uses', () => {
     draw({ rows: [row({ fields: ['method'], paymentMethod: 'merchant', entryMethod: 'cash', paymentAmountSen: 150_000 })], scanned: 12, ok: false });
     expect(screen.getByText('how it was paid')).toBeTruthy();
-    expect(screen.getByText(/2026\/09\/01 · merchant/)).toBeTruthy();
-    expect(screen.getByText(/2026\/09\/01 · cash/)).toBeTruthy();
+    expect(screen.getByText(/1 Sep, Tue · merchant/)).toBeTruthy();
+    expect(screen.getByText(/1 Sep, Tue · cash/)).toBeTruthy();
   });
 
   test('an entry whose method could not be read says so, rather than naming one', () => {

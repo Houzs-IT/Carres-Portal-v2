@@ -61,7 +61,7 @@ describe('TodoCalendar', () => {
   test('choosing a day shows its list; a bill opens its own document', async () => {
     renderCal();
     await screen.findByText('Kian bill');
-    fireEvent.click(screen.getByRole('button', { name: '2026/11/05' }));
+    fireEvent.click(screen.getByRole('button', { name: '5 Nov, Thu' }));
     const day = screen.getByLabelText('Chosen day');
     expect(within(day).getByText('Kian Furniture · pay bill')).toBeTruthy();
     expect(within(day).getByRole('button', { name: 'Open' })).toBeTruthy();
@@ -71,7 +71,7 @@ describe('TodoCalendar', () => {
     renderCal();
     const chip = await screen.findByText('Call Kian');
     fireEvent.dragStart(chip, { dataTransfer: { effectAllowed: '' } });
-    const target = screen.getByRole('button', { name: '2026/11/09' });
+    const target = screen.getByRole('button', { name: '9 Nov, Mon' });
     fireEvent.dragOver(target);
     fireEvent.drop(target);
     await waitFor(() => expect(mockedFetch).toHaveBeenCalledWith('/accounting/todo/tasks/t1/move', expect.objectContaining({ method: 'POST' })));
@@ -90,7 +90,7 @@ describe('TodoCalendar', () => {
 /* A supplier bill dragged to another day moves its planned payment date (the redesign, step 7). */
 describe('TodoCalendar — planning a bill', () => {
   const BILL = ev({ key: 'bill:HCAPI-2611-001', day: '2026-11-05', kind: 'pay', label: 'Kian Furniture · pay bill', short: 'Kian bill',
-    detail: 'Supplier due 2026/11/05 · HCAPI-2611-001', amountSen: 1_929_000, to: '/scm/ap-invoices/1',
+    detail: 'Supplier due 5 Nov, Thu · HCAPI-2611-001', amountSen: 1_929_000, to: '/scm/ap-invoices/1',
     bill: { kind: 'API', id: '1', no: 'HCAPI-2611-001', due: '2026-11-05', planned: null } });
 
   test('dropped on a later day, the plan moves there; on a past day nothing is asked', async () => {
@@ -98,12 +98,12 @@ describe('TodoCalendar — planning a bill', () => {
     renderCal();
     const chip = await screen.findByText('Kian bill');
     fireEvent.dragStart(chip, { dataTransfer: { effectAllowed: '' } });
-    const past = screen.getByRole('button', { name: '2026/11/01' });
+    const past = screen.getByRole('button', { name: '1 Nov, Sun' });
     fireEvent.dragOver(past);
     fireEvent.drop(past);
     expect(mockedFetch.mock.calls.some(([p]) => p === '/ap-invoices/plans')).toBe(false);
     fireEvent.dragStart(await screen.findByText('Kian bill'), { dataTransfer: { effectAllowed: '' } });
-    const later = screen.getByRole('button', { name: '2026/11/12' });
+    const later = screen.getByRole('button', { name: '12 Nov, Thu' });
     fireEvent.dragOver(later);
     fireEvent.drop(later);
     await waitFor(() => expect(mockedFetch).toHaveBeenCalledWith('/ap-invoices/plans', expect.objectContaining({ method: 'PUT' })));

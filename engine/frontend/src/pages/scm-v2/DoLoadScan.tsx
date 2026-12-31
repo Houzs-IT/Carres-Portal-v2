@@ -113,7 +113,7 @@ export const DoLoadScan = () => {
 
   return (
     <div className="mx-auto w-full max-w-md space-y-4 p-4">
-      <PageHeader eyebrow="Delivery" title="Scan delivery order" />
+      <PageHeader dense title="Scan delivery order" />
       {detailQ.isLoading && (
         <div className="flex items-center gap-2 rounded-md border border-line bg-surface px-4 py-6 text-sm">
           <Loader2 size={16} className="animate-spin" /> Loading the delivery order…

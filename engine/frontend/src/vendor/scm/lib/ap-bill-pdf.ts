@@ -16,7 +16,7 @@
 // files, as ONE file.
 // ----------------------------------------------------------------------------
 
-import { fmtDateTime } from '@2990s/shared';
+import { fmtDateTimeData as fmtDateTime } from '@2990s/shared';
 import { docPageLabel,
   COMPANY, DOC_TABLE_HEAD_STYLES, DOC_TABLE_STYLES, amountInWordsMyr, drawHeader, ensurePdfCjkFont,
   fmtDocDate, fmtRm,

@@ -89,10 +89,8 @@ export const Currencies = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        eyebrow="Finance · Setup"
+      <PageHeader dense
         title="Currencies"
-        description="The currency master and each currency’s rate to MYR"
         actions={
           <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
             <Plus {...ICON} />

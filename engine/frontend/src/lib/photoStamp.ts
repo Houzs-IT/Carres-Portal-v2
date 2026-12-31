@@ -12,7 +12,7 @@
    The stamped image is what goes into the normal upload pipeline
    (imagePipeline.ts via uploadFieldPhoto), which still does the compression.
    A file the browser cannot draw goes up unstamped rather than not at all. */
-import { fmtDateTime } from "@2990s/shared";
+import { fmtDateTimeData as fmtDateTime } from "@2990s/shared";
 import { correlatedFetch } from "./requestCorrelation";
 
 export type StampClock = { at: Date; source: "server" | "device" };
