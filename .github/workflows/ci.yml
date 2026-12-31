@@ -59,6 +59,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - name: Author approval rule
+        run: node --test .github/scripts/author-approval.test.mjs
       - name: Validate migration law (never applies migrations)
         run: pnpm ci:migrations
       - name: Design and governance guards

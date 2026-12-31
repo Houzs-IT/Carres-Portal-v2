@@ -923,6 +923,9 @@ timeout.** Run twice before calling anything a regression.
 
 ## 8 · Git
 
+- **`author-approval` on a PR** (`.github/workflows/author-approval.yml`): red while a PR opened by the gated account lacks
+  another person's approval of its latest commit, green for every other author. It blocks a merge only once the
+  `main needs review` ruleset requires it.
 - Default branch `main`, always deployable. Feature branches, **no direct commits to main
   during phase work.** Conventional Commits.
 - **After a rebase or merge, check you did not silently eat somebody else's record:**
