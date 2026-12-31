@@ -1,2 +1,2 @@
-# Changes to CI and deploy workflows need this owner's review.
-/.github/workflows/ @hookka-dev
+# Changes to CI and deploy workflows, the scripts they trust, and this file need this owner's review.
+/.github/ @hookka-dev
