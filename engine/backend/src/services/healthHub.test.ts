@@ -1,25 +1,30 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../types";
 import type { JobRow, QueueRow } from "./healthMeasures";
 
 // No database in the light suite: getDb throws, so the measuring side reports
 // every part as "could not be checked", which is itself the behaviour under test.
-vi.mock("../db/client", () => ({
-  getDb: () => {
+const { getDb } = vi.hoisted(() => ({
+  getDb: vi.fn((): unknown => {
     throw new Error("no database in tests");
-  },
+  }),
 }));
+vi.mock("../db/client", () => ({ getDb }));
 
 const {
   HEALTH_HUB_JOB,
   aiCheck,
   aiFailureReason,
   buildHealthReport,
+  dbSizeCheck,
   emailCheck,
   healthProblems,
   jobsCheck,
   queuesCheck,
   sendHealthReportToHub,
+  trafficCheck,
 } = await import("./healthHub");
 const { hubTarget } = await import("./itHub");
 
@@ -173,6 +178,32 @@ describe("aiFailureReason", () => {
   });
 });
 
+describe("dbSizeCheck", () => {
+  const GB = 1024 ** 3;
+
+  it("reports the size and warns from 6 GB, naming the 8 GB the disk stops at", () => {
+    expect(dbSizeCheck(1.5 * GB)).toMatchObject({ key: "db_size", status: "ok", value: "1.50 GB" });
+    expect(dbSizeCheck(6 * GB - 1).status).toBe("ok");
+    expect(dbSizeCheck(6 * GB).status).toBe("warning");
+    expect(dbSizeCheck(1.5 * GB).summary).toContain("8 GB");
+    expect(dbSizeCheck(6 * GB).summary).toContain("8 GB");
+  });
+});
+
+describe("trafficCheck", () => {
+  const none = { sales_orders: 0, delivery_orders: 0, purchase_orders: 0, goods_receipts: 0, sales_invoices: 0 };
+
+  it("totals the documents and never warns", () => {
+    expect(trafficCheck({ ...none, sales_orders: 3, goods_receipts: 2 })).toMatchObject({
+      key: "traffic",
+      status: "ok",
+      value: "5",
+      summary: "5 documents created in 24h",
+    });
+    expect(trafficCheck(none)).toMatchObject({ status: "ok", value: "0", summary: "No supply chain documents created in 24h" });
+  });
+});
+
 describe("healthProblems", () => {
   it("merges failed AI calls and failed jobs, newest first, with secrets scrubbed", () => {
     const p = healthProblems(
@@ -222,7 +253,7 @@ describe("sendHealthReportToHub", () => {
     const fetchSpy = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchSpy);
     const r = await sendHealthReportToHub({ ...ENV_OK, RESEND_API_KEY: "x", ANTHROPIC_API_KEY: "y" } as Env, NOW);
-    expect(r).toEqual({ sent: true, ok: false, checks: 4 });
+    expect(r).toEqual({ sent: true, ok: false, checks: 6 });
     const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://hub.example/api/v1/sys/health");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer hub-key");
@@ -233,8 +264,29 @@ describe("sendHealthReportToHub", () => {
       "queues:critical",
       "jobs:critical",
       "ai:critical",
+      "db_size:warning",
+      "traffic:warning",
     ]);
     expect(JSON.stringify(body)).not.toContain("no database in tests");
+  });
+
+  it("puts the measured size and documents on their own cards", async () => {
+    const dialect = new PgDialect();
+    getDb.mockReturnValueOnce({
+      execute: async (query: SQL) => {
+        const text = dialect.sqlToQuery(query).sql;
+        if (text.includes("pg_database_size")) return [{ bytes: 1.5 * 1024 ** 3 }];
+        if (text.includes("scm.grns")) return [{ sales_orders: 3, delivery_orders: 0, purchase_orders: 0, goods_receipts: 2, sales_invoices: 0 }];
+        throw new Error("not under test");
+      },
+    });
+    const fetchSpy = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchSpy);
+    await sendHealthReportToHub(ENV_OK, NOW);
+    const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    const { checks } = JSON.parse(String(init.body)) as { checks: Array<{ key: string; value: string }> };
+    expect(checks.find((c) => c.key === "db_size")?.value).toBe("1.50 GB");
+    expect(checks.find((c) => c.key === "traffic")?.value).toBe("5");
   });
 
   it("throws when the hub refuses, so the job run records the failure", async () => {

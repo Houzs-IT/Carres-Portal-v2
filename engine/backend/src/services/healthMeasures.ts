@@ -208,6 +208,42 @@ export async function readQueues(db: DB): Promise<QueueRow[]> {
   );
 }
 
+/** Carres: the engine's disk grows by itself to 8 GB and stops there while the
+ *  Supabase spend cap is on. The IT hub warns every system at the same 6 GB. */
+export const DB_DISK_MAX_GB = 8;
+export const DB_SIZE_WARNING_GB = 6;
+export const GB = 1024 ** 3;
+
+/** Carres: one verdict for the System Health page and the hub report. */
+export const dbSizeVerdict = (bytes: number): Verdict => (bytes >= DB_SIZE_WARNING_GB * GB ? "warning" : "ok");
+
+/** Carres: size of the engine's own database, in bytes. */
+export async function readDatabaseBytes(db: DB): Promise<number> {
+  const [r] = await db.execute<{ bytes: number }>(sql`SELECT pg_database_size(current_database())::float8 AS bytes`);
+  return Number(r!.bytes);
+}
+
+export interface DocumentCounts {
+  sales_orders: number;
+  delivery_orders: number;
+  purchase_orders: number;
+  goods_receipts: number;
+  sales_invoices: number;
+}
+
+/** Carres: stands in for load, since requests served are not stored anywhere the
+ *  engine can read. */
+export async function readDocuments24h(db: DB): Promise<DocumentCounts> {
+  // company-scope: system-wide IT health counts, no row data returned.
+  const [r] = await db.execute<Record<keyof DocumentCounts, number>>(sql`
+    SELECT (SELECT count(*) FROM scm.mfg_sales_orders WHERE created_at > now() - interval '24 hours')::int AS sales_orders,
+           (SELECT count(*) FROM scm.delivery_orders WHERE created_at > now() - interval '24 hours')::int AS delivery_orders,
+           (SELECT count(*) FROM scm.purchase_orders WHERE created_at > now() - interval '24 hours')::int AS purchase_orders,
+           (SELECT count(*) FROM scm.grns WHERE created_at > now() - interval '24 hours')::int AS goods_receipts,
+           (SELECT count(*) FROM scm.sales_invoices WHERE created_at > now() - interval '24 hours')::int AS sales_invoices`);
+  return r!;
+}
+
 /** The "AI (Anthropic)" row of GET /services: system-wide aggregates plus one
  *  error string, which the caller scrubs. */
 export function aiServiceQuery(cutoffIso: string): SQL {
