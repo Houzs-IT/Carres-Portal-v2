@@ -21,6 +21,9 @@ export const IDLE_MS = 10 * 60_000;
 export const MIN_LOAD_AGE_MS = 2 * 60 * 60_000;
 export const LATER_MS = 30 * 60_000;
 export const SAVE_SETTLE_MS = 10_000;
+/** A save still unanswered after this long is no longer waited for. Longer than
+ *  a big upload on a weak phone line. */
+export const SAVE_LIMIT_MS = 30 * 60_000;
 export const IDLE_TICK_MS = 15_000;
 export const TRIED_KEY = "carres:version-tried";
 /** An engine frame that has not answered by now counts as busy. */
@@ -32,6 +35,21 @@ let screenTouched = false;
 let saving = 0;
 let savedAt = 0;
 let activeAt = Date.now();
+
+/** A save or upload is on its way; call the result when it has answered. */
+function trackSave(): () => void {
+  let open = true;
+  saving += 1;
+  const answered = () => {
+    if (!open) return;
+    open = false;
+    window.clearTimeout(limit);
+    saving = Math.max(0, saving - 1);
+    savedAt = Date.now();
+  };
+  const limit = window.setTimeout(answered, SAVE_LIMIT_MS);
+  return answered;
+}
 
 /** A screen says it holds something a reload would lose (kept in memory only). */
 export function holdBusy(): () => void {
@@ -62,6 +80,10 @@ function isEmptyField(el: Element): boolean {
 export type Moment = "leave" | "return" | "idle" | "refresh";
 
 const frames = new Map<HTMLIFrameElement, string>();
+/** A newer version the engine frame says it has, and whether it will load it by itself. */
+export type FrameVersion = { byItself: boolean };
+const frameVersions = new Map<HTMLIFrameElement, FrameVersion>();
+const versionListeners = new Set<() => void>();
 let questions = 0;
 
 /** The engine frame on screen and the one origin it may answer from. The portal
@@ -70,6 +92,28 @@ export function watchEngineFrame(frame: HTMLIFrameElement, origin: string): () =
   frames.set(frame, origin);
   return () => {
     frames.delete(frame);
+    if (frameVersions.delete(frame)) versionListeners.forEach((tell) => tell());
+  };
+}
+
+/** Inside the portal the engine shows no bar of its own: it says here that it
+ *  has a newer version ({ type: "carres:version" }, engine NewVersionBanner). */
+export function onFrameVersion(tell: (version: FrameVersion | null) => void): () => void {
+  const changed = () => tell([...frameVersions.values()][0] ?? null);
+  const onMessage = (e: MessageEvent) => {
+    const d = e.data as { type?: unknown; version?: unknown; byItself?: unknown } | null;
+    if (d?.type !== "carres:version") return;
+    const from = [...frames].find(([frame, origin]) => e.origin === origin && e.source === frame.contentWindow);
+    if (!from) return;
+    if (typeof d.version === "string") frameVersions.set(from[0], { byItself: d.byItself === true });
+    else frameVersions.delete(from[0]);
+    changed();
+  };
+  versionListeners.add(changed);
+  window.addEventListener("message", onMessage);
+  return () => {
+    versionListeners.delete(changed);
+    window.removeEventListener("message", onMessage);
   };
 }
 
@@ -160,12 +204,11 @@ export function installBusyWatch(): () => void {
   const counted: typeof window.fetch = async (input, init) => {
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
     if (method === "GET" || method === "HEAD") return original(input, init);
-    saving += 1;
+    const answered = trackSave();
     try {
       return await original(input, init);
     } finally {
-      saving -= 1;
-      savedAt = Date.now();
+      answered();
     }
   };
   window.fetch = counted;
@@ -175,6 +218,7 @@ export function installBusyWatch(): () => void {
     if (window.fetch === counted) window.fetch = original;
     holds.clear();
     frames.clear();
+    frameVersions.clear();
     touched.clear();
     screenTouched = false;
     saving = 0;
@@ -188,6 +232,15 @@ function typedFieldOnScreen(): boolean {
     touched.delete(el);
   }
   return false;
+}
+
+// A dialog kept in the page but not displayed is not open.
+function isShown(el: Element): boolean {
+  if (el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+  for (let node: Element | null = el; node; node = node.parentElement) {
+    if (getComputedStyle(node).display === "none") return false;
+  }
+  return true;
 }
 
 // A frame is another site we cannot look into; the engine's own is asked instead.
@@ -206,7 +259,7 @@ export function isBusy(): boolean {
   if (document.activeElement?.matches(FIELD)) return true;
   // A video is a camera or a playback.
   if (document.querySelector("video")) return true;
-  return [...document.querySelectorAll(DIALOG)].some((el) => !el.closest('[hidden], [aria-hidden="true"], [inert]'));
+  return [...document.querySelectorAll(DIALOG)].some(isShown);
 }
 
 export function loadIsOldEnough(): boolean {

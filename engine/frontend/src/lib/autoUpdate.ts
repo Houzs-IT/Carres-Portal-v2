@@ -21,10 +21,14 @@ export const IDLE_MS = 10 * 60_000;
 export const MIN_LOAD_AGE_MS = 2 * 60 * 60_000;
 export const LATER_MS = 30 * 60_000;
 export const SAVE_SETTLE_MS = 10_000;
+/** A save still unanswered after this long is no longer waited for. Longer than
+ *  a big upload on a weak phone line. */
+export const SAVE_LIMIT_MS = 30 * 60_000;
 export const IDLE_TICK_MS = 15_000;
 export const TRIED_KEY = "carres:version-tried";
 
 const holds = new Set<symbol>();
+const screenHolds = new Set<symbol>();
 const touched = new Set<Element>();
 let screenTouched = false;
 let saving = 0;
@@ -33,21 +37,37 @@ let activeAt = Date.now();
 
 /** A screen says it holds something a reload would lose (kept in memory only). */
 export function holdBusy(): () => void {
+  return hold(holds);
+}
+
+/** The screen on show is kept in memory only, so no version loads by itself over
+ *  it. Nothing on it would be lost: Refresh now and a missing page file go ahead. */
+export function holdScreen(): () => void {
+  return hold(screenHolds);
+}
+
+function hold(set: Set<symbol>): () => void {
   const token = Symbol("busy");
-  holds.add(token);
+  set.add(token);
   return () => {
-    holds.delete(token);
+    set.delete(token);
   };
 }
 
 /** A save or upload is on its way; call the result when it has answered.
  *  Counted where every API call passes (lib/requestCorrelation). */
 export function trackSave(): () => void {
+  let open = true;
   saving += 1;
-  return () => {
+  const answered = () => {
+    if (!open) return;
+    open = false;
+    clearTimeout(limit);
     saving = Math.max(0, saving - 1);
     savedAt = Date.now();
   };
+  const limit = setTimeout(answered, SAVE_LIMIT_MS);
+  return answered;
 }
 
 /** The screen changed in memory, with the address unchanged (the phone app).
@@ -119,6 +139,7 @@ export function installBusyWatch(): () => void {
   return () => {
     for (const [type, fn] of listeners) document.removeEventListener(type, fn, { capture: true });
     holds.clear();
+    screenHolds.clear();
     touched.clear();
     screenTouched = false;
     saving = 0;
@@ -147,15 +168,24 @@ export function workOnScreen(): boolean {
   );
 }
 
+// A dialog kept in the page but not displayed is not open.
+function isShown(el: Element): boolean {
+  if (el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+  for (let node: Element | null = el; node; node = node.parentElement) {
+    if (getComputedStyle(node).display === "none") return false;
+  }
+  return true;
+}
+
 // Busy apart from the touched flag: what still counts when the person is leaving the page.
 function busyLeaving(): boolean {
   // The repository's own registries: unsaved holders, editor addresses, the leave guard.
-  if (workOnScreen() || hasUnsavedWork(window.location)) return true;
+  if (workOnScreen() || screenHolds.size > 0 || hasUnsavedWork(window.location)) return true;
   if (Date.now() - savedAt < SAVE_SETTLE_MS) return true;
   if (document.activeElement?.matches(FIELD)) return true;
   // A frame is another site we cannot look into; a video is a camera or a playback.
   if (document.querySelector("iframe, video")) return true;
-  return [...document.querySelectorAll(DIALOG)].some((el) => !el.closest('[hidden], [aria-hidden="true"], [inert]'));
+  return [...document.querySelectorAll(DIALOG)].some(isShown);
 }
 
 export function isBusy(): boolean {

@@ -50,6 +50,7 @@ import {
   useT,
 } from "./mobileI18n";
 import { useItSupportUnread, useMeetingsUnread } from "../hooks/useAmendmentApprovals";
+import { useSubScreen } from "./reloadResume";
 import "./mobile.css";
 
 /* ------------------------------------------------------------------ *
@@ -196,6 +197,7 @@ export function MobileProfile({ onLogout, orgItems, onOpenOrg }: {
   onOpenOrg?: (to: string, label: string) => void;
 }) {
   const [screen, setScreen] = useState<Screen>("home");
+  useSubScreen(screen === "home");
   const { user, reload } = useAuth();
   const confirm = useConfirm();
   const browserNotificationsEnabled = useBrowserNotificationPreference();

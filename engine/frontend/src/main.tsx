@@ -309,14 +309,15 @@ function RootApp() {
   }
   return (
     <AuthProvider>
-      <AuthGate>
-        <App />
-      </AuthGate>
       {/* OUTSIDE AuthGate, not inside App: AuthGate renders MobileApp INSTEAD of
           App, so the banner mounted in App() covered the desktop shell only and
           all 28 lazy mobile screens got no deploy warning whatsoever. One mount
-          here covers both surfaces. */}
+          here covers both surfaces. First in the page: on a phone it takes its
+          own room above the app. */}
       <NewVersionBanner />
+      <AuthGate>
+        <App />
+      </AuthGate>
     </AuthProvider>
   );
 }

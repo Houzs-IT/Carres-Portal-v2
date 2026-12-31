@@ -92,7 +92,7 @@ export default function OperationApp() {
 
   return (
     <div
-      className="grid h-screen bg-background text-c-body"
+      className="grid h-screen bg-background text-c-body max-md:h-[calc(100vh-var(--version-bar-h,0px))]"
       style={{ gridTemplateColumns: phone ? "minmax(0, 1fr)" : "auto minmax(0, 1fr)" }}
     >
       {phone ? (

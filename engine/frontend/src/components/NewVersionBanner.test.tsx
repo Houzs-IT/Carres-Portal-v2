@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { useVersionCheck } = vi.hoisted(() => ({
-  useVersionCheck: vi.fn(() => ({ updateReady: false })),
+  useVersionCheck: vi.fn((): { updateReady: boolean; latest?: string } => ({ updateReady: false })),
 }));
 vi.mock("../hooks/useVersionCheck", () => ({ useVersionCheck }));
 vi.mock("../lib/errorReporter", () => ({ reportClientError: vi.fn() }));
@@ -14,9 +14,9 @@ const src = (p: string) => readFileSync(join(process.cwd(), "src", p), "utf8");
 
 /** Fresh module graph per test: lib/staleBuild's failure flag is a module-level
  *  latch, so one test tripping it would decide every later one. */
-async function mount({ updateReady }: { updateReady: boolean }) {
+async function mount({ updateReady, latest }: { updateReady: boolean; latest?: string }) {
   vi.resetModules();
-  useVersionCheck.mockReturnValue({ updateReady });
+  useVersionCheck.mockReturnValue({ updateReady, latest });
   const stale = await import("../lib/staleBuild");
   const { NewVersionBanner } = await import("./NewVersionBanner");
   const dispose = stale.installChunkFailureWatch();
@@ -93,38 +93,38 @@ describe("NewVersionBanner is mounted where BOTH surfaces see it", () => {
   });
 });
 
-describe("the mobile tab bar cannot be covered by the banner", () => {
-  /** The pill is position:fixed at z-100 and the mobile tab bar sits at z-30, so
-   *  an overlap is the pill sitting ON the tabs. The three numbers that decide
-   *  it live in two files; read them back rather than trusting a comment. */
-  function px(source: string, pattern: RegExp): number {
-    const m = source.match(pattern);
-    expect(m, `no match for ${pattern}`).toBeTruthy();
-    return Number(m![1]);
-  }
+describe("the bar cannot cover a button on a phone", () => {
+  it("sits in the page flow above the app, and pushes the phone app down", async () => {
+    const { dispose } = await mount({ updateReady: true });
+    const bar = screen.getByRole("status");
+    expect(bar.className).toContain("relative");
+    expect(bar.className).not.toMatch(/(^| )(fixed|absolute)( |$)/);
+    expect(src("main.tsx").indexOf("<NewVersionBanner />")).toBeLessThan(src("main.tsx").indexOf("<AuthGate>\n"));
+    expect(src("index.css")).toContain('.hz-m[style*="position: fixed"]');
+    expect(document.documentElement.style.getPropertyValue("--version-bar-h")).not.toBe("");
+    dispose();
+  });
+});
 
-  it("clears the tab bar's real height at the breakpoint useIsMobile uses", () => {
-    const css = src("mobile/mobile.css");
-    const tabBarHeight = px(css, /\.hz-m \.tabbar \{[^}]*height: (\d+)px/);
-    const navWrapPadding = px(
-      css,
-      /\.hz-m \.navwrap \{[^}]*padding: 0 \d+px calc\(env\(safe-area-inset-bottom\) \+ (\d+)px\)/,
-    );
-    const bannerOffset = px(
-      src("components/NewVersionBanner.tsx"),
-      /bottom-\[calc\(env\(safe-area-inset-bottom\)\+(\d+)px\)\]/,
-    );
+describe("inside the portal only the portal's bar speaks", () => {
+  afterEach(() => {
+    cleanup();
+    vi.doUnmock("../carres/embed");
+  });
 
-    expect(bannerOffset).toBeGreaterThan(tabBarHeight + navWrapPadding);
-
-    // `lg` must stay the breakpoint useIsMobile flips at, or the desktop offset
-    // would apply on a viewport that is still rendering the mobile shell.
-    // Tailwind's stock `lg` is 1024px; the config must not have redefined it.
-    expect(src("components/NewVersionBanner.tsx")).toContain("lg:bottom-6");
-    expect(src("mobile/useIsMobile.ts")).toContain("breakpoint = 1024");
-    expect(readFileSync(join(process.cwd(), "tailwind.config.js"), "utf8")).not.toMatch(
-      /\bscreens\b/,
+  it("hides the ordinary bar, tells the portal, and keeps the failed-action message", async () => {
+    const posted = vi.spyOn(window.parent, "postMessage").mockImplementation(() => {});
+    vi.doMock("../carres/embed", () => ({ carresPortalOrigin: () => "https://portal.example.test" }));
+    const { dispose } = await mount({ updateReady: true, latest: "ccc" });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(posted).toHaveBeenCalledWith(
+      { type: "carres:version", version: "ccc", byItself: true },
+      "https://portal.example.test",
     );
+    dispatchPreloadError(CHUNK_GONE);
+    expect(screen.getByRole("status")).toBeTruthy();
+    dispose();
+    posted.mockRestore();
   });
 });
 

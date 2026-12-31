@@ -4,6 +4,9 @@ import {
   IDLE_MS,
   IDLE_TICK_MS,
   MIN_LOAD_AGE_MS,
+  SAVE_LIMIT_MS,
+  SAVE_SETTLE_MS,
+  trackSave,
   installBusyWatch,
   isBusy,
   startAutoUpdate,
@@ -198,5 +201,31 @@ describe("once the person has done something on this screen", () => {
     add("a", { href: "#top" }).click();
     later();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("waits that must end, and dialogs nobody sees", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("stops waiting for a save that never gets an answer", () => {
+    vi.useFakeTimers();
+    const off = installBusyWatch();
+    trackSave();
+    expect(workOnScreen()).toBe(true);
+    vi.advanceTimersByTime(SAVE_LIMIT_MS + SAVE_SETTLE_MS);
+    expect(isBusy()).toBe(false);
+    off();
+  });
+
+  it("does not count a dialog that is not displayed", () => {
+    const off = installBusyWatch();
+    const wrapper = document.body.appendChild(document.createElement("div"));
+    wrapper.style.display = "none";
+    wrapper.appendChild(document.createElement("div")).setAttribute("role", "dialog");
+    expect(isBusy()).toBe(false);
+    wrapper.style.display = "";
+    expect(isBusy()).toBe(true);
+    wrapper.remove();
+    off();
   });
 });

@@ -638,3 +638,11 @@
   .login-stage .panel { padding: 80px 28px; }
   .login-stage .panel-title { font-size: 44px; }
 }
+
+/* A phone with the newer-version bar above the app (components/NewVersionBar): the page shrinks by the bar, and its
+   two decorative fixed strips step aside so they lie over neither the bar nor the sign-in button. */
+@media (max-width: 767px) {
+  html:has([data-version-bar]) .login-stage :is(.chrome-top, .chrome-bot) { display: none; }
+  .login-stage { min-height: calc(100vh - var(--version-bar-h, 0px)); }
+  .login-stage .stage { height: calc(100vh - var(--version-bar-h, 0px)); }
+}

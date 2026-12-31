@@ -58,3 +58,18 @@ describe("the portal asking whether this frame is busy", () => {
     expect(answered()).toBe(true);
   });
 });
+
+describe("the portal about to reload around this frame", () => {
+  it("is told it is free only after the phone screen has been noted", async () => {
+    const { onBeforeManualReload } = await import("../lib/beforeManualReload");
+    const note = vi.fn();
+    const stop = onBeforeManualReload(note);
+    off = autoUpdate.installBusyWatch();
+    ask("return");
+    expect(note).toHaveBeenCalledTimes(1);
+    document.body.appendChild(document.createElement("button")).click();
+    ask("return");
+    expect(note).toHaveBeenCalledTimes(1);
+    stop();
+  });
+});

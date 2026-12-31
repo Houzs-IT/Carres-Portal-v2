@@ -7,6 +7,7 @@
 // its own bottom tabs and Menu, as in Houzs (carresPhone; owner 14 Nov 2026).
 import { tokenStore, passStore } from "../api/client";
 import { busyFor } from "../lib/autoUpdate";
+import { runBeforeManualReload } from "../lib/beforeManualReload";
 import "./embed.css";
 
 export const CARRES_EMBEDDED: boolean = (() => {
@@ -67,7 +68,10 @@ export function answerCarresBusy(): void {
   window.addEventListener("message", (e: MessageEvent) => {
     const d = e.data as { type?: string; id?: unknown; moment?: unknown } | null;
     if (!PORTAL.test(e.origin) || e.source !== window.parent || d?.type !== "carres:busy?") return;
-    window.parent.postMessage({ type: "carres:busy", id: d.id, busy: busyFor(d.moment) }, e.origin);
+    const busy = busyFor(d.moment);
+    // The portal may now reload around this frame: note the phone screen to come back to (mobile/reloadResume).
+    if (!busy) runBeforeManualReload();
+    window.parent.postMessage({ type: "carres:busy", id: d.id, busy }, e.origin);
   });
 }
 

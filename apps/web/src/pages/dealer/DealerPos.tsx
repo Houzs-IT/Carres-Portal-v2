@@ -1064,7 +1064,7 @@ export default function DealerPos({
 
   return (
     <div
-      className="pos-proto fixed inset-0 z-40 flex flex-col"
+      className="pos-proto fixed inset-0 z-40 flex flex-col max-md:top-[var(--version-bar-h,0px)]"
       style={{ background: "var(--pos-bg)" }}
     >
       {/* Top bar — prototype .pos-topbar (Loo's Claude Design 2026-07-04). */}

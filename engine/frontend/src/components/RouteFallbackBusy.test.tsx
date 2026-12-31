@@ -1,10 +1,11 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../lib/errorReporter", () => ({ reportClientError: vi.fn() }));
 
 import { holdLeaveGuard, resetLeaveGuardForTests } from "../lib/leaveGuard";
-import { trackSave } from "../lib/autoUpdate";
+import { busyFor, installBusyWatch, trackSave } from "../lib/autoUpdate";
+import { useReloadResume } from "../mobile/reloadResume";
 import { reportClientError } from "../lib/errorReporter";
 import { ChunkReloadBoundary } from "./RouteFallback";
 
@@ -36,5 +37,21 @@ describe("a missing page file while something is unsaved", () => {
     expect(sessionStorage.getItem("chunk-recovered-at")).toBeNull();
     expect(screen.getByRole("button")).toBeTruthy();
     expect(reportClientError).not.toHaveBeenCalled();
+  });
+});
+
+describe("a phone screen kept in memory, with nothing typed", () => {
+  it("still repairs a missing page file by itself, and has nothing to warn about", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    installBusyWatch()(); // forgets the upload the case above left open
+    renderHook(() => useReloadResume("service", true, "tab"));
+    expect(busyFor("refresh")).toBe(false);
+    render(
+      <ChunkReloadBoundary>
+        <Missing />
+      </ChunkReloadBoundary>,
+    );
+    await act(async () => {});
+    expect(sessionStorage.getItem("chunk-recovered-at")).not.toBeNull();
   });
 });

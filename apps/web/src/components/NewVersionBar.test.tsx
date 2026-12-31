@@ -80,3 +80,28 @@ describe("NewVersionBar", () => {
     frame.remove();
   });
 });
+
+describe("the engine page has the newer version", () => {
+  const SITE = "https://engine.example.test";
+  const tell = (frame: HTMLIFrameElement, data: object, origin = SITE) =>
+    act(async () => {
+      window.dispatchEvent(new MessageEvent("message", { origin, source: frame.contentWindow, data }));
+    });
+
+  it("shows the portal's one bar for it, and takes it away with the page", async () => {
+    check.mockResolvedValue({ state: "current" });
+    await mount();
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    let stop = () => {};
+    act(() => {
+      stop = watchEngineFrame(frame, SITE);
+    });
+    await tell(frame, { type: "carres:version", version: "ccc", byItself: true }, "https://other.example.test");
+    expect(screen.queryByRole("status")).toBeNull();
+    await tell(frame, { type: "carres:version", version: "ccc", byItself: true });
+    expect(screen.getByRole("status")).toHaveTextContent(`${VERSION_WORDS.ready} ${VERSION_WORDS.byItself}`);
+    act(() => stop());
+    expect(screen.queryByRole("status")).toBeNull();
+    frame.remove();
+  });
+});

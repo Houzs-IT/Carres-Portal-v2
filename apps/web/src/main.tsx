@@ -25,8 +25,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <ErrorBoundary variant="root">
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
-          <App />
+          {/* First in the page: on a phone it takes its own room above the app. */}
           <NewVersionBar />
+          <App />
         </BrowserRouter>
       </QueryClientProvider>
     </ErrorBoundary>

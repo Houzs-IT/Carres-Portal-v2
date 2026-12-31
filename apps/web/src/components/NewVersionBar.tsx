@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import Button from "@/components/kit/Button";
 import {
-  LATER_MS, VERSION_CHECK_MS, alreadyTried, couldLose, engineFrameBusy, hasEngineFrame, startAutoUpdate, type AutoUpdate,
+  LATER_MS, VERSION_CHECK_MS, alreadyTried, couldLose, engineFrameBusy, hasEngineFrame, onFrameVersion,
+  startAutoUpdate, type AutoUpdate, type FrameVersion,
 } from "@/lib/auto-update";
 import { checkForUpdate } from "@/lib/build-info";
 
@@ -24,6 +25,8 @@ export default function NewVersionBar({ reload = reloadPage }: { reload?: () => 
   const { pathname } = useLocation();
   const [latest, setLatest] = useState<string | null>(null);
   const [later, setLater] = useState(false);
+  const [engine, setEngine] = useState<FrameVersion | null>(null);
+  useEffect(() => onFrameVersion(setEngine), []);
   const auto = useRef<AutoUpdate | null>(null);
   const checkNow = useRef<() => void>(() => {});
   const shownPath = useRef(pathname);
@@ -67,7 +70,19 @@ export default function NewVersionBar({ reload = reloadPage }: { reload?: () => 
     return () => window.clearTimeout(timer);
   }, [later]);
 
-  if (!latest || later || PUBLIC_PAGE.test(pathname)) return null;
+  // Full-window screens start below the bar on a phone (they read this height).
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const measure = () =>
+      document.documentElement.style.setProperty("--version-bar-h", `${bar.current?.offsetHeight ?? 0}px`);
+    measure();
+    // Turning the phone rewraps the words.
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  });
+
+  if ((!latest && !engine) || later || PUBLIC_PAGE.test(pathname)) return null;
+  const byItself = latest ? !alreadyTried(latest) : !!engine?.byItself;
 
   const leave = (lose: boolean) => {
     if (lose && !window.confirm(VERSION_WORDS.confirm)) return;
@@ -81,14 +96,16 @@ export default function NewVersionBar({ reload = reloadPage }: { reload?: () => 
 
   return (
     <div
+      ref={bar}
       data-version-bar
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 left-1/2 z-50 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border border-c-btn-border bg-white px-3 py-2 text-body text-c-ink shadow-lg print:hidden"
+      /* On a phone it sits in the page flow above the app, so it covers no button. */
+      className="relative flex w-full flex-wrap items-center justify-center gap-2 border-b border-c-btn-border bg-white px-3 py-2 text-body text-c-ink print:hidden md:fixed md:bottom-20 md:left-1/2 md:z-50 md:w-max md:max-w-[calc(100vw-24px)] md:-translate-x-1/2 md:rounded-lg md:border md:shadow-lg"
     >
       <span>
         {VERSION_WORDS.ready}
-        {alreadyTried(latest) ? "" : ` ${VERSION_WORDS.byItself}`}
+        {byItself ? ` ${VERSION_WORDS.byItself}` : ""}
       </span>
       <Button
         variant="primary"

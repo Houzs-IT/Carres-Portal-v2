@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
 import { useDialogOptional } from "../hooks/useDialog";
 import { RefreshCw } from "lucide-react";
@@ -6,6 +6,7 @@ import { useVersionCheck } from "../hooks/useVersionCheck";
 import { chunkFailureSnapshot, subscribeChunkFailure } from "../lib/staleBuild";
 import { runBeforeManualReload } from "../lib/beforeManualReload";
 import { LATER_MS, alreadyTried, startAutoUpdate, workOnScreen, type AutoUpdate } from "../lib/autoUpdate";
+import { carresPortalOrigin } from "../carres/embed";
 import { allowNextUnload, confirmLeaving, leaveGuardActive } from "../lib/leaveGuard";
 
 export const REFRESH_CONFIRM = "Refresh now? Anything not saved on this screen will be lost.";
@@ -83,8 +84,27 @@ export function NewVersionBanner({ reload = reloadPage }: { reload?: () => void 
     return () => window.clearTimeout(timer);
   }, [later]);
 
+  // Inside the Carres portal the portal's bar is the one bar: it is told instead.
+  const portal = carresPortalOrigin();
+  useEffect(() => {
+    if (!portal) return;
+    const byItself = !!latest && !alreadyTried(latest);
+    window.parent.postMessage({ type: "carres:version", version: latest, byItself }, portal);
+  }, [portal, latest]);
+
+  // The phone app is fixed to the window: it starts below the bar (index.css).
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const measure = () =>
+      document.documentElement.style.setProperty("--version-bar-h", `${bar.current?.offsetHeight ?? 0}px`);
+    measure();
+    // Turning the phone rewraps the words.
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  });
+
   // A failed click is not put off: its way out stays on screen.
-  if (!chunkFailed && (!updateReady || later)) return null;
+  if (!chunkFailed && (portal || !updateReady || later)) return null;
 
   const refresh = async () => {
     if (leaveGuardActive()) {
@@ -100,29 +120,21 @@ export function NewVersionBanner({ reload = reloadPage }: { reload?: () => void 
 
   return (
     <div
+      ref={bar}
       data-version-bar
-      /* bottom offset: the mobile shell's tab bar is 58px tall inside a .navwrap
-         with 16px + safe-area of bottom padding (src/mobile/mobile.css), so at
-         the mobile breakpoint the pill has to clear ~74px or it lands on top of
-         the tabs. `lg` is 1024px, which is exactly useIsMobile()'s breakpoint —
-         above it the mobile shell never renders and the original bottom-6
-         applies. The arithmetic is pinned by a test in NewVersionBanner.test.tsx
-         that reads those two values back out of mobile.css. */
-      /* Wraps below `sm`, single-line above it. A phone leaves roughly 110px
-         between the dot and the Refresh button, so `truncate` cut the message to
-         "This tab is running an olde…" — measured in the browser at 375x812.
-         The desktop shell never saw that because the pill only ever mounted
-         there, where the sentence fits. */
-      className="fixed bottom-[calc(env(safe-area-inset-bottom)+90px)] left-1/2 z-[100] flex w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-2xl bg-ink px-4 py-2.5 text-[12.5px] text-white shadow-slab sm:w-auto sm:rounded-full sm:pl-[18px] sm:pr-3 lg:bottom-6"
+      /* Below `lg` (useIsMobile's breakpoint, the phone app) the bar sits in the
+         page flow above the app, so it covers no button; from `lg` up it floats
+         at the bottom. It wraps on a narrow phone. */
+      className="relative flex w-full flex-wrap items-center gap-3 bg-ink px-4 pb-2.5 pt-[calc(env(safe-area-inset-top)+10px)] text-[12.5px] text-white shadow-slab lg:fixed lg:bottom-6 lg:left-1/2 lg:z-[100] lg:w-auto lg:max-w-[calc(100vw-1.5rem)] lg:-translate-x-1/2 lg:flex-nowrap lg:rounded-full lg:py-2.5 lg:pl-[18px] lg:pr-3"
       role="status"
       aria-live="polite"
     >
       {/* breathing petrol dot */}
-      <span className="relative flex h-2 w-2 shrink-0">
+      <span className="relative hidden h-2 w-2 shrink-0 lg:flex">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
         <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
       </span>
-      <span className="min-w-0 leading-snug">
+      <span className="min-w-0 basis-full leading-snug lg:basis-auto">
         {chunkFailed ? "This tab is on an older version" : "A newer version is ready."}
         <span className="ml-1.5 text-ink-muted">
           {chunkFailed
