@@ -65,6 +65,8 @@ export const BROWSER_STORAGE_KEY_REGISTRY: readonly StorageKeyRegistration[] = [
   { id: "payment-retry-handoffs", classification: "DRAFT_UI", storage: ["localStorage"], keyFamily: "houzs:scm-handoff:v<version>:(so|si)PaymentRetry:u<user>:c<company>:<document>", matches: (key) => /^houzs:scm-handoff:v\d+:(?:so|si)PaymentRetry:u\d+:c\d+:.+$/.test(key) },
   { id: "scm-handoffs", classification: "TRANSIENT", storage: ["sessionStorage"], keyFamily: "houzs:scm-handoff:v<version>:<registered non-payment handoff>", matches: (key) => SCM_TRANSIENT_KEYS.has(key) },
   { id: "query-snapshots", classification: "CACHE", storage: ["localStorage"], keyFamily: "houzs-rq-snapshot:<build>:<session>:<company>", matches: prefix("houzs-rq-snapshot:") },
+  { id: "version-tried", classification: "TRANSIENT", storage: ["sessionStorage"], keyFamily: "carres:version-tried (the build this tab already reloaded itself for, so it never loops)", matches: exact("carres:version-tried") },
+  { id: "mobile-tab-resume", classification: "TRANSIENT", storage: ["sessionStorage"], keyFamily: "houzs-mobile-tab-resume (the phone app goes back to the Orders list after that reload)", matches: exact("houzs-mobile-tab-resume") },
   { id: "chunk-recovery", classification: "TRANSIENT", storage: ["sessionStorage"], keyFamily: "chunk-recovered-at", matches: exact("chunk-recovered-at") },
   { id: "chunk-action-reload", classification: "TRANSIENT", storage: ["sessionStorage"], keyFamily: "chunk-action-reload (cooldown for the print-action stale-chunk reload)", matches: exact("chunk-action-reload") },
   { id: "chunk-print-resume", classification: "TRANSIENT", storage: ["sessionStorage"], keyFamily: "chunk-print-resume (the print to reopen after that reload)", matches: exact("chunk-print-resume") },
@@ -225,6 +227,7 @@ export const PRODUCTION_STORAGE_CALLERS = [
   "hooks/useStickyFilters.ts",
   "lib/activeCompany.ts",
   "lib/authToken.ts",
+  "lib/autoUpdate.ts",
   "lib/browserNotificationPreference.ts",
   // chunk-action-reload + chunk-print-resume (sessionStorage, TRANSIENT): the
   // cooldown and the print to reopen after a stale-build reload.
@@ -256,6 +259,7 @@ export const PRODUCTION_STORAGE_CALLERS = [
   "lib/theme.ts",
   "lib/workspaceTabs.ts",
   "mobile/mobileI18n.ts",
+  "mobile/reloadResume.ts",
   "mobile/MobileSalesOrders.tsx",
   "mobile/useIsMobile.ts",
   "pages/MailCenter/mail-local.ts",

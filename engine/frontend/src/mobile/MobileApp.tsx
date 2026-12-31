@@ -23,6 +23,7 @@ import { AndroidInstallGuide } from "../components/AndroidInstallGuide";
 import { CARRES_EMBEDDED } from "../carres/embed";
 import { carresScreenPath, carresTabFor, useCarresMobileUrl } from "../carres/mobileUrl";
 import { CarresMenuRow } from "../carres/CarresMenuRow";
+import { useReloadResume, useResumedTab } from "./reloadResume";
 // Heavy mobile screens are lazy-loaded so the initial mobile chunk stays small
 // (desktop routes were already lazy — this closes the mobile gap that made the
 // first mobile paint download/parse a ~10k-line monolith). Rendered under the
@@ -727,9 +728,12 @@ function MobileAppInner() {
     allKnownDestinations,
   );
 
-  const [tab, setTab] = useState<Tab>(initialRoute.t === "tab" ? initialRoute.tab : firstTab);
+  // A newer version reloaded this tab: back to the tab that was on show.
+  const resumedTab = useResumedTab();
+  const [tab, setTab] = useState<Tab>(resumedTab ?? (initialRoute.t === "tab" ? initialRoute.tab : firstTab));
   const [menuOpen, setMenuOpen] = useState(false);
-  const [screen, setScreen] = useState<Screen>(() => initialScreenFor(initialRoute));
+  const [screen, setScreen] = useState<Screen>(() => (resumedTab ? { t: "tab" } : initialScreenFor(initialRoute)));
+  useReloadResume(tab, screen.t === "tab" && !menuOpen);
   /* The crash-reset key for the overlay boundaries. Mobile navigation lives in
      `screen`, never in the URL, so the desktop shell's pathname key is useless
      here — serialise the state itself, which is a small discriminated union. */

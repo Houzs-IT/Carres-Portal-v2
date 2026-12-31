@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useBusyHold } from "@/lib/use-busy-hold";
 import { Check } from "lucide-react";
 import type { OutletDto, StaffColorKey, StaffDto, StaffTierDto } from "@carres/shared";
 import { STAFF_COLORS } from "@carres/shared";
@@ -38,6 +39,8 @@ export default function SetupWizard({
 }) {
   const setSession = useStaffSession((s) => s.setSession);
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  // The wizard's answers live in memory only: a newer version waits until it is done.
+  useBusyHold(true);
 
   // Owner-mode context captured at reauth (step 1) and used for the create.
   const [selfStaff, setSelfStaff] = useState<StaffDto | null>(null);

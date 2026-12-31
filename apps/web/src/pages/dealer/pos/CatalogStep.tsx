@@ -48,6 +48,7 @@ import BundleConfigurePage from "./BundleConfigurePage";
 import { assembleBundleLines, bundleNeedsConfig, type BundleSlotPick } from "./bundle-flow";
 import ProductCard from "./ProductCard";
 import ConfigureDrawer from "./ConfigureDrawer";
+import { useBusyHold } from "@/lib/use-busy-hold";
 import PosConfigurePage from "./PosConfigurePage";
 import SofaConfigurePage from "./SofaConfigurePage";
 import CartDrawer from "./CartDrawer";
@@ -342,6 +343,9 @@ export default function CatalogStep({
     term: GuaranteeTermDto;
     sku: ProductSkuDto;
   } | null>(null);
+
+  // An open configurator is kept in memory only: a newer version waits.
+  useBusyHold(!!(configureModelId || rentalCardId || editingLine || configuringBundle || guaranteePick));
 
   const railEntries: RailEntry[] = [
     { key: "all", label: "All open", count: index.productModels.length },

@@ -10,6 +10,7 @@ import {
   probeChunk,
 } from "../lib/staleBuild";
 import { BUILD_ID } from "../lib/buildId";
+import { workOnScreen } from "../lib/autoUpdate";
 
 /**
  * Suspense fallback for lazily-loaded route chunks — a brand-tinted page
@@ -269,6 +270,12 @@ export class ChunkReloadBoundary extends React.Component<BoundaryProps, Boundary
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     if (isStaleChunkError(error)) {
+      // Another part of the screen holds unsaved work: keep it. The panel and
+      // the version bar offer the reload instead.
+      if (workOnScreen()) {
+        this.giveUp(error);
+        return;
+      }
       const step = recoverStep();
       if (step === "probe") {
         // Probe first, then reload as cheaply as the answer allows.

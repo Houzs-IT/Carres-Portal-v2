@@ -1566,6 +1566,13 @@ actually received as `Sent document · {PO No}({n})` · `Recorded at the confirm
 operator's own click, so unfinished input is never thrown away) ·
 `The version check did not reach the server`.
 
+**New version bar (owner, 31 Dec 2026).** A newer version loads by itself when the person is free:
+on opening another page, coming back after 2 minutes away, or after 10 minutes untouched; never while
+something is typed, picked, saving, open in a dialog or in a sale. Until then one small bar reads
+`A newer version is ready. It will load by itself when you are free.` with `Refresh now` and `Later`
+(hidden 30 minutes). `Refresh now` while busy asks
+`Refresh now? Anything not saved on this screen will be lost.`
+
 No recorded business date is silently moved to fit a calendar. Purchasing/Operation work uses the
 Office calendar (Mon–Fri); Receiving/GRN/Warehouse uses the Warehouse calendar (Mon–Sat); Sunday
 and Selangor public holidays are excluded.

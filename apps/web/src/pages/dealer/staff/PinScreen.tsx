@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronsUpDown, X } from "lucide-react";
 import { branchNoun, type StaffDto, type StoreChannel } from "@carres/shared";
+import { useBusyHold } from "@/lib/use-busy-hold";
 import CarresLockup from "@/components/CarresLockup";
 import { ApiError } from "@/lib/api";
 import { useVerifyPin } from "@/lib/queries";
@@ -165,6 +166,8 @@ function StaffKeypad({
   const [message, setMessage] = useState("");
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // A half-typed PIN, or a running lock-out clock, is not reloaded away.
+  useBusyHold(pin.length > 0 || lockedUntil !== null);
 
   // Countdown ticker while locked — re-enables the pad when the window passes.
   useEffect(() => {

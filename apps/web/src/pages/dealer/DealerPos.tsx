@@ -66,6 +66,7 @@ import CustomerStep from "./pos/CustomerStep";
 import OrderStatusPage from "./pos/OrderStatusPage";
 import OrderSummaryRail from "./pos/OrderSummaryRail";
 import QuotesDrawer from "./pos/QuotesDrawer";
+import { useBusyHold } from "@/lib/use-busy-hold";
 import { quoteToDraftLines, type SavedQuote } from "./pos/quotes";
 import { cartItemCount, cartTotalExStair } from "./pos/cart";
 import { cartModeOf, rentalOf, type RentalLineAttrs } from "./pos/rental-cart";
@@ -542,6 +543,14 @@ export default function DealerPos({
    * ERP-ARCHITECTURE Law C, two forms for one act make two records.
    */
   const [rentalSubmitting, setRentalSubmitting] = useState(false);
+
+  // A sale in progress is never reloaded for a newer version: a cart, a later
+  // step, an open panel or a finished-order screen (lib/auto-update).
+  useBusyHold(
+    step !== 1 || draftHasContent(draft) || submitted !== null || rentalDone !== null ||
+      uploading || rentalSubmitting || cartOpen || categoryOpen || quotesOpen || statusOpen ||
+      teamOpen || accountsOpen || commissionOpen,
+  );
 
   const submitDisabled =
     !confirmReady ||

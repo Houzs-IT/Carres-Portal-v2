@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MemoryRouter } from "react-router-dom";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { useVersionCheck } = vi.hoisted(() => ({
@@ -125,5 +125,16 @@ describe("the mobile tab bar cannot be covered by the banner", () => {
     expect(readFileSync(join(process.cwd(), "tailwind.config.js"), "utf8")).not.toMatch(
       /\bscreens\b/,
     );
+  });
+});
+
+describe("NewVersionBanner and the person's work", () => {
+  afterEach(() => cleanup());
+
+  it("says it loads by itself, and Later puts the bar away", async () => {
+    await mount({ updateReady: true });
+    expect(screen.getByText(/It will load by itself when you are free/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

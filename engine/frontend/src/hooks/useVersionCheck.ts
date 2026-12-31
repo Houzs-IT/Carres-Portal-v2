@@ -9,9 +9,8 @@
 //
 // This adds the COMPLEMENTARY piece those two don't cover: detect that a newer
 // build is live WHILE the tab is still happily running the old one (no crash,
-// no navigation), and offer a non-blocking "Reload now" banner. We never reload
-// from under the operator — a deploy mid-data-entry can't wipe their work; they
-// click when ready. It does NOT touch the service worker.
+// no navigation). The banner and lib/autoUpdate decide when it loads: never
+// under someone's work. It does NOT touch the service worker.
 //
 // No new backend route: reads the static index.html the SPA already serves.
 // ---------------------------------------------------------------------------
@@ -64,9 +63,9 @@ export interface VersionCheckOptions {
   intervalMs?: number;
 }
 
-/** Poll the deployed index.html for a changed entry chunk. Returns
-    `updateReady` once a newer build is live; the caller decides when to reload
-    (we never reload from under the operator). Pauses while the tab is hidden.
+/** Poll the deployed index.html for a changed build stamp. Returns `updateReady`
+    once a newer build is live; the caller decides when to reload
+    (lib/autoUpdate: only when the person is free). Pauses while the tab is hidden.
 
     The cadence was 5 minutes and that lost the race it exists to win. `main`
     takes roughly 30-70 merges a day, App.tsx code-splits 100+ routes, and every
@@ -79,8 +78,10 @@ export interface VersionCheckOptions {
     navigations in a minute now issues N+1 of those GETs instead of 0.2. */
 export function useVersionCheck(
   { routeKey, intervalMs = 60_000 }: VersionCheckOptions,
-): { updateReady: boolean } {
-  const [updateReady, setUpdateReady] = useState(false);
+): { updateReady: boolean; latest: string | null } {
+  /* The served build when it differs from the one running. Polling goes on after
+     the first find, so a later build is still noticed (lib/autoUpdate). */
+  const [latest, setLatest] = useState<string | null>(null);
   /** Lets the navigation effect below fire a check WITHOUT taking routeKey as a
       dependency of the polling effect — that would tear down and rebuild the
       interval on every click, so a busy operator would reset the 60s clock
@@ -93,15 +94,13 @@ export function useVersionCheck(
     let stopped = false;
 
     const check = async () => {
-      if (stopped || document.hidden || updateReady) return;
+      if (stopped || document.hidden) return;
       try {
         const res = await fetch(`/index.html?_=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) return; // transient / offline — try again next tick
-        const latest = latestBuildIdFrom(await res.text());
-        if (latest && latest !== boot) {
-          setUpdateReady(true);
-          stopped = true;
-        }
+        const served = latestBuildIdFrom(await res.text());
+        // A page without the stamp is unreadable: keep what is already known.
+        if (served) setLatest(served !== boot ? served : null);
       } catch {
         /* network blip — ignore */
       }
@@ -125,7 +124,7 @@ export function useVersionCheck(
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [intervalMs, updateReady]);
+  }, [intervalMs]);
 
   // Check on every navigation, NOT only on the 60s tick.
   //
@@ -149,5 +148,5 @@ export function useVersionCheck(
     checkNow.current();
   }, [routeKey]);
 
-  return { updateReady };
+  return { updateReady: latest !== null, latest };
 }

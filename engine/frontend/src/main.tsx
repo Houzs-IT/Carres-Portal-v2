@@ -16,6 +16,7 @@ import { AuthGate, mobileShellEnabled, preloadMobileApp } from "./auth/AuthGate"
 import { isMobileViewportNow } from "./mobile/useIsMobile";
 import { PwaBanners } from "./components/PwaBanners";
 import { NewVersionBanner } from "./components/NewVersionBanner";
+import { installBusyWatch } from "./lib/autoUpdate";
 import { ChunkReloadBoundary } from "./components/RouteFallback";
 import { LazySlot } from "./components/LazySlot";
 import { registerPwa } from "./pwa";
@@ -318,6 +319,9 @@ function RootApp() {
     </AuthProvider>
   );
 }
+
+/* Before anything renders, so no typing or save goes unseen (lib/autoUpdate). */
+installBusyWatch();
 
 /* Boot head start for a signed-in staff session (2026-11-11). Measured on
    production, a cold /scm/delivery-planning ran its work strictly in series:
