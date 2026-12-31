@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("../lib/errorReporter", () => ({ reportClientError: vi.fn() }));
 
 import { holdLeaveGuard, resetLeaveGuardForTests } from "../lib/leaveGuard";
+import { trackSave } from "../lib/autoUpdate";
+import { reportClientError } from "../lib/errorReporter";
 import { ChunkReloadBoundary } from "./RouteFallback";
 
 function Missing(): never {
@@ -18,9 +20,12 @@ afterEach(() => {
 });
 
 describe("a missing page file while something is unsaved", () => {
-  it("does not reload by itself: the panel offers it instead", async () => {
+  it.each([
+    ["a guarded form", () => void holdLeaveGuard()],
+    ["an upload on its way", () => void trackSave()],
+  ])("with %s, does not reload by itself and reports nothing", async (_name, make) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    holdLeaveGuard();
+    make();
     render(
       <ChunkReloadBoundary>
         <Missing />
@@ -30,5 +35,6 @@ describe("a missing page file while something is unsaved", () => {
     // No recovery was spent, so nothing reloaded.
     expect(sessionStorage.getItem("chunk-recovered-at")).toBeNull();
     expect(screen.getByRole("button")).toBeTruthy();
+    expect(reportClientError).not.toHaveBeenCalled();
   });
 });

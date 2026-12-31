@@ -8,6 +8,10 @@
  * already tried. Moments: another page is opened, the page comes back after
  * HIDDEN_RETURN_MS, or IDLE_MS pass without touch, key, scroll or typing.
  * Any doubt means busy.
+ *
+ * The last two moments also wait when the person has done anything on this
+ * screen besides scrolling, moving or following a link: no list of "unsaved"
+ * things is complete. Only a new address or clearTouched() forgets that.
  */
 import { leaveGuardActive } from "./leaveGuard";
 import { hasUnsavedWork } from "./unsavedWork";
@@ -22,7 +26,7 @@ export const TRIED_KEY = "carres:version-tried";
 
 const holds = new Set<symbol>();
 const touched = new Set<Element>();
-let pageDirty = false;
+let screenTouched = false;
 let saving = 0;
 let savedAt = 0;
 let activeAt = Date.now();
@@ -46,9 +50,27 @@ export function trackSave(): () => void {
   };
 }
 
+/** The screen changed in memory, with the address unchanged (the phone app).
+ *  A field still on screen with something in it stays protected. */
+export function clearTouched(): void {
+  screenTouched = false;
+  for (const el of touched) if (!el.isConnected || isEmptyField(el)) touched.delete(el);
+}
+
+function isEmptyField(el: Element): boolean {
+  if (el instanceof HTMLTextAreaElement) return el.value === "";
+  if (!(el instanceof HTMLInputElement)) return false;
+  if (el.type === "file") return !el.files?.length;
+  return el.type !== "checkbox" && el.type !== "radio" && el.value === "";
+}
+
 const FIELD = 'input:not([type="button"]):not([type="submit"]):not([type="reset"]), textarea, select, [contenteditable]:not([contenteditable="false"])';
-const CHOICE = '[role="checkbox"], [role="switch"], [role="radio"], [role="option"], [role="menuitemcheckbox"], [role="menuitemradio"], [aria-pressed], .rdp-root button';
 const DIALOG = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]';
+
+// Keys that only move around or scroll.
+const MOVING_KEYS = new Set(["Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", "Shift", "Control", "Alt", "Meta"]);
+// Following a link, or pressing the version bar itself, is not work on the screen.
+const NOT_WORK = "a[href], [data-version-bar]";
 
 const elementOf = (event: Event): Element | null => (event.target instanceof Element ? event.target : null);
 
@@ -64,11 +86,13 @@ export function installBusyWatch(): () => void {
     const el = elementOf(event);
     if (!el) return;
     touched.add(el);
-    pageDirty = true;
+    screenTouched = true;
   };
-  const chose = (event: Event) => {
-    if (event instanceof KeyboardEvent && event.key !== "Enter" && event.key !== " ") return;
-    if (elementOf(event)?.closest(CHOICE)) pageDirty = true;
+  const did = (event: Event) => {
+    active();
+    if (event instanceof KeyboardEvent && MOVING_KEYS.has(event.key)) return;
+    if (elementOf(event)?.closest(NOT_WORK)) return;
+    screenTouched = true;
   };
   const pressed = (event: Event) => {
     active();
@@ -79,10 +103,13 @@ export function installBusyWatch(): () => void {
     ["input", typed],
     ["change", typed],
     ["drop", typed],
+    ["drop", did],
+    ["paste", did],
+    ["click", did],
+    // A drag or a swipe ends without a click; a scroll ends in pointercancel.
+    ["pointerup", did],
+    ["keydown", did],
     ["pointerdown", pressed],
-    ["pointerup", chose],
-    ["keydown", chose],
-    ["keydown", active],
     ["wheel", active],
     ["scroll", active],
     ["touchstart", active],
@@ -93,7 +120,7 @@ export function installBusyWatch(): () => void {
     for (const [type, fn] of listeners) document.removeEventListener(type, fn, { capture: true });
     holds.clear();
     touched.clear();
-    pageDirty = false;
+    screenTouched = false;
     saving = 0;
     savedAt = 0;
   };
@@ -107,21 +134,43 @@ function typedFieldOnScreen(): boolean {
   return false;
 }
 
-/** Something another part of the screen would lose: a declared unsaved form or a
- *  typed field still on screen. Asked before a missing-file recovery reloads. */
+/** Something a reload would really lose: a declared unsaved form, a typed field,
+ *  a save or upload on its way, held work. An editor address alone is not. Asked
+ *  by Refresh now and before a missing-file recovery reloads. */
 export function workOnScreen(): boolean {
-  return leaveGuardActive() || hasUnsavedWork({ pathname: "", search: "" }) || typedFieldOnScreen();
+  return (
+    leaveGuardActive() ||
+    hasUnsavedWork({ pathname: "", search: "" }) ||
+    holds.size > 0 ||
+    saving > 0 ||
+    typedFieldOnScreen()
+  );
 }
 
-export function isBusy(): boolean {
+// Busy apart from the touched flag: what still counts when the person is leaving the page.
+function busyLeaving(): boolean {
   // The repository's own registries: unsaved holders, editor addresses, the leave guard.
-  if (leaveGuardActive() || hasUnsavedWork(window.location)) return true;
-  if (holds.size > 0 || saving > 0 || Date.now() - savedAt < SAVE_SETTLE_MS || pageDirty) return true;
-  if (typedFieldOnScreen()) return true;
+  if (workOnScreen() || hasUnsavedWork(window.location)) return true;
+  if (Date.now() - savedAt < SAVE_SETTLE_MS) return true;
   if (document.activeElement?.matches(FIELD)) return true;
   // A frame is another site we cannot look into; a video is a camera or a playback.
   if (document.querySelector("iframe, video")) return true;
   return [...document.querySelectorAll(DIALOG)].some((el) => !el.closest('[hidden], [aria-hidden="true"], [inert]'));
+}
+
+export function isBusy(): boolean {
+  return screenTouched || busyLeaving();
+}
+
+/** The portal asks before it reloads itself around this frame (carres/embed.ts):
+ *  it cannot see in here, and its own idle clock does not hear this person.
+ *  An unknown question is answered busy. */
+export function busyFor(moment: unknown): boolean {
+  if (moment === "refresh") return workOnScreen();
+  if (moment === "leave") return busyLeaving();
+  if (moment === "return") return isBusy();
+  if (moment === "idle") return isBusy() || Date.now() - activeAt < IDLE_MS;
+  return true;
 }
 
 export function loadIsOldEnough(): boolean {
@@ -195,7 +244,7 @@ export function startAutoUpdate(reload: () => void): AutoUpdate {
       }
     },
     pageChanged() {
-      pageDirty = false;
+      clearTouched();
       // After the new page has drawn, so its own fields and dialogs count.
       window.clearTimeout(pending);
       pending = window.setTimeout(apply, 0);

@@ -273,7 +273,8 @@ export class ChunkReloadBoundary extends React.Component<BoundaryProps, Boundary
       // Another part of the screen holds unsaved work: keep it. The panel and
       // the version bar offer the reload instead.
       if (workOnScreen()) {
-        this.giveUp(error);
+        // Nothing was tried, so nothing "persisted": no report to IT.
+        this.setState({ recovering: false });
         return;
       }
       const step = recoverStep();

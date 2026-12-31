@@ -1,3 +1,4 @@
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   HIDDEN_RETURN_MS,
@@ -10,6 +11,7 @@ import {
   startAutoUpdate,
   type AutoUpdate,
 } from "./auto-update";
+import { useBusyHold } from "./use-busy-hold";
 
 let visibility: DocumentVisibilityState = "visible";
 Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visibility });
@@ -193,5 +195,56 @@ describe("what a reload would lose is left alone", () => {
     open();
     make();
     held();
+  });
+});
+
+describe("once the person has done something on this screen", () => {
+  const later = () => {
+    away(HIDDEN_RETURN_MS + 60_000);
+    idle();
+  };
+
+  it("work done with plain buttons is not reloaded away", () => {
+    open();
+    const remove = add("button");
+    remove.addEventListener("click", () => add("p").append("removed"));
+    remove.click();
+    later();
+    expect(reload).not.toHaveBeenCalled();
+    update.pageChanged();
+    vi.advanceTimersByTime(1);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("an opened camera or file picker waits for its photo", () => {
+    open();
+    const label = add("label");
+    label.appendChild(add("input", { type: "file" }));
+    label.click();
+    later();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("following a link does not count", () => {
+    open();
+    const link = add("a", { href: "#top" });
+    link.click();
+    later();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("a point of sale screen back at its start updates again", () => {
+    open();
+    const field = add("input");
+    field.value = "Test Customer";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    const sale = renderHook(({ held }) => useBusyHold(held), { initialProps: { held: true } });
+    later();
+    expect(reload).not.toHaveBeenCalled();
+    field.remove();
+    act(() => sale.rerender({ held: false }));
+    later();
+    expect(reload).toHaveBeenCalledTimes(1);
+    cleanup();
   });
 });

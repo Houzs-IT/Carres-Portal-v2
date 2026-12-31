@@ -8,7 +8,7 @@ describe("the phone app across a reload", () => {
   beforeEach(() => sessionStorage.clear());
 
   it("comes back to the Orders list it was taken from, once", () => {
-    const before = renderHook(() => useReloadResume("orders", true));
+    const before = renderHook(() => useReloadResume("orders", true, "tab"));
     runBeforeManualReload();
     before.unmount();
     const after = renderHook(() => useResumedTab());
@@ -20,7 +20,7 @@ describe("the phone app across a reload", () => {
   it("holds the newer version on every other screen", () => {
     const off = installBusyWatch();
     for (const [tab, home] of [["service", true], ["calendar", true], ["orders", false]] as const) {
-      const view = renderHook(() => useReloadResume(tab, home));
+      const view = renderHook(() => useReloadResume(tab, home, "tab"));
       expect(isBusy()).toBe(true);
       view.unmount();
     }

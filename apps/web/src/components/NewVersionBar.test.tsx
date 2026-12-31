@@ -1,16 +1,16 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LATER_MS, VERSION_CHECK_MS } from "@/lib/auto-update";
+import { FRAME_ANSWER_MS, LATER_MS, VERSION_CHECK_MS, watchEngineFrame } from "@/lib/auto-update";
 
 const check = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/build-info", () => ({ checkForUpdate: check }));
 
 import NewVersionBar, { VERSION_WORDS } from "./NewVersionBar";
 
-const mount = async (reload = vi.fn()) => {
+const mount = async (reload = vi.fn(), at = "/") => {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[at]}>
       <NewVersionBar reload={reload} />
     </MemoryRouter>,
   );
@@ -39,6 +39,25 @@ describe("NewVersionBar", () => {
     expect(screen.queryByRole("status")).toBeNull();
     await act(async () => void vi.advanceTimersByTime(LATER_MS));
     expect(screen.getByRole("status")).toBeTruthy();
+  });
+
+  it("Refresh now asks first when the engine page does not answer", async () => {
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const reload = await mount();
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    const stop = watchEngineFrame(frame, "https://engine.example.test");
+    vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => {});
+    fireEvent.click(screen.getByText(VERSION_WORDS.refresh));
+    await act(async () => void vi.advanceTimersByTime(FRAME_ANSWER_MS));
+    expect(ask).toHaveBeenCalledWith(VERSION_WORDS.confirm);
+    expect(reload).not.toHaveBeenCalled();
+    stop();
+    frame.remove();
+  });
+
+  it.each(["/pay/success", "/pay/cancelled", "/delivery-link/sample-token"])("shows no staff message on %s", async (at) => {
+    await mount(vi.fn(), at);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("checks again every 2 minutes", async () => {

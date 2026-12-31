@@ -8,6 +8,10 @@
  * already tried. Moments: another page is opened, the page comes back after
  * HIDDEN_RETURN_MS, or IDLE_MS pass without touch, key, scroll or typing.
  * Any doubt means busy.
+ *
+ * The last two moments also wait when the person has done anything on this
+ * screen besides scrolling, moving or following a link: no list of "unsaved"
+ * things is complete. Only a new address or clearTouched() forgets that.
  */
 import { useTasksHost } from "@/pages/operation/tasks/tasks-host";
 
@@ -19,10 +23,12 @@ export const LATER_MS = 30 * 60_000;
 export const SAVE_SETTLE_MS = 10_000;
 export const IDLE_TICK_MS = 15_000;
 export const TRIED_KEY = "carres:version-tried";
+/** An engine frame that has not answered by now counts as busy. */
+export const FRAME_ANSWER_MS = 1_000;
 
 const holds = new Set<symbol>();
 const touched = new Set<Element>();
-let pageDirty = false;
+let screenTouched = false;
 let saving = 0;
 let savedAt = 0;
 let activeAt = Date.now();
@@ -36,9 +42,75 @@ export function holdBusy(): () => void {
   };
 }
 
+/** The screen changed in memory, with the address unchanged, and is back where
+ *  nothing done on it remains. A field still on screen with something in it
+ *  stays protected. */
+export function clearTouched(): void {
+  screenTouched = false;
+  for (const el of touched) if (!el.isConnected || isEmptyField(el)) touched.delete(el);
+}
+
+function isEmptyField(el: Element): boolean {
+  if (el instanceof HTMLTextAreaElement) return el.value === "";
+  if (!(el instanceof HTMLInputElement)) return false;
+  if (el.type === "file") return !el.files?.length;
+  return el.type !== "checkbox" && el.type !== "radio" && el.value === "";
+}
+
+/** Why the engine page is asked: another page is opened, the person is back or
+ *  idle, or they pressed Refresh now. */
+export type Moment = "leave" | "return" | "idle" | "refresh";
+
+const frames = new Map<HTMLIFrameElement, string>();
+let questions = 0;
+
+/** The engine frame on screen and the one origin it may answer from. The portal
+ *  cannot see inside it, so it asks (engine carres/embed.ts). */
+export function watchEngineFrame(frame: HTMLIFrameElement, origin: string): () => void {
+  frames.set(frame, origin);
+  return () => {
+    frames.delete(frame);
+  };
+}
+
+export function hasEngineFrame(): boolean {
+  return [...frames.keys()].some((frame) => frame.isConnected);
+}
+
+/** Anything but a clear "not busy" from that very frame, in time, is busy. */
+function askFrame(frame: HTMLIFrameElement, origin: string, moment: Moment): Promise<boolean> {
+  return new Promise((resolve) => {
+    const target = frame.contentWindow;
+    if (!target) return resolve(true);
+    const id = ++questions;
+    const done = (busy: boolean) => {
+      window.clearTimeout(timer);
+      window.removeEventListener("message", onAnswer);
+      resolve(busy);
+    };
+    const onAnswer = (e: MessageEvent) => {
+      const d = e.data as { type?: unknown; id?: unknown; busy?: unknown } | null;
+      if (e.origin !== origin || e.source !== target || d?.type !== "carres:busy" || d.id !== id) return;
+      done(d.busy !== false);
+    };
+    const timer = window.setTimeout(() => done(true), FRAME_ANSWER_MS);
+    window.addEventListener("message", onAnswer);
+    target.postMessage({ type: "carres:busy?", id, moment }, origin);
+  });
+}
+
+export async function engineFrameBusy(moment: Moment): Promise<boolean> {
+  const asked = [...frames].filter(([frame]) => frame.isConnected).map(([frame, origin]) => askFrame(frame, origin, moment));
+  return (await Promise.all(asked)).some(Boolean);
+}
+
 const FIELD = 'input:not([type="button"]):not([type="submit"]):not([type="reset"]), textarea, select, [contenteditable]:not([contenteditable="false"])';
-const CHOICE = '[role="checkbox"], [role="switch"], [role="radio"], [role="option"], [role="menuitemcheckbox"], [role="menuitemradio"], [aria-pressed], .rdp-root button';
 const DIALOG = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open]';
+
+// Keys that only move around or scroll.
+const MOVING_KEYS = new Set(["Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", "Shift", "Control", "Alt", "Meta"]);
+// Following a link, or pressing the version bar itself, is not work on the screen.
+const NOT_WORK = "a[href], [data-version-bar]";
 
 const elementOf = (event: Event): Element | null => (event.target instanceof Element ? event.target : null);
 
@@ -54,11 +126,13 @@ export function installBusyWatch(): () => void {
     const el = elementOf(event);
     if (!el) return;
     touched.add(el);
-    pageDirty = true;
+    screenTouched = true;
   };
-  const chose = (event: Event) => {
-    if (event instanceof KeyboardEvent && event.key !== "Enter" && event.key !== " ") return;
-    if (elementOf(event)?.closest(CHOICE)) pageDirty = true;
+  const did = (event: Event) => {
+    active();
+    if (event instanceof KeyboardEvent && MOVING_KEYS.has(event.key)) return;
+    if (elementOf(event)?.closest(NOT_WORK)) return;
+    screenTouched = true;
   };
   const pressed = (event: Event) => {
     active();
@@ -69,10 +143,13 @@ export function installBusyWatch(): () => void {
     ["input", typed],
     ["change", typed],
     ["drop", typed],
+    ["drop", did],
+    ["paste", did],
+    ["click", did],
+    // A drag or a swipe ends without a click; a scroll ends in pointercancel.
+    ["pointerup", did],
+    ["keydown", did],
     ["pointerdown", pressed],
-    ["pointerup", chose],
-    ["keydown", chose],
-    ["keydown", active],
     ["wheel", active],
     ["scroll", active],
     ["touchstart", active],
@@ -97,24 +174,38 @@ export function installBusyWatch(): () => void {
     for (const [type, fn] of listeners) document.removeEventListener(type, fn, { capture: true });
     if (window.fetch === counted) window.fetch = original;
     holds.clear();
+    frames.clear();
     touched.clear();
-    pageDirty = false;
+    screenTouched = false;
     saving = 0;
     savedAt = 0;
   };
 }
 
-export function isBusy(): boolean {
-  const task = useTasksHost.getState();
-  if (task.dirty || task.taskOpen) return true;
-  if (holds.size > 0 || saving > 0 || Date.now() - savedAt < SAVE_SETTLE_MS || pageDirty) return true;
+function typedFieldOnScreen(): boolean {
   for (const el of touched) {
     if (el.isConnected) return true;
     touched.delete(el);
   }
+  return false;
+}
+
+// A frame is another site we cannot look into; the engine's own is asked instead.
+const unwatchedFrame = () => [...document.querySelectorAll("iframe")].some((el) => !frames.has(el));
+
+/** Something a reload would really lose: what Refresh now asks about. */
+export function couldLose(): boolean {
+  return useTasksHost.getState().dirty || holds.size > 0 || saving > 0 || typedFieldOnScreen() || unwatchedFrame();
+}
+
+/** Whether the portal's own screen lets a version load by itself. The engine
+ *  frame answers for itself (engineFrameBusy). */
+export function isBusy(): boolean {
+  if (couldLose() || useTasksHost.getState().taskOpen) return true;
+  if (screenTouched || Date.now() - savedAt < SAVE_SETTLE_MS) return true;
   if (document.activeElement?.matches(FIELD)) return true;
-  // A frame is another site we cannot look into; a video is a camera or a playback.
-  if (document.querySelector("iframe, video")) return true;
+  // A video is a camera or a playback.
+  if (document.querySelector("video")) return true;
   return [...document.querySelectorAll(DIALOG)].some((el) => !el.closest('[hidden], [aria-hidden="true"], [inert]'));
 }
 
@@ -155,11 +246,25 @@ export function startAutoUpdate(reload: () => void): AutoUpdate {
   let returnedAt = 0;
   let done = false;
 
-  const apply = () => {
-    if (done || !latest || document.visibilityState !== "visible") return;
-    if (!loadIsOldEnough() || isBusy() || !rememberTry(latest)) return;
+  let asking = false;
+
+  const free = (moment: Moment) =>
+    !done && !!latest && document.visibilityState === "visible" && loadIsOldEnough() && !isBusy() &&
+    (moment !== "idle" || Date.now() - activeAt >= IDLE_MS);
+  const load = () => {
+    if (!rememberTry(latest!)) return;
     done = true;
     reload();
+  };
+  const apply = (moment: Moment) => {
+    if (asking || !free(moment) || alreadyTried(latest!)) return;
+    if (!hasEngineFrame()) return load();
+    asking = true;
+    void engineFrameBusy(moment).then((busy) => {
+      asking = false;
+      // Asked again: the person may have started something while we waited.
+      if (!busy && free(moment)) load();
+    });
   };
   const onVisibility = () => {
     if (document.visibilityState === "hidden") {
@@ -171,11 +276,11 @@ export function startAutoUpdate(reload: () => void): AutoUpdate {
     // Coming back is not itself a touch: the idle clock keeps running.
     if (away < HIDDEN_RETURN_MS) return;
     returnedAt = Date.now();
-    apply();
+    apply("return");
   };
   document.addEventListener("visibilitychange", onVisibility);
   const idle = window.setInterval(() => {
-    if (Date.now() - activeAt >= IDLE_MS) apply();
+    apply("idle");
   }, IDLE_TICK_MS);
   let pending: number | undefined;
 
@@ -185,16 +290,17 @@ export function startAutoUpdate(reload: () => void): AutoUpdate {
       // The check that the return started answers a moment later.
       if (Date.now() - returnedAt < SAVE_SETTLE_MS) {
         returnedAt = 0;
-        apply();
+        apply("return");
       }
     },
     pageChanged() {
-      pageDirty = false;
+      clearTouched();
       // After the new page has drawn, so its own fields and dialogs count.
       window.clearTimeout(pending);
-      pending = window.setTimeout(apply, 0);
+      pending = window.setTimeout(() => apply("leave"), 0);
     },
     dispose() {
+      done = true;
       document.removeEventListener("visibilitychange", onVisibility);
       window.clearInterval(idle);
       window.clearTimeout(pending);

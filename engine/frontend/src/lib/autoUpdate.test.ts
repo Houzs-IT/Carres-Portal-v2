@@ -35,6 +35,7 @@ const add = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string
 };
 
 let off: () => void;
+let release: (() => void) | undefined;
 let update: AutoUpdate;
 let reload: ReturnType<typeof vi.fn>;
 
@@ -56,6 +57,8 @@ afterEach(() => {
   update.dispose();
   off();
   resetLeaveGuardForTests();
+  release?.();
+  release = undefined;
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
   vi.useRealTimers();
@@ -152,7 +155,7 @@ describe("what a reload would lose is left alone", () => {
 
   it.each([
     ["the leave guard", () => void holdLeaveGuard()],
-    ["a declared unsaved form", () => void holdUnsavedWork()],
+    ["a declared unsaved form", () => void (release = holdUnsavedWork())],
     ["a create page", () => window.history.replaceState(null, "", "/scm/sales-orders/new")],
     ["an open dialog", () => void add("div", { "aria-modal": "true" })],
     ["a camera", () => void add("video")],
@@ -160,5 +163,40 @@ describe("what a reload would lose is left alone", () => {
     open();
     make();
     held();
+  });
+});
+
+describe("once the person has done something on this screen", () => {
+  const later = () => {
+    away(HIDDEN_RETURN_MS + 60_000);
+    idle();
+  };
+
+  it("work done with plain buttons is not reloaded away", () => {
+    open();
+    const remove = add("button");
+    remove.addEventListener("click", () => add("p").append("removed"));
+    remove.click();
+    later();
+    expect(reload).not.toHaveBeenCalled();
+    update.pageChanged();
+    vi.advanceTimersByTime(1);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("an opened camera or file picker waits for its photo", () => {
+    open();
+    const label = add("label");
+    label.appendChild(add("input", { type: "file" }));
+    label.click();
+    later();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("following a link does not count", () => {
+    open();
+    add("a", { href: "#top" }).click();
+    later();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

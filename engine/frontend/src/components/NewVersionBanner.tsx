@@ -5,7 +5,7 @@ import { RefreshCw } from "lucide-react";
 import { useVersionCheck } from "../hooks/useVersionCheck";
 import { chunkFailureSnapshot, subscribeChunkFailure } from "../lib/staleBuild";
 import { runBeforeManualReload } from "../lib/beforeManualReload";
-import { LATER_MS, alreadyTried, isBusy, startAutoUpdate, type AutoUpdate } from "../lib/autoUpdate";
+import { LATER_MS, alreadyTried, startAutoUpdate, workOnScreen, type AutoUpdate } from "../lib/autoUpdate";
 import { allowNextUnload, confirmLeaving, leaveGuardActive } from "../lib/leaveGuard";
 
 export const REFRESH_CONFIRM = "Refresh now? Anything not saved on this screen will be lost.";
@@ -90,7 +90,7 @@ export function NewVersionBanner({ reload = reloadPage }: { reload?: () => void 
     if (leaveGuardActive()) {
       if (!(await confirmLeaving())) return;
       allowNextUnload();
-    } else if (isBusy()) {
+    } else if (workOnScreen()) {
       // No dialog to ask with (a bare mount) means no leaving.
       if (!(await dialog?.confirm(REFRESH_CONFIRM))) return;
     }
@@ -100,6 +100,7 @@ export function NewVersionBanner({ reload = reloadPage }: { reload?: () => void 
 
   return (
     <div
+      data-version-bar
       /* bottom offset: the mobile shell's tab bar is 58px tall inside a .navwrap
          with 16px + safe-area of bottom padding (src/mobile/mobile.css), so at
          the mobile breakpoint the pill has to clear ~74px or it lands on top of

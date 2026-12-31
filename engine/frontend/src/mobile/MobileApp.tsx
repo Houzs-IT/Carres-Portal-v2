@@ -733,11 +733,11 @@ function MobileAppInner() {
   const [tab, setTab] = useState<Tab>(resumedTab ?? (initialRoute.t === "tab" ? initialRoute.tab : firstTab));
   const [menuOpen, setMenuOpen] = useState(false);
   const [screen, setScreen] = useState<Screen>(() => (resumedTab ? { t: "tab" } : initialScreenFor(initialRoute)));
-  useReloadResume(tab, screen.t === "tab" && !menuOpen);
   /* The crash-reset key for the overlay boundaries. Mobile navigation lives in
      `screen`, never in the URL, so the desktop shell's pathname key is useless
      here — serialise the state itself, which is a small discriminated union. */
   const screenKey = JSON.stringify(screen);
+  useReloadResume(tab, screen.t === "tab" && !menuOpen, screenKey);
   const back = () => setScreen({ t: "tab" });
   // Carres: inside the portal the address follows the screen, and Back / the portal's menu open the address's screen.
   useCarresMobileUrl(carresScreenPath(tab, screen, allKnownDestinations, destinationScreen), (location) => {

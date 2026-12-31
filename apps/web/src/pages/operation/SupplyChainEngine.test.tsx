@@ -6,6 +6,7 @@ vi.mock("react-router-dom", async (orig) => ({ ...(await orig<typeof import("rea
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 import { apiFetch } from "@/lib/api";
 import { resetEngineSessionForTests } from "@/lib/engine-session";
+import { hasEngineFrame } from "@/lib/auto-update";
 import SupplyChainEngine, { FRAME_READY_TIMEOUT_MS, engineFrameSrc, enginePath } from "./SupplyChainEngine";
 
 beforeEach(() => {
@@ -60,6 +61,17 @@ describe("what the frame lets the engine do in the browser", () => {
     await waitFor(() => expect(view.container.querySelector("iframe")).not.toBeNull());
     // Exactly this: a wider list (clipboard-read, camera, geolocation) is a decision, not a side effect.
     expect(view.container.querySelector("iframe")!.getAttribute("allow")).toBe("clipboard-write");
+  });
+});
+
+describe("a newer portal version and the engine page", () => {
+  it("registers the frame to be asked, and lets it go when the page closes", async () => {
+    vi.mocked(apiFetch).mockResolvedValue({ site: "https://scm.test", token: "tok", sessionPass: null });
+    const view = render(<SupplyChainEngine path="/scm/sales-orders" />);
+    await waitFor(() => expect(view.container.querySelector("iframe")).not.toBeNull());
+    expect(hasEngineFrame()).toBe(true);
+    view.unmount();
+    expect(hasEngineFrame()).toBe(false);
   });
 });
 

@@ -28,7 +28,7 @@ import { consumeCompanyUrlSeed } from "./lib/activeCompany";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { tokenStore } from "./api/client";
-import { CARRES_EMBEDDED, consumeCarresSignIn, followCarresMenu, reportCarresLocation } from "./carres/embed";
+import { CARRES_EMBEDDED, answerCarresBusy, consumeCarresSignIn, followCarresMenu, reportCarresLocation } from "./carres/embed";
 import { reportCarresReady } from "./carres/ready";
 import { restoreNativeSession } from "./lib/nativeSession";
 import { registerNativePush } from "./lib/nativePush";
@@ -68,6 +68,7 @@ if (canonicalTarget) window.location.replace(canonicalTarget);
 // is told when the first page has drawn (src/carres/ready.ts).
 consumeCarresSignIn();
 followCarresMenu();
+answerCarresBusy();
 reportCarresLocation();
 reportCarresReady();
 

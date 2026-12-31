@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { watchEngineFrame } from "@/lib/auto-update";
 import { engineAddressFor, engineFor } from "@/pages/portal/portal-nav";
 import { useEngineBadges } from "@/pages/portal/engine-badges";
 import { useEngineAccess } from "@/pages/portal/engine-access";
@@ -115,6 +116,12 @@ export default function SupplyChainEngine({ path: wantedPath, phone = false, onM
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per attempt; the first uses the session in hand
   }, [attempt]);
+
+  // A newer portal version asks the engine page whether it is busy (lib/auto-update).
+  useEffect(() => {
+    if (!session || !frame.current) return;
+    return watchEngineFrame(frame.current, session.site);
+  }, [session]);
 
   // The frame is shown when the engine has drawn its first page, or after the timeout.
   useEffect(() => {

@@ -4,7 +4,7 @@
  * reload (lib/autoUpdate). The other tabs open records inside themselves.
  */
 import { useEffect, useState } from "react";
-import { holdBusy } from "../lib/autoUpdate";
+import { clearTouched, holdBusy } from "../lib/autoUpdate";
 import { onBeforeManualReload } from "../lib/beforeManualReload";
 
 const KEY = "houzs-mobile-tab-resume";
@@ -34,7 +34,9 @@ export function useResumedTab(): "orders" | null {
 }
 
 /** `atTabHome`: a tab's own first screen is on show, with no sheet over it. */
-export function useReloadResume(tab: string, atTabHome: boolean): void {
+export function useReloadResume(tab: string, atTabHome: boolean, screenKey: string): void {
+  // The phone app changes screens without changing the address.
+  useEffect(() => clearTouched(), [tab, screenKey]);
   const resumable = atTabHome && tab === "orders";
   useEffect(() => {
     if (!resumable) return holdBusy();
