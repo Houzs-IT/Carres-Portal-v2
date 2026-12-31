@@ -271,7 +271,7 @@ async function readAi(db: DB, cutoffIso: string) {
   };
 }
 
-/** Measures with whatever still works: a failed part becomes a red card. Never throws. */
+/** Measures with whatever still works: a failed part becomes a red card (Carres: size and load, a warning). Never throws. */
 export async function measureHealthForHub(env: Env, nowMs: number): Promise<HubHealthReport> {
   let db: DB | null = null;
   try {
