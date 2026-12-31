@@ -502,3 +502,11 @@ input[data-upper]::placeholder, textarea[data-upper]::placeholder { text-transfo
 @media (pointer: coarse) {
   :root { --pick-opt-pad: 11px 12px; }
 }
+
+/* Below lg the newer-version bar sits above the app (components/NewVersionBanner):
+   the phone app's full-window screens start under it. */
+@media (max-width: 1023px) {
+  .hz-m[style*="position: fixed"] {
+    top: var(--version-bar-h, 0px) !important;
+  }
+}

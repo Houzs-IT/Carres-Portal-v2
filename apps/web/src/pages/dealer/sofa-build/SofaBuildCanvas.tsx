@@ -754,7 +754,7 @@ export default function SofaBuildCanvas({
         // when the builder mounts outside the POS shell (drawer path).
         embedded
           ? "relative flex h-full min-h-0 flex-col"
-          : "pos-proto fixed inset-0 z-50 flex flex-col"
+          : "pos-proto fixed inset-0 z-50 flex flex-col max-md:top-[var(--version-bar-h,0px)]"
       }
       style={{ background: "var(--pos-bg, #F5F3F0)" }}
       data-testid="sofa-build-canvas"

@@ -3,6 +3,8 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import type { StaffDto } from "@carres/shared";
 import { ApiError } from "@/lib/api";
 import { useStaffSession } from "@/lib/staff";
+import { installBusyWatch, isBusy } from "@/lib/auto-update";
+import OutletPicker from "./OutletPicker";
 import PinScreen from "./PinScreen";
 
 // One configurable verify mutation the tests drive per case.
@@ -167,5 +169,31 @@ describe("PinPad namespace isolation", () => {
     fireEvent.click(screen.getByTestId("staff-tile-s2"));
     expect(screen.getByTestId("staff-pin-5")).toBeTruthy();
     expect(screen.queryByTestId("os-pin-5")).toBeNull();
+  });
+});
+
+describe("the staff list and a newer version", () => {
+  it("has nothing to lose, so a Switch press is forgotten", () => {
+    const off = installBusyWatch();
+    // The press that left the point of sale.
+    const leave = document.body.appendChild(document.createElement("button"));
+    leave.click();
+    expect(isBusy()).toBe(true);
+    render(<PinScreen staff={ROSTER} sessionOutletId="o1" dealerId="d1" onForgotPin={() => {}} />);
+    expect(isBusy()).toBe(false);
+    // Picking a name and going back leaves nothing behind either.
+    fireEvent.click(screen.getByTestId("staff-tile-s2"));
+    fireEvent.click(screen.getByTestId("staff-pin-back"));
+    expect(isBusy()).toBe(false);
+    leave.remove();
+    off();
+  });
+
+  it("the showroom list has nothing to lose either", () => {
+    const off = installBusyWatch();
+    document.body.appendChild(document.createElement("button")).click();
+    render(<OutletPicker outlets={[]} onPick={() => {}} />);
+    expect(isBusy()).toBe(false);
+    off();
   });
 });

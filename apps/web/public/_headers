@@ -88,3 +88,7 @@
 # with `/*` above, which sets no Cache-Control, so only the cache header is added here.
 /assets/*
   Cache-Control: public, max-age=300
+
+# The deploy proof is also how an open tab learns there is a newer version (src/lib/build-info.ts): never cached.
+/__carres_deploy.json
+  Cache-Control: no-store

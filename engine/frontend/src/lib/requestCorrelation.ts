@@ -3,6 +3,7 @@
 // while errors prefer the server's safe echoed id and fall back to the exact id
 // sent for that attempt.
 
+import { trackSave } from "./autoUpdate";
 import { absorbSessionPass } from "./authToken";
 
 const SAFE_REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,63}$/;
@@ -80,11 +81,17 @@ export function correlateError(error: unknown, requestId: unknown): Error {
   return correlated;
 }
 
+/** Sent by the app itself, not by the person: no save to wait for before a newer version loads. */
+const NOBODY_WAITS_FOR = /\/presence\/heartbeat$/;
+
 /** Fetch one physical attempt. Call it again for a retry to mint a fresh id. */
 export async function correlatedFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const clientRequestId = createRequestId();
   const headers = new Headers(init.headers);
   headers.set("X-Request-Id", clientRequestId);
+  const method = (init.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+  const address = String(input instanceof Request ? input.url : input).split("?")[0]!;
+  const saved = method === "GET" || method === "HEAD" || NOBODY_WAITS_FOR.test(address) ? null : trackSave();
   try {
     const response = await fetch(input, { ...init, headers });
     responseClientIds.set(response, clientRequestId);
@@ -95,6 +102,8 @@ export async function correlatedFetch(input: RequestInfo | URL, init: RequestIni
     return response;
   } catch (error) {
     throw correlateError(error, clientRequestId);
+  } finally {
+    saved?.();
   }
 }
 

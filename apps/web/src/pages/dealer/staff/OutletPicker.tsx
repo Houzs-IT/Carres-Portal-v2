@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { ChevronRight } from "lucide-react";
 import { branchNoun, type OutletDto, type StoreChannel } from "@carres/shared";
 import CarresLockup from "@/components/CarresLockup";
+import { clearTouched } from "@/lib/auto-update";
 
 /**
  * OutletPicker (0233) — shown only when an activated store has MORE THAN ONE
@@ -19,6 +21,8 @@ export default function OutletPicker({
   onPick: (outletId: string) => void;
 }) {
   const branch = branchNoun(storeChannel).toLowerCase();
+  // Nothing to lose on this list (see PinScreen).
+  useEffect(() => clearTouched(), []);
   return (
     <div className="pos-proto staff-gate" data-testid="staff-outlet-picker">
       <div className="staff-gate__card staff-gate__card--narrow">

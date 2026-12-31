@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronsUpDown, X } from "lucide-react";
 import { branchNoun, type StaffDto, type StoreChannel } from "@carres/shared";
+import { clearTouched } from "@/lib/auto-update";
+import { useBusyHold } from "@/lib/use-busy-hold";
 import CarresLockup from "@/components/CarresLockup";
 import { ApiError } from "@/lib/api";
 import { useVerifyPin } from "@/lib/queries";
@@ -45,6 +47,10 @@ export default function PinScreen({
   const setSession = useStaffSession((s) => s.setSession);
   const [picked, setPicked] = useState<StaffDto | null>(null);
   const branch = branchNoun(storeChannel).toLowerCase();
+  // The name list holds nothing: the press that led here must not keep a till on an old version.
+  useEffect(() => {
+    if (!picked) clearTouched();
+  }, [picked]);
 
   const visible = useMemo(
     () =>
@@ -165,6 +171,8 @@ function StaffKeypad({
   const [message, setMessage] = useState("");
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // A half-typed PIN, or a running lock-out clock, is not reloaded away.
+  useBusyHold(pin.length > 0 || lockedUntil !== null);
 
   // Countdown ticker while locked — re-enables the pad when the window passes.
   useEffect(() => {

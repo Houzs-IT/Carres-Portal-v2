@@ -27,6 +27,7 @@ import { useDebouncedSearchTerm, useSearchResultTransition } from "../hooks/useS
 import { appendSoListFilterParams, useSoListFilters } from "../vendor/scm/lib/so-list-filter-state";
 import { soDatePresetRange, soTodayYmd } from "../vendor/shared/so-list-filter-model";
 import { MobileSoFilterSheet } from "./MobileSoFilterSheet";
+import { holdBusy } from "../lib/autoUpdate";
 import "./mobile.css";
 
 type SoRow = {
@@ -216,6 +217,9 @@ export function MobileSalesOrders({ onScan, onOpen, onNew, onNewCase }: { onScan
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [confirming, setConfirming] = useState(false);
   const [confirmProgress, setConfirmProgress] = useState(0);
+  // Picked rows, a chosen period and an open sheet are memory only: a newer version waits (lib/autoUpdate).
+  const heldForReload = selectMode || filterOpen || fabOpen || confirming || range !== "all";
+  useEffect(() => (heldForReload ? holdBusy() : undefined), [heldForReload]);
   /* Long-press to ENTER select mode (and pre-tick the pressed DRAFT row). The
      timer fires after 450ms; a tap that releases sooner opens the SO as usual.
      `longPressFired` suppresses the click that follows the long-press release. */

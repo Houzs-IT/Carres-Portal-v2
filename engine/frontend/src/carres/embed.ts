@@ -6,6 +6,8 @@
 // is on screen. On a phone the portal steps aside and Houzs's phone app (mobile/MobileApp.tsx) fills the frame with
 // its own bottom tabs and Menu, as in Houzs (carresPhone; owner 14 Nov 2026).
 import { tokenStore, passStore } from "../api/client";
+import { busyFor } from "../lib/autoUpdate";
+import { runBeforeManualReload } from "../lib/beforeManualReload";
 import "./embed.css";
 
 export const CARRES_EMBEDDED: boolean = (() => {
@@ -55,6 +57,21 @@ export function followCarresMenu(): void {
     if (typeof d.path !== "string" || !d.path.startsWith("/") || d.path.startsWith("//")) return;
     window.history.pushState(null, "", d.path);
     window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+}
+
+/** The portal cannot see inside this frame, so before it loads a newer version of itself it asks
+ *  { type: "carres:busy?", id, moment }; the answer is { type: "carres:busy", id, busy } (lib/autoUpdate
+ *  busyFor). No answer counts as busy there. */
+export function answerCarresBusy(): void {
+  if (!CARRES_EMBEDDED) return;
+  window.addEventListener("message", (e: MessageEvent) => {
+    const d = e.data as { type?: string; id?: unknown; moment?: unknown } | null;
+    if (!PORTAL.test(e.origin) || e.source !== window.parent || d?.type !== "carres:busy?") return;
+    const busy = busyFor(d.moment);
+    // The portal may now reload around this frame: note the phone screen to come back to (mobile/reloadResume).
+    if (!busy) runBeforeManualReload();
+    window.parent.postMessage({ type: "carres:busy", id: d.id, busy }, e.origin);
   });
 }
 
