@@ -156,6 +156,13 @@ describe("what a reload would lose is left alone", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it("the app's own 'who is online' message is not a save", () => {
+    vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+    open();
+    void correlatedFetch("/api/presence/heartbeat", { method: "POST" });
+    expect(isBusy()).toBe(false);
+  });
+
   it.each([
     ["the leave guard", () => void holdLeaveGuard()],
     ["a declared unsaved form", () => void (release = holdUnsavedWork())],
