@@ -17,6 +17,7 @@ import {
 } from "@carres/shared";
 import { adminClient, userClient } from "../lib/supabase";
 import { getStaffContext, mintStaffToken } from "../lib/staff-token";
+import { recordAuditEvent } from "../lib/audit-trail";
 import type { AppEnv } from "../types";
 
 /**
@@ -227,6 +228,17 @@ staffRouter.post("/verify-pin", async (c) => {
   });
   if (rpcErr) throw new HTTPException(500, { message: rpcErr.message });
   const status = (result as { status?: string } | null)?.status;
+  // 0783: who is really at a shared store login. The salesperson is the person; the store login is the account.
+  await recordAuditEvent(c.env, {
+    action: status === "ok" ? "staff_pin_sign_in" : "staff_pin_sign_in_failed",
+    actorId: auth.id,
+    actorRole: auth.role,
+    onBehalfOfId: sp.id,
+    table: "salespersons",
+    recordId: sp.id,
+    detail: status === "ok" ? null : { result: status ?? "unknown" },
+    ip: c.req.header("cf-connecting-ip") ?? null,
+  });
 
   if (status === "ok") {
     const token = await mintStaffToken(c.env, {
@@ -287,6 +299,14 @@ staffRouter.post("/reauth", async (c) => {
   } catch {
     throw new HTTPException(502, { message: "Auth service unreachable" });
   }
+  await recordAuditEvent(c.env, {
+    action: grantOk ? "store_owner_reauth" : "store_owner_reauth_failed",
+    actorId: auth.id,
+    actorRole: auth.role,
+    table: "app_users",
+    recordId: auth.id,
+    ip: c.req.header("cf-connecting-ip") ?? null,
+  });
   if (!grantOk) {
     return c.json({ error: "bad_password" }, 401);
   }

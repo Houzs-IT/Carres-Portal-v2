@@ -37,6 +37,9 @@ export type Bindings = {
   /** NOT a Worker secret and never configured: middleware/api-door.ts puts it on ONE request's copy of `env`
    *  when the API door is open for that caller on that route, and `userClient` sends it to the database. */
   CARRES_API_SECRET?: string;
+  /** NOT configured: middleware/audit-context.ts puts them on ONE request's copy of `env`, and both Supabase
+   *  clients send them, so the audit trail (0783) names the account the API acted for and the real person. */
+  AUDIT_HEADERS?: Record<string, string>;
 };
 
 export type AuthContext = {
