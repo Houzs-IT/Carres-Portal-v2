@@ -86,9 +86,8 @@ export interface JobFacts {
   nowMs: number;
 }
 
-/** Carres: "Slow" also needs this much extra time, so a sub-second job that
- *  takes a few times longer than usual (a cold connection) is not flagged. */
-export const SLOW_MIN_EXTRA_MS = 30_000;
+/** Carres: stops a cold connection flagging a sub-second job as Slow. */
+const SLOW_MIN_EXTRA_MS = 30_000;
 
 export function classifyJob(f: JobFacts): { verdict: Verdict; reason: string } {
   if (f.lastStartMs == null) {

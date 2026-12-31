@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { sql, type SQL } from "drizzle-orm";
 import type { Env } from "../types";
 import { getDb, type DB } from "../db/client";
+import { DB_DISK_MAX_GB, DB_SIZE_WARNING_GB, dbSizeVerdict, GB } from "../services/healthMeasures";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/health/database — database load at a glance (DEV-35).
@@ -167,9 +168,10 @@ async function databaseSize(db: DB) {
   );
   return {
     value: row.bytes,
-    limit: null,
-    threshold: "Information only: no plan size limit is documented in the repo",
-    verdict: "ok" as Verdict,
+    // Carres: same verdict as the report to the IT hub.
+    limit: DB_DISK_MAX_GB * GB,
+    threshold: `Warning from ${DB_SIZE_WARNING_GB} GB; the disk stops growing at ${DB_DISK_MAX_GB} GB`,
+    verdict: dbSizeVerdict(row.bytes),
     largestTables: JSON.parse(row.largest) as Array<{ name: string; bytes: number }>,
   };
 }
