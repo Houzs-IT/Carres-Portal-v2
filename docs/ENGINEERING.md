@@ -863,6 +863,10 @@ would not hear that the system is open again.
 | Lorry positions | Not fetched | Go on with the next position; the time in between stays empty |
 | Timers | Skipped | The ones that run once a day are written down and run once after the opening |
 
+The engine's health report to the IT Hub pauses with the timers; the hub raises nothing for `CARRES` while it is closed.
+The portal's report has its own hub row (`CPOS`), which the switch does not quiet, so the portal keeps sending it with
+every part "Not measured" and reads no database (`apps/api/src/lib/health-hub.ts`).
+
 A customer, supplier or dealer who has a page open sees the same page and can press again after the opening. A photo
 sent by the service form's own script is not kept; the form's text and its links are.
 

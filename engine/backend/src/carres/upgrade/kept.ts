@@ -42,7 +42,8 @@ const arrivals = new WeakMap<Request, string>();
  *  nothing a caller sends can set it. */
 export const arrivedAt = (request: Request): string | null => arrivals.get(request) ?? null;
 
-const box = (code: string, which: "held" | "failed"): string => upgradeKey(code, `items/${which}/`);
+// The whole prefix is written here, so that tests/projectAttachmentKeyGate.test.ts reads the real folder.
+const box = (code: string, which: "held" | "failed"): string => `system-upgrade/${code}/items/${which}/`;
 
 function holdKeys(env: Pick<Env, "SYSTEM_UPGRADE_HOLD_KEYS">): Map<number, Bytes> {
   const keys = new Map<number, Bytes>();

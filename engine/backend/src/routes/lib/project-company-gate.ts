@@ -118,6 +118,7 @@ export async function refuseForeignProject(
 export const FOREIGN_ATTACHMENT_PREFIXES = [
   "mail-outbox/", "mail/", "hr-punch/", "user/", "memos/", "assr/",
   "announcements/", "fleet/", "branding/",
+  "system-upgrade/", // Carres: the maintenance switch's own files (carres/upgrade/)
 ] as const;
 
 export type AttachmentKeyClass =
