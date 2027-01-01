@@ -74,6 +74,14 @@ describe('Carres supplier address: what each request gets', () => {
     expect(plan('POST', '/api/track/company')).toEqual({ kind: 'refuse', status: 405 });
   });
 
+  it('the maintenance question goes to the engine, or a covered page would never open again by itself', async () => {
+    const { ask, engine } = world();
+    expect((await ask('/api/system-upgrade')).status).toBe(200);
+    expect(engine.map((r) => new URL(r.url).pathname)).toEqual(['/api/system-upgrade']);
+    expect(plan('GET', '/api/system-upgrade', '/logistics')).toEqual({ kind: 'api' });
+    expect(plan('POST', '/api/system-upgrade')).toEqual({ kind: 'refuse', status: 405 });
+  });
+
   it('nothing else under /api exists here: the staff API is not offered at this address', () => {
     for (const path of [
       '/api', '/api/', '/api/auth/login', '/api/auth/status', '/api/carres-sso', '/api/carres/supplier-access',

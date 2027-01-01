@@ -59,6 +59,7 @@ const isMissingTable = (e: PgError | null): boolean =>
 
 async function measure(
   db: DB,
+  timeout: string,
   key: string,
   name: string,
   query: SQL,
@@ -66,7 +67,10 @@ async function measure(
 ): Promise<ServiceRow> {
   const row = empty(key, name);
   try {
-    const a = await db.get<Agg & Record<string, unknown>>(query);
+    const a = await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL statement_timeout = ${sql.raw(`'${timeout}'`)}`);
+      return (await tx.execute<Agg & Record<string, unknown>>(query))[0]!;
+    });
     row.last_success_at = iso(a.last_success_at);
     row.last_failure_at = iso(a.last_failure_at);
     row.last_error = scrubError(a.last_error);
@@ -96,10 +100,8 @@ async function measure(
   return row;
 }
 
-const app = new Hono<{ Bindings: Env }>();
-
-app.get("/services", async (c) => {
-  const db = getDb(c.env);
+/** Every outside service, from what the engine already recorded. Each read may take `timeout` at most. */
+export async function readServices(db: DB, timeout: "2s" | "10s"): Promise<ServiceRow[]> {
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const pushCutoffDay = todayMyt(-1);
 
@@ -107,7 +109,7 @@ app.get("/services", async (c) => {
     // execution_logs.started_at is text, always written by toISOString()
     // (services/logger.ts), so a text compare against an ISO cutoff is exact.
     // SKIPPED is neither a success nor a failure.
-    measure(db, "autocount_pull", "AutoCount pulls",
+    measure(db, timeout, "autocount_pull", "AutoCount pulls",
       // company-scope: system-wide IT health aggregates plus one scrubbed error string
       sql`SELECT
             max(started_at) FILTER (WHERE status = 'SYNCED') AS last_success_at,
@@ -120,7 +122,7 @@ app.get("/services", async (c) => {
 
     // Terminal rows only: 'sent' at sent_at, 'failed' at updated_at. A pending
     // row with last_error is a retry or a wait, not a failure.
-    measure(db, "autocount_writeback", "AutoCount write-back",
+    measure(db, timeout, "autocount_writeback", "AutoCount write-back",
       // company-scope: system-wide IT health aggregates plus one scrubbed error string
       sql`SELECT
             max(sent_at) FILTER (WHERE status = 'sent') AS last_success_at,
@@ -135,7 +137,7 @@ app.get("/services", async (c) => {
     // email_log, not email_outbox: the log has one timestamped row per attempt,
     // the outbox's 'failed' rows carry no failure time. created_at is ISO text
     // (0098 default). 'skipped' (channel off, no address) is not an attempt.
-    measure(db, "email", "Email (Resend)",
+    measure(db, timeout, "email", "Email (Resend)",
       // company-scope: system-wide IT health aggregates plus one scrubbed error string
       sql`SELECT
             max(created_at) FILTER (WHERE status = 'sent') AS last_success_at,
@@ -146,7 +148,7 @@ app.get("/services", async (c) => {
             count(*) FILTER (WHERE status = 'error' AND created_at >= ${cutoff})::int AS failures_24h
           FROM email_log`),
 
-    measure(db, "whatsapp", "WhatsApp (Seampify)",
+    measure(db, timeout, "whatsapp", "WhatsApp (Seampify)",
       // company-scope: system-wide IT health aggregates plus one scrubbed error string
       sql`SELECT
             max(created_at) FILTER (WHERE success) AS last_success_at,
@@ -162,7 +164,7 @@ app.get("/services", async (c) => {
     // 24 h window; the note counts live devices carrying an error instead.
     // ponytail: success time is the start of the MYT day; an events table
     // would give real times if this ever needs to be exact.
-    measure(db, "push", "iPhone notifications (APNs)",
+    measure(db, timeout, "push", "iPhone notifications (APNs)",
       sql`SELECT
             (max(last_reminder_sent_on) || 'T00:00:00+08:00') AS last_success_at,
             NULL AS last_failure_at,
@@ -179,7 +181,7 @@ app.get("/services", async (c) => {
         },
       }),
 
-    measure(db, "venture_portal", "Venture Portal",
+    measure(db, timeout, "venture_portal", "Venture Portal",
       // company-scope: system-wide IT health aggregates plus one scrubbed error string
       sql`SELECT
             max(sent_at) FILTER (WHERE status = 'sent') AS last_success_at,
@@ -193,7 +195,7 @@ app.get("/services", async (c) => {
 
     // The table arrives with the AI usage work; until then this row says so.
     // Shared with the IT Hub health report (services/healthHub.ts).
-    measure(db, "ai", "AI (Anthropic)", aiServiceQuery(cutoff),
+    measure(db, timeout, "ai", "AI (Anthropic)", aiServiceQuery(cutoff),
       { missingTable: "AI calls are not recorded yet." }),
   ]);
 
@@ -203,7 +205,12 @@ app.get("/services", async (c) => {
     note: "Runs as a GitHub Action; its results are not stored in the ERP.",
   });
 
-  return c.json({ ok: true, time: new Date().toISOString(), services });
-});
+  return services;
+}
+
+const app = new Hono<{ Bindings: Env }>();
+
+app.get("/services", async (c) =>
+  c.json({ ok: true, time: new Date().toISOString(), services: await readServices(getDb(c.env), "10s") }));
 
 export default app;

@@ -1,6 +1,6 @@
 // Background-job failure alerts. Hourly (index.ts, job "job-alerts"): every job
-// is classified exactly as the System Health "Background jobs" panel classifies
-// it — readJobs() in healthMeasures.ts, the panel's own read — and a job whose
+// is classified exactly as the report to the IT Hub classifies it (readJobs()
+// in healthMeasures.ts), and a job whose
 // verdict is critical (last run failed, missed its slot, or never finished)
 // gets ONE notice to the IT-page holders per incident.
 //
@@ -15,6 +15,7 @@ import type { Env } from "../types";
 import type { DB } from "../db/client";
 import { getDb } from "../db/client";
 import { readJobs, type JobRow } from "./healthMeasures";
+import { HUB_HEALTH_URL } from "./itHub";
 import { usersOnDeskFor } from "./permissionHolders";
 import { postPersonalNotice } from "./personalNotice";
 import { scrubError } from "./serviceHealth";
@@ -52,8 +53,10 @@ export function pickJobAlerts(
 
 export function jobAlertBody(j: JobRow): string {
   const scrubbed = scrubError(j.last_error);
+  const at = (iso: string | null) => (iso ? `${new Date(Date.parse(iso) + 8 * 3_600_000).toISOString().slice(0, 16).replace("T", " ")} Malaysia time` : "not in the last 7 days");
+  const facts = `Last run: ${j.last_start ? at(j.last_start) : "none recorded"}. Last good run: ${at(j.last_good_at)}. Failed ${j.failures_24h} of ${j.runs_24h} runs in 24 hours.`;
   const err = scrubbed ? ` Last error: ${scrubbed}` : "";
-  return `${j.reason}.${err} Open IT > System Health > Background jobs for the run log. ` +
+  return `${j.reason}.${err} ${facts} Every job: ${HUB_HEALTH_URL} (IT Support, needs an account). ` +
     `You will hear about this job again only after it has run ok and then failed again.`;
 }
 

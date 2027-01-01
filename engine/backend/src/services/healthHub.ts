@@ -8,7 +8,7 @@
 // a problem without anyone opening ours.
 //
 // Nothing here is measured twice: jobs, queues and the AI verdict come from the
-// same functions the System Health page uses (healthMeasures.ts, jobHealth.ts,
+// same functions the alerts use (healthMeasures.ts, jobHealth.ts,
 // serviceHealth.ts), so the hub and the page always say the same thing.
 //
 // Payload and endpoint mirror the sister systems exactly (Hookka
@@ -24,6 +24,7 @@ import {
   aiServiceQuery, DB_DISK_MAX_GB, DB_SIZE_WARNING_GB, dbSizeVerdict, GB, readDatabaseBytes, readDocuments24h, readJobs, readQueues,
   type DocumentCounts, type JobRow, type QueueRow,
 } from "./healthMeasures";
+import { buildHealthDetails, refreshKept } from "./healthDetails";
 import { scrubError, serviceVerdict, type ServiceStats } from "./serviceHealth";
 import { hubTarget } from "./itHub";
 
@@ -272,7 +273,7 @@ async function readAi(db: DB, cutoffIso: string) {
 }
 
 /** Measures with whatever still works: a failed part becomes a red card. Never throws. */
-export async function measureHealthForHub(env: Env, nowMs: number): Promise<HubHealthReport> {
+async function measureHealthForHub(env: Env, nowMs: number) {
   let db: DB | null = null;
   try {
     db = getDb(env);
@@ -292,8 +293,8 @@ export async function measureHealthForHub(env: Env, nowMs: number): Promise<HubH
     dbState = { ok: false, latency_ms: Date.now() - t0, error: "Did not answer a live query" };
   }
 
-  let jobs: JobRow[] = [];
-  let queues: QueueRow[] = [];
+  let jobs: JobRow[] | null = null;
+  let queues: QueueRow[] | null = null;
   let ai: Awaited<ReturnType<typeof readAi>> | null = null;
   const checks: HealthCheck[] = [];
   const counts: Record<string, number> = {};
@@ -344,22 +345,36 @@ export async function measureHealthForHub(env: Env, nowMs: number): Promise<HubH
     checks.push(unchecked("traffic", "Load", "warning"));
   }
 
-  return buildHealthReport({ nowMs, db: dbState, checks, problems: healthProblems(ai?.failed ?? [], jobs), counts });
+  return { db, jobs, queues, report: buildHealthReport({ nowMs, db: dbState, checks, problems: healthProblems(ai?.failed ?? [], jobs ?? []), counts }) };
 }
 
 /** The 5-minute cron job. Not set up => { sent: false }, nothing measured, nothing
  *  thrown. A hub that refuses throws, so job_runs records the failure and the
- *  System Health page shows it. */
+ *  hub and our own job alert show it. */
 export async function sendHealthReportToHub(env: Env, nowMs: number): Promise<{ sent: false } | { sent: true; ok: boolean; checks: number }> {
   const target = hubTarget(env);
   if (!target) return { sent: false };
-  const report = await measureHealthForHub(env, nowMs);
-  const res = await fetch(`${target.base}/api/v1/sys/health`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${target.key}`, "Content-Type": "application/json" },
-    body: JSON.stringify(report),
-    signal: AbortSignal.timeout(HUB_TIMEOUT_MS),
-  });
+  const { db, jobs, queues, report } = await measureHealthForHub(env, nowMs);
+  const details = await buildHealthDetails(env, db, report, jobs, queues, nowMs);
+  if (details) report.checks.push(...details.cards);
+  const post = (path: string, body: unknown) =>
+    fetch(`${target.base}/api/v1/sys/health${path}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${target.key}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(HUB_TIMEOUT_MS),
+    });
+  const res = await post("", report);
   if (!res.ok) throw new Error(`hub answered HTTP ${res.status}: ${scrubError((await res.text()).slice(0, 200)) ?? ""}`);
+  // The lists come second and can fail on their own: the report above has already arrived.
+  if (details) {
+    try {
+      const taken = await post("/details", details.body);
+      if (!taken.ok) console.error(`[health-hub] details not taken: HTTP ${taken.status}`);
+    } catch (e) {
+      console.error(`[health-hub] details: ${scrubError(e instanceof Error ? e.message : e)}`);
+    }
+  }
+  await refreshKept(env, db, report, nowMs);
   return { sent: true, ok: report.ok, checks: report.checks.length };
 }

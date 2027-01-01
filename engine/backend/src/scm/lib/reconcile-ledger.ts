@@ -66,11 +66,12 @@ export async function reconcileLedger(sb: any, companyId: number | null | undefi
   // .limit(200_000) silently truncated to the first 1000 movements, which would
   // make EVERY document past that window look like it never moved stock (mass
   // false-positives). paginateAll reads the full ledger.
-  const { data: movRows, error: movErr } = await paginateAll<{ source_doc_type: string | null; source_doc_id: string | null }>((from, to) => withCo(sb
+  const { data: movRows, error: movErr, truncated: movCut } = await paginateAll<{ source_doc_type: string | null; source_doc_id: string | null }>((from, to) => withCo(sb
     .from('inventory_movements')
     .select('source_doc_type, source_doc_id'))
     .range(from, to));
   if (movErr) throw new Error(movErr.message);
+  if (movCut) throw new Error('Too many stock movements to check in one go');
   const hasMov = new Set<string>();
   for (const m of (movRows ?? []) as Array<{ source_doc_type: string | null; source_doc_id: string | null }>) {
     if (m.source_doc_id) hasMov.add(`${m.source_doc_type}::${m.source_doc_id}`);
@@ -120,6 +121,12 @@ export async function reconcileLedger(sb: any, companyId: number | null | undefi
     // first OUT labelled PC_RETURN on the header id.
     paginateAll<DocRow>((from, to) => withCo(sb.from('purchase_consignment_returns').select('id, return_number, status').neq('status', 'CANCELLED')).range(from, to)),
   ]);
+
+  // A list that failed or was cut short would read as "nothing wrong", so it stops the check instead.
+  for (const r of [grnsR, dosR, prsR, drsR, transfersR, csNotesR, csReturnsR, pcReceivesR, pcReturnsR]) {
+    if (r.error) throw new Error(r.error.message);
+    if (r.truncated) throw new Error('Too many documents to check in one go');
+  }
 
   // EXCLUDED — Stock Take (stock_takes): a posted take with NO counted variance
   // legitimately writes ZERO movements, so flagging zero-movement takes would be

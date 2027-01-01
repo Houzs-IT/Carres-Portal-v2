@@ -1,3 +1,4 @@
+import "@/test/today2026";
 import { describe, expect, it } from "vitest";
 import type { OperationWorkCompleted } from "@carres/shared";
 import type { WorkRow } from "../use-open-work";

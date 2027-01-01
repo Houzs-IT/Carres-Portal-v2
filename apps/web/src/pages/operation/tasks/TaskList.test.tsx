@@ -1,3 +1,4 @@
+import "@/test/today2026";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { WorkRow } from "../use-open-work";

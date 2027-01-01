@@ -53,7 +53,7 @@
 20. [Team（团队）](#20-team团队)
 21. [Mail Center](#21-mail-center)
 22. [Announcements（公告）](#22-announcements公告)
-23. [IT：System Health / AI Usage](#23-itsystem-health--ai-usage)
+23. [IT：Change History / AI Usage](#23-itchange-history--ai-usage)
 24. [Change Log](#24-change-log)
 25. [Assistant 与 Agent Console](#25-assistant-与-agent-console)
 26. [IT Support](#26-it-support)
@@ -1428,8 +1428,9 @@ System 各行给门户角色 operation、principal、hr 看（`SYSTEM_ROLES`）�
 - 需要确认的公告会在页面顶部出现确认条；逾期没确认会自动通知上司。
 - 发公告要 `announcements.write`，批准要 `announcements.approve`。
 
-## 23. IT：System Health / AI Usage
-- **System Health**：只给老板（全部权限）。数据库 / KV 状态、请求 p50/p95/p99、审计事件。
+## 23. IT：Change History / AI Usage
+- **Change History**：IT 专用。谁改了账号、角色、设置和销售单；可选 24 小时、7 天、30 天、90 天，可导出 Excel。
+- **System Health**：已搬到 IT Support（support.houzscentury.com，Carres 一栏），要有 IT Support 账号。旧地址只显示搬家说明。
 - **AI Usage**：IT 专用，按月、功能显示 AI 费用（Calls、Input/Output tokens、Cost）。
 
 ## 24. Change Log

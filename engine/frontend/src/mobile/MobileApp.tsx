@@ -84,6 +84,9 @@ const MobileProductRequests = lazy(() => import("./MobileProductRequests").then(
 const MobileFairReport = lazy(() => import("./MobileFairReport").then((m) => ({ default: m.MobileFairReport })));
 const MobileAutoCountSync = lazy(() => import("./MobileAutoCountSync").then((m) => ({ default: m.MobileAutoCountSync })));
 const MobileVenturePortalFeed = lazy(() => import("./MobileVenturePortalFeed").then((m) => ({ default: m.MobileVenturePortalFeed })));
+/* Carres: the computer page itself; its list already turns into cards on a phone. */
+const ChangeHistory = lazy(() => import("../pages/ChangeHistory").then((m) => ({ default: m.ChangeHistory })));
+const SystemHealthMoved = lazy(() => import("../pages/SystemHealthMoved").then((m) => ({ default: m.SystemHealthMoved })));
 const MobileChangeLog = lazy(() => import("./MobileChangeLog").then((m) => ({ default: m.MobileChangeLog })));
 const MobileItSupport = lazy(() => import("./MobileItSupport").then((m) => ({ default: m.MobileItSupport })));
 const MobileMeetings = lazy(() => import("./MobileMeetings").then((m) => ({ default: m.MobileMeetings })));
@@ -126,6 +129,7 @@ type Screen =
   | { t: "autocount-sync" }
   | { t: "venture-portal-feed" }
   | { t: "change-log" }
+  | { t: "change-history" }
   | { t: "new-so"; mode: "new" | "edit" | "edit-draft"; docNo?: string; scanPrefill?: MobileScanPrefill; addLine?: boolean; convertFrom?: MobileConvertPrefill }
   | { t: "scan" }
   | { t: "scan-pi" }
@@ -198,6 +202,7 @@ export function destinationScreen(to: string, label: string): DestinationTarget 
   if (path === "/autocount-sync") return { t: "autocount-sync" };
   if (path === "/venture-portal-feed") return { t: "venture-portal-feed" };
   if (path === "/change-log") return { t: "change-log" };
+  if (path === "/change-history") return { t: "change-history" };
   if (path === "/scm/amendments") return { t: "amendments" };
   if (path === "/scm/po-amendments") return { t: "po-amendments" };
   if (path === "/assr") return { t: "service" };
@@ -512,6 +517,8 @@ export const MOBILE_MENU_GROUPS: { group: string; items: MobileMenuItem[] }[] = 
        order" is a question the owner asks away from a desk. Gated by its own
        live NAV_TABS entry at /change-log. */
     { to: "/change-log", label: "Change Log" },
+    /* Carres: who changed accounts, roles and settings (it was on System Health). IT pages only, as on a computer. */
+    { to: "/change-history", label: "Change History", capability: "it.pages.view" },
   ]},
 ];
 
@@ -908,6 +915,9 @@ function MobileAppInner() {
     const maySee = can("*") || can("scm.changelog.read") || can("settings.manage");
     overlay = !maySee ? <TabLocked title="Change Log" /> : <MobileChangeLog onBack={back} />;
   }
+  else if (screen.t === "change-history") {
+    overlay = !capability(user, "it.pages.view") ? <TabLocked title="Change History" /> : <ComputerPage onBack={back}><ChangeHistory /></ComputerPage>;
+  }
   else if (screen.t === "autocount-sync") {
     /* Guard the SCREEN, not only the menu row: an /autocount-sync URL must not
        mount the page or fire its query for someone the endpoint would 403.
@@ -1125,6 +1135,8 @@ function MobileAppInner() {
   else if (screen.t === "meetings") overlay = <MobileMeetings onBack={back} />;
   else if (screen.t === "inbox") overlay = <MobileInbox onBack={back} onOpen={(n) => { const doc = (n as { doc_no?: string }).doc_no; if (doc) setScreen({ t: "so-detail", docNo: doc }); }} />;
   else if (screen.t === "locked") overlay = <UrlLocked label={screen.label} onHome={leaveUrlDeadEnd} />;
+  // Carres: an old System Health link opened on a phone says where the page went.
+  else if (screen.t === "desktop-only" && screen.path === "/system-health") overlay = <ComputerPage onBack={leaveUrlDeadEnd}><SystemHealthMoved onOpenHistory={() => setScreen({ t: "change-history" })} /></ComputerPage>;
   else if (screen.t === "desktop-only") overlay = <DesktopOnly path={screen.path} onHome={leaveUrlDeadEnd} />;
   else if (screen.t === "not-found") overlay = <MobileNotFound path={screen.path} onHome={leaveUrlDeadEnd} />;
   else if (screen.t === "stub") overlay = <Stub title={screen.title} onBack={back} />;
@@ -1280,6 +1292,19 @@ function TabLocked({ title }: { title: string }) {
       <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--hz-c-ink-soft)", fontSize: 12.5, padding: 24, textAlign: "center" }}>
         Your position doesn't have access to this section.
       </div>
+    </div>
+  );
+}
+
+/** Carres: a page shared with the computer, under the phone's own Back. Its title does not stick: that place is measured
+ *  for the computer's top bar. */
+function ComputerPage({ onBack, children }: { onBack: () => void; children: ReactNode }) {
+  return (
+    <div className="hz-m" style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "var(--app-bg)" }}>
+      <header className="hdr">
+        <button onClick={onBack} className="back"><span className="chev">‹</span> Back</button>
+      </header>
+      <div className="scroll hz-scroll [&_.sticky]:static" style={{ padding: 14, paddingBottom: 40 }}>{children}</div>
     </div>
   );
 }

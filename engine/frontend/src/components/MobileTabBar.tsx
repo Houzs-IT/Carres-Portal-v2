@@ -210,7 +210,7 @@ function MenuModal({ onClose }: { onClose: () => void }) {
   // Identical gate logic to the desktop Sidebar (shared ./navFilter). This
   // used to be a hand-copied subset that ignored pageAccess / pageAccessFull /
   // requireFinanceViewer and the sales gates, so pageAccess-only items
-  // (Projects, System Health) and hideForSales items leaked into this menu and
+  // (Projects) and hideForSales items leaked into this menu and
   // bounced the user to <Forbidden> on tap — the "render-then-deny" the
   // "off, not hide" rule forbids. Sharing the filter makes drift impossible.
   const filterTab = makeNavFilter({ user, can, pageAccess });

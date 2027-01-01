@@ -55,6 +55,9 @@ export const BROWSER_STORAGE_KEY_REGISTRY: readonly StorageKeyRegistration[] = [
   // Platform's API accepts it, and no staff code reads it. Kept for the tab only, so closing the tab on a shared
   // warehouse computer signs the person out.
   { id: "carres-supplier-session", classification: "AUTH", storage: ["sessionStorage"], keyFamily: "carres.supplier.session", matches: exact("carres.supplier.session") },
+  // Carres: the maintenance switch (carres/systemUpgrade/): the planned times already closed on this device, and a tester's code for this tab.
+  { id: "carres-maintenance-seen", classification: "DEVICE_PREF", storage: ["localStorage"], keyFamily: "carres_maintenance_seen", matches: exact("carres_maintenance_seen") },
+  { id: "carres-maintenance-tester", classification: "AUTH", storage: ["sessionStorage"], keyFamily: "carres_maintenance_tester", matches: exact("carres_maintenance_tester") },
   // Carres: the portal's phone flag for this tab (carres/embed.ts), so a reload inside the frame keeps the phone app.
   { id: "carres-embed-phone", classification: "TRANSIENT", storage: ["sessionStorage"], keyFamily: "carres:phone", matches: exact("carres:phone") },
   // Carres: a supplier person's column and sort choices on the Supplier Platform lists (carres/supplier/ListTable.tsx).
@@ -184,6 +187,8 @@ export const PRODUCTION_STORAGE_CALLERS = [
   "carres/supplier/api.ts",
   // Carres: the Supplier Platform lists keep their column and sort choices (carres-supplier-list-prefs).
   "carres/supplier/ListTable.tsx",
+  "carres/systemUpgrade/notice.ts",
+  "carres/systemUpgrade/state.ts",
   "components/AndroidInstallGuide.tsx",
   "components/announcementLocalAcks.ts",
   "components/AssistantLauncher.tsx",

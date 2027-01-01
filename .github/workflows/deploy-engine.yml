@@ -111,3 +111,6 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' https://3pl.carresofficial.com/api/carres-supplier/auth/me)" = "401"
           test "$(curl -s -o /dev/null -w '%{http_code}' https://3pl.carresofficial.com/api/auth/status)" = "404"
           curl -sI https://3pl.carresofficial.com/logistics | grep -qi "^content-security-policy: frame-ancestors 'none'"
+      # Messages that come in during maintenance are kept with this key. Made only when there is none.
+      - name: Make the maintenance key if there is none
+        run: node engine/backend/scripts/carres-maintenance-key.mjs

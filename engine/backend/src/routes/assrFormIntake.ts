@@ -25,6 +25,7 @@
  */
 import { Hono } from "hono";
 import type { Env } from "../types";
+import { arrivedAt } from "../carres/upgrade/kept"; // Carres
 import { createAssrCase, assrAttachmentKey, saveAttachment } from "../services/assr";
 import { timingSafeEqualStr } from "../services/auth";
 import { checkRateLimit, clientIp } from "../middleware/rateLimit";
@@ -109,6 +110,10 @@ const pick = (values: Record<string, unknown>, key: string): string | null => {
   return s || null;
 };
 
+/** Carres: a form sent during maintenance opens its case after it; the history says when it was sent. */
+const keptNote = (at: string | null): string =>
+  at ? `, received ${new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(at))} during maintenance` : "";
+
 app.post("/", async (c) => {
   const denied = await badIntakeKey(c);
   if (denied) return denied;
@@ -185,7 +190,7 @@ app.post("/", async (c) => {
   )
     .bind(
       id,
-      `Submitted via Google Form${submitter ? ` by ${submitter}` : ""}${body.row ? ` (sheet row ${body.row})` : ""}${responseId ? ` [gform:${responseId}]` : ""}`
+      `Submitted via Google Form${submitter ? ` by ${submitter}` : ""}${body.row ? ` (sheet row ${body.row})` : ""}${responseId ? ` [gform:${responseId}]` : ""}${keptNote(arrivedAt(c.req.raw))}`
     )
     .run();
 

@@ -29,7 +29,6 @@ import {
   Wrench,
   FolderKanban,
   ShieldCheck,
-  Activity,
   RefreshCw,
   Bot,
   Boxes,
@@ -1009,11 +1008,11 @@ export const ALL_NAV_TABS: NavTab[] = [
     groupId: "it",
     requireCapability: "it.pages.view",
     children: [
-      { to: "/system-health", label: "System Health", icon: Activity, requireCapability: "it.pages.view" },
+      { to: "/change-history", label: "Change History", icon: History, requireCapability: "it.pages.view" },
       { to: "/ai-usage", label: "AI Usage", icon: Sparkles, requireCapability: "it.pages.view" },
     ],
   },
-  // Next to System Health because it answers the same shape of question — "is
+  // Next to the IT pages because it answers the same shape of question — "is
   // the thing that runs in the background still working" — and because the
   // owner's is "did my sales order reach AutoCount". anyPerm mirrors the two
   // keys GET /api/scm/autocount-outbox accepts; the server is still the
@@ -1092,7 +1091,7 @@ export const ALL_NAV_TABS: NavTab[] = [
     icon: LifeBuoy,
     badge: "it-support-replies",
   },
-  // Under IT Support (owner's ask); IT pages only, like System Health and AI Usage.
+  // Under IT Support (owner's ask); IT pages only, like Change History and AI Usage.
   {
     section: "system",
     to: "/ocr",

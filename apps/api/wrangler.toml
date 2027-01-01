@@ -39,7 +39,15 @@ routes = [
   { pattern = "api.carresofficial.com", custom_domain = true }
 ]
 
+# The engine's file store. This API keeps one thing there, under system-upgrade/: the last answer of the maintenance
+# switch, shared with the engine, so that both know it when the IT Hub does not answer (docs/ENGINEERING.md).
+[[env.production.r2_buckets]]
+binding = "POD_BUCKET"
+bucket_name = "carres-scm"
+
 [env.production.vars]
+# Maintenance switch: this system's code in the IT Hub. Off unless switched on there.
+SYSTEM_UPGRADE_CODE = "CARRES"
 PUBLIC_WEB_URL = "https://pos.carresofficial.com"
 # The old supply chain is turned off (owner, 10 Nov 2026): new orders into it are refused (lib/old-order-flows.ts).
 # Remove this line to turn it back on; nothing was deleted.

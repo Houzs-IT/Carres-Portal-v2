@@ -19,7 +19,9 @@ import systemHealthDatabase from "./systemHealthDatabase";
 import systemHealthJobs from "./systemHealthJobs";
 
 // ---------------------------------------------------------------------------
-// /api/admin/health — System Health, "real data" phase 1. Every route needs the
+// /api/admin/health. The System Health page moved to the Houzs IT Hub, which gets the same facts from
+// services/healthHub.ts and healthDetails.ts. Still used by a screen: /audit-feed (Change History).
+// The others answer IT by address. Every route needs the
 // IT pages gate (`it.view`, services/itAccess.ts); the owner-only routes below
 // additionally need `*`.
 //

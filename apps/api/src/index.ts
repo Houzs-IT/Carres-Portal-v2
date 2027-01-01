@@ -5,6 +5,7 @@ import { apiDoorMiddleware } from "./middleware/api-door";
 import { authMiddleware } from "./middleware/auth";
 import analyticsRouter from "./routes/analytics";
 import authRouter from "./routes/auth";
+import { runOwedTimers, TESTER_HEADER, timerPaused, upgradeDoor, UPGRADE_HEADER } from "./system-upgrade";
 import deliveryLinksRouter from "./routes/operation/delivery-links";
 import publicDeliveryLinkRouter from "./routes/public/delivery-link";
 import engineStaffAccountsRouter from "./routes/engine-staff-accounts";
@@ -95,6 +96,8 @@ import { runContactByCron, runFollowUpMaintenanceCron } from "./cron/contact-by"
 import { runDealerCommissionCloseCron } from "./cron/dealer-commission-close";
 import { runWorkActivityCron } from "./cron/work-activity";
 import { runVelocityPoll } from "./cron/velocity-poll";
+import { healthDb } from "./lib/health-db";
+import { countFault, sendHealthReport } from "./lib/health-hub";
 import type { AppEnv, Bindings } from "./types";
 
 const app = new Hono<AppEnv>();
@@ -109,9 +112,12 @@ const app = new Hono<AppEnv>();
 const ALLOWED_BROWSER_ORIGIN =
   /^https:\/\/((pos|erp)\.carresofficial\.com|([a-z0-9-]+\.)?(carres-portal|carres-pos)\.pages\.dev)$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
+const allowedOrigin = (origin: string) => (ALLOWED_BROWSER_ORIGIN.test(origin) ? origin : null);
+
 app.use("*", cors({
-  origin: (origin) => (ALLOWED_BROWSER_ORIGIN.test(origin) ? origin : null),
-  allowHeaders: ["Content-Type", "Authorization", "X-Staff-Token"],
+  origin: allowedOrigin,
+  allowHeaders: ["Content-Type", "Authorization", "X-Staff-Token", TESTER_HEADER],
+  exposeHeaders: [UPGRADE_HEADER],
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   maxAge: 600,
 }));
@@ -125,6 +131,8 @@ app.onError((err, c) => {
 });
 
 app.get("/health", (c) => c.json({ ok: true, commit: c.env.DEPLOY_SHA ?? "local" }));
+// Does the database answer a read right now? (lib/health-db.ts) The IT Hub asks this.
+app.get("/health/db", healthDb);
 // Does the API's own header reach the database and match? (lib/api-door.ts) A deploy reads this before a policy
 // is made to depend on the header. It says nothing about any account.
 app.get("/health/api-door", async (c) => {
@@ -264,37 +272,53 @@ app.route("/api", api);
 
 // Cloudflare entry — HTTP via Hono + a daily Contact-by cron (migration 0197).
 // The cron schedule is declared in wrangler.toml ("0 1 * * *" = 09:00 MYT).
+async function runTimer(cron: string, env: Bindings): Promise<void> {
+  /* The activity check runs every minute 08:00–20:59 MYT every day; the
+     stored Office calendar decides which days and hours count. */
+  /* 0724 (YH 2026-10-26): Radius Velocity lorry positions every 5 minutes,
+     as Houzs. A no-op until the VELOCITY_* secrets are set.
+     Follows Houzs backend/src/index.ts:648-654 per Weisiang's ruling (2026-10-22): clear Carres rules, implement Houzs. */
+  if (cron === "*/5 * * * *") {
+    const report = sendHealthReport(env); // never throws; side by side, so a slow report does not hold up lorry positions
+    const r = await runVelocityPoll(env).catch((e) => {
+      console.error("[cron velocity]", e instanceof Error ? e.message : e);
+      return { skipped: true } as const;
+    });
+    if (!("skipped" in r)) console.log(`[cron velocity] ${JSON.stringify(r)}`);
+    await report;
+    return;
+  }
+  if (cron === "* 0-12 * * *") {
+    await runWorkActivityCron(env);
+    return;
+  }
+  // 0666: the dealer commission month before closes by itself (on the 1st);
+  // its failure is logged and never stops the jobs after it.
+  await runDealerCommissionCloseCron(env).catch((e) => console.error("dealer commission close failed:", e));
+  // The monthly PO / GRN rota (0671) was removed on 12 Nov 2026 (owner): PO and GRN
+  // Duty went with Carres Supply Chain, and Staff & Duties went to Houzs Team.
+  await runContactByCron(env);
+  await runFollowUpMaintenanceCron(env);
+  // Purchasing MASTER §9.5: an overdue date is PO/Work follow-up,
+  // never authority to create a product Claim.
+}
+
 export default {
-  fetch: app.fetch,
-  scheduled: (_event: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
+  /* The maintenance switch is the outermost door (src/system-upgrade/). Failed requests are counted for the IT
+     Hub's Errors signal (lib/health-hub.ts); a refusal for maintenance is a 503 and is not counted. */
+  fetch: (async (request, env, ctx) => {
+    const closed = await upgradeDoor(request, (env ?? {}) as Bindings, ctx as ExecutionContext | undefined, allowedOrigin);
+    if (closed) return closed;
+    const answer = await app.fetch(request, env, ctx);
+    countFault(env as Bindings, request, answer.status, ctx as ExecutionContext | undefined);
+    return answer;
+  }) as typeof app.fetch,
+  scheduled: (event: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
     ctx.waitUntil(
       (async () => {
-        /* The activity check runs every minute 08:00–20:59 MYT every day; the
-           stored Office calendar decides which days and hours count. */
-        /* 0724 (YH 2026-10-26): Radius Velocity lorry positions every 5 minutes,
-           as Houzs. A no-op until the VELOCITY_* secrets are set.
-           Follows Houzs backend/src/index.ts:648-654 per Weisiang's ruling (2026-10-22): clear Carres rules, implement Houzs. */
-        if (_event.cron === "*/5 * * * *") {
-          const r = await runVelocityPoll(env).catch((e) => {
-            console.error("[cron velocity]", e instanceof Error ? e.message : e);
-            return { skipped: true } as const;
-          });
-          if (!("skipped" in r)) console.log(`[cron velocity] ${JSON.stringify(r)}`);
-          return;
-        }
-        if (_event.cron === "* 0-12 * * *") {
-          await runWorkActivityCron(env);
-          return;
-        }
-        // 0666: the dealer commission month before closes by itself (on the 1st);
-        // its failure is logged and never stops the jobs after it.
-        await runDealerCommissionCloseCron(env).catch((e) => console.error("dealer commission close failed:", e));
-        // The monthly PO / GRN rota (0671) was removed on 12 Nov 2026 (owner): PO and GRN
-        // Duty went with Carres Supply Chain, and Staff & Duties went to Houzs Team.
-        await runContactByCron(env);
-        await runFollowUpMaintenanceCron(env);
-        // Purchasing MASTER §9.5: an overdue date is PO/Work follow-up,
-        // never authority to create a product Claim.
+        if (await timerPaused(event, env, ctx)) return;
+        if (event.cron === "*/5 * * * *") await runOwedTimers(env, (cron) => runTimer(cron, env)).catch((e) => console.error("skipped timers failed:", e));
+        await runTimer(event.cron, env);
       })(),
     );
   },

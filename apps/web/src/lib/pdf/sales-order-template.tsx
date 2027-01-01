@@ -105,6 +105,23 @@ const RULE_X = [9, 36, 100, 110, 135, 159];
  *  RULE_X: these numbers ARE the widths. */
 const PAY_RULE_X = [26, 101, 131, 161];
 
+/** What the code column holds on one line at 7.5 pt. */
+const CODE_LINE_CHARS = 13;
+
+/** A long code goes on to the next line after a dash. The PDF engine breaks a line at a space only, so a code without one ran
+ *  into the description beside it. */
+function codeInColumn(code: string): string {
+  return code.split(" ").map((word) => {
+    const lines = [""];
+    for (const part of word.match(/[^-]*-|[^-]+$/g) ?? []) {
+      const last = lines[lines.length - 1] ?? "";
+      if (last && last.length + part.length > CODE_LINE_CHARS) lines.push(part);
+      else lines[lines.length - 1] = last + part;
+    }
+    return lines.join("\n");
+  }).join(" ");
+}
+
 const styles = StyleSheet.create({
   page: {
     fontFamily: NOTO_SANS_SC_FAMILY,
@@ -540,7 +557,7 @@ export function SalesOrderTemplate(data: SalesOrderTemplateData) {
           <View key={`${line.sku}-${index}`} wrap={false} style={[styles.row, styles.rowHair]}>
             <ColumnRules />
             <View style={styles.bNo}><Text style={styles.cellNo}>{index + 1}</Text></View>
-            <View style={[styles.bCode, styles.gridV]}><Text style={styles.cellCode}>{line.sku}</Text></View>
+            <View style={[styles.bCode, styles.gridV]}><Text style={styles.cellCode}>{codeInColumn(line.sku)}</Text></View>
             <View style={[styles.desc, styles.gridV]}>
               <Text style={styles.descMain}>{line.description}</Text>
               {sofaSub ? <Text style={styles.descSub}>{sofaSub}</Text> : null}
@@ -589,7 +606,7 @@ export function SalesOrderTemplate(data: SalesOrderTemplateData) {
           <View key={`addon-${idx}`} wrap={false} style={[styles.row, styles.rowHair]}>
             <ColumnRules />
             <View style={styles.bNo}><Text style={styles.cellNo}>{lines.length + idx + 1}</Text></View>
-            <View style={[styles.bCode, styles.gridV]}><Text style={styles.cellCode}>{(a.sku ?? "ADD-ON").split("-").join("-\u200b")}</Text></View>
+            <View style={[styles.bCode, styles.gridV]}><Text style={styles.cellCode}>{codeInColumn(a.sku ?? "ADD-ON")}</Text></View>
             <View style={[styles.desc, styles.gridV]}>
               <Text style={styles.descMain}>{a.label}</Text>
               {addonSub ? <Text style={styles.descSub}>{addonSub}</Text> : null}

@@ -77,6 +77,12 @@ export type Env = {
   CONNECT_WEBHOOK_URL?: string;
   CONNECT_WEBHOOK_KEY?: string;
   POD_BUCKET: R2Bucket;
+  /** Carres: the maintenance switch (src/carres/upgrade/). CODE: this system's name in the IT Hub (var; unset = it never
+   *  closes). HOLD_KEYS: "1:<32 random bytes, base64>", protects items kept during maintenance (secret).
+   *  FORCE_OPEN_UNTIL: a time within 24 hours; open until then whatever the hub says (emergencies). */
+  SYSTEM_UPGRADE_CODE?: string;
+  SYSTEM_UPGRADE_HOLD_KEYS?: string;
+  SYSTEM_UPGRADE_FORCE_OPEN_UNTIL?: string;
   // R2 buckets used by the ported SCM routes (SO item photos, public assets).
   // Typed required so the ported code compiles; bind in wrangler.toml before the
   // photo/asset endpoints are exercised (they fail at runtime until then).

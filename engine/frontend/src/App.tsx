@@ -74,7 +74,8 @@ const Meetings = lazyPage(() => import("./pages/Meetings").then((m) => ({ defaul
 const Settings = lazyPage(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
 const PosAdmin = lazyPage(() => import("./pages/PosAdmin").then((m) => ({ default: m.PosAdmin })));
 const Team = lazyPage(() => import("./pages/Team").then((m) => ({ default: m.Team })));
-const SystemHealth = lazyPage(() => import("./pages/SystemHealth").then((m) => ({ default: m.SystemHealth })));
+const SystemHealthMoved = lazyPage(() => import("./pages/SystemHealthMoved").then((m) => ({ default: m.SystemHealthMoved })));
+const ChangeHistory = lazyPage(() => import("./pages/ChangeHistory").then((m) => ({ default: m.ChangeHistory })));
 const AiUsage = lazyPage(() => import("./pages/AiUsage").then((m) => ({ default: m.AiUsage })));
 const OcrDashboard = lazyPage(() => import("./pages/OcrDashboard").then((m) => ({ default: m.OcrDashboard })));
 const AutoCountSync = lazyPage(() => import("./pages/AutoCountSync").then((m) => ({ default: m.AutoCountSync })));
@@ -494,7 +495,7 @@ function SoMaintenanceGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-/** IT pages (System Health, AI usage): the server's `it.pages.view` answer. */
+/** IT pages (Change History, AI usage): the server's `it.pages.view` answer. */
 function ItPagesGuard({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   if (capabilitiesUnresolved(user)) {
@@ -693,11 +694,13 @@ const APP_ROUTES = (
             (services/assistant-scope.ts). Gating the door again here would only
             hide the feature from the people the scoping already protects. */}
         <Route path="/assistant" element={<AssistantGuard><Assistant /></AssistantGuard>} />
+        {/* System Health moved to the Houzs IT Hub; the old address only says so, to anyone signed in. */}
+        <Route path="/system-health" element={<SystemHealthMoved onOpenHistory={null} />} />
         <Route
-          path="/system-health"
+          path="/change-history"
           element={
             <ItPagesGuard>
-              <SystemHealth />
+              <ChangeHistory />
             </ItPagesGuard>
           }
         />
