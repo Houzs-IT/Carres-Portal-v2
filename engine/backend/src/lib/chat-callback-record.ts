@@ -33,6 +33,8 @@ export interface ChatTapInput {
   note: string | null;
   /** The Property Details form answers (event "property"); null otherwise. */
   property?: PropertyAnswers | null;
+  /** Carres: when the answer came, for one kept during maintenance (src/carres/upgrade/); null = now. */
+  arrivedAt: string | null;
 }
 
 export interface ChatTapResult {
@@ -60,7 +62,7 @@ type AuditClient = Parameters<typeof recordSoAudit>[0];
 type AnySchemaClient = SupabaseClient<any, any, any, any, any>;
 
 export async function recordChatTap(sb: AnySchemaClient, input: ChatTapInput): Promise<ChatTapResult> {
-  const { companyId, docNo, customerRef, callbackId, event, phone, requestedDate, reason, note, property } = input;
+  const { companyId, docNo, customerRef, callbackId, event, phone, requestedDate, reason, note, property, arrivedAt } = input;
 
   // ── Idempotency ─────────────────────────────────────────────────────────
   // A webhook can fire twice for one tap. The id is matched against the exact
@@ -121,6 +123,7 @@ export async function recordChatTap(sb: AnySchemaClient, input: ChatTapInput): P
       error: null,
       source: "chat-callback",
       created_by: null,
+      ...(arrivedAt ? { created_at: arrivedAt } : {}),
     })
     .select("id")
     .limit(1);

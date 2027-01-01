@@ -57,6 +57,8 @@ SUPPLIER_PUBLIC_URL = "https://supp.carresofficial.com"
 EMAIL_FROM = "Carres <noreply@carresofficial.com>"
 SO_ITEM_PHOTOS_BUCKET_NAME = "carres-scm"
 SENTRY_ENVIRONMENT = "production"
+# Maintenance switch (docs/ENGINEERING.md): this system's code in the IT Hub. Off unless switched on there.
+SYSTEM_UPGRADE_CODE = "CARRES"
 # Carres: the Carres portal API that Team > Invite Member, Set a new password and Disable account keep in step
 # (src/carres/portal-staff.ts). Reached through the CARRES_PORTAL service binding below; this origin is the fallback.
 CARRES_PORTAL_API = "https://api.carresofficial.com"

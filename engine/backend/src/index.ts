@@ -149,6 +149,8 @@ import { deliverDueShippedOrders } from "./scm/lib/deliver-due-shipped";
 import { refreshProcurementOverviewSnapshots } from "./scm/routes/procurement-overview";
 import { runRegionDefaultLorryFill } from "./carres/region-default-lorry"; // Carres
 import { runAutoDo } from "./carres/auto-do"; // Carres
+import { afterMaintenance, fetchBehindGate, queuePaused, timerPaused, UPGRADE_HEADER } from "./carres/upgrade"; // Carres
+import carresKeptItems from "./carres/upgrade/routes"; // Carres
 import { amendmentMirror } from "./scm/routes/amendment-mirror";
 import { customerMirror } from "./scm/routes/customer-mirror";
 import { staffMirror } from "./scm/routes/staff-mirror";
@@ -170,6 +172,7 @@ import assistant from "./routes/assistant";
 import { caseTrack } from "./middleware/caseTrack";
 import { supplierTrack } from "./middleware/supplierTrack";
 import { dbInject, withPgDb } from "./middleware/db";
+import { healthDb } from "./services/healthDb";
 import { companyContext } from "./middleware/companyContext";
 import { publicDoScan } from "./routes/publicDoScan";
 import { publicContractorCalendar } from "./routes/publicContractorCalendar";
@@ -284,7 +287,7 @@ function corsOriginAllowed(origin: string | undefined | null): string | undefine
    browser hides is a renewal that silently never happens. It carries no secret:
    the pass is signed, token-bound and revocable, and the client already holds it.
    docs/bugs/0593-*. */
-app.use("*", cors({ origin: corsOriginAllowed, exposeHeaders: ["X-Request-Id", "X-Company-Code", "X-Session-Pass", "Server-Timing"] }));
+app.use("*", cors({ origin: corsOriginAllowed, exposeHeaders: ["X-Request-Id", "X-Company-Code", "X-Session-Pass", "Server-Timing", UPGRADE_HEADER] })); // Carres: UPGRADE_HEADER
 
 // Baseline security headers on every Worker response. Deliberately conservative:
 // the cross-origin isolation family (CORP/COOP/COEP) is DISABLED because the API
@@ -338,6 +341,7 @@ app.get("/health", (c) => {
     rest_key_ref: claims.ref,
   });
 });
+app.get("/health/db", healthDb);
 
 // /api/auth/* is unauthenticated (login, bootstrap, accept-invite, status,
 // me, logout). It must be mounted BEFORE the auth middleware below.
@@ -633,6 +637,7 @@ app.route("/api/settings", settings);
 // Carres: Settings › Supplier Access and the pickup requests, for signed-in staff (each router gates itself).
 app.route("/api/carres/supplier-access", carresSupplierAccess);
 app.route("/api/carres/supplier-pickups", carresSupplierPickups);
+app.route("/api/carres/kept-items", carresKeptItems);
 app.route("/api/branding", branding);
 app.route("/api/inbox", inbox);
 // Mail Center (authed) — reads/reply/compose/label gate on mailbox SCOPE
@@ -765,14 +770,18 @@ export { app };
 // Carres: the AI Connector re-enters the assembled app in-process.
 setCarresMcpApp(app);
 
-export default {
-  fetch: app.fetch,
-  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+const engine = {
+  // Carres: the maintenance switch is the outermost door (src/carres/upgrade/).
+  fetch: (request: Request, env: Env, ctx: ExecutionContext) => fetchBehindGate(request, env, ctx, app.fetch, corsOriginAllowed),
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    if (await timerPaused(event, env, ctx)) return; // Carres
     // Cutover: cron services write via env.DB too — point it at Postgres.
     env = withPgDb(env);
     // Each job's run lands in public.job_runs (services/jobRuns.ts), read by the report to the IT Hub.
     const track = jobTracker(env);
     if (event.cron === "*/5 * * * *") {
+      // Carres: what came in, and the once-a-day timers that were due, while the system was under maintenance.
+      ctx.waitUntil(afterMaintenance(env, ctx, app.fetch, (owed, e, c) => engine.scheduled(owed, e, c)));
       // Keep-warm: a trivial DB ping every 5 min keeps the Hyperdrive pool
       // alive through quiet periods so the first real request never hits a
       // reaped/cold connection. Cheap — SELECT 1.
@@ -1509,7 +1518,8 @@ export default {
   // reliability fix for the old waitUntil pipeline. On success ack; on failure
   // retry (up to max_retries in wrangler.toml, then the message lands in the
   // DLQ and the read-time reaper marks it stale as a final backstop).
-  async queue(batch: MessageBatch<ScanQueueMessage>, env: Env, _ctx: ExecutionContext) {
+  async queue(batch: MessageBatch<ScanQueueMessage>, env: Env, ctx: ExecutionContext) {
+    if (await queuePaused(batch, env, env.SCAN_QUEUE, ctx)) return; // Carres
     // Mirror the scheduled handler: the consumer writes via env.DB too, so
     // point it at Postgres.
     env = withPgDb(env);
@@ -1550,3 +1560,4 @@ export default {
     }
   },
 };
+export default engine;

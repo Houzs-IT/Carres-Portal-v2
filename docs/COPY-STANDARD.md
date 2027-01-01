@@ -69,6 +69,19 @@ UI MASTER's17Oct narrow-panel contract; module facts, task wording and permissio
 
 **APPROVED TARGET; APPLICATION ADOPTION NOT VERIFIED.** For the new date-bearing format, join the governed prefix directly to the date and use one hyphen before the serial: `DO261024-0001`, `PO260928-0004`, `GRN261008-0001`; PR/RO/DR/CO/TR follow the same separator shape. The supplied CR example is format evidence, not a new universal prefix. Preserve each family's approved identity, business partition, allocation/privacy and revision rules. A supplied serial example does not change random versus sequential allocation. Historical sheet references such as `PO/2607-035`, supplier-owned references, Unit IDs, issued documents and saved record identities remain unchanged. Do not renumber or silently normalise old documents; preserve original links and search resolution. Date-bearing new shapes use the governed original document date; examples do not permit guessing a missing date. UI MASTER owns presentation, while each module's numbering law owns allocation. Resolve any new allocator/date-granularity policy explicitly before build; no production data change is authorised here.
 
+## Maintenance switch copy
+
+The same words and look in every system of the group; the switch is in the IT Hub. They are in `words.ts`
+(`apps/web/src/systemUpgrade/`, copied in the engine). Times are Malaysia time as `10:00 pm`, with the day when it is not today.
+
+- **Days ahead:** `Maintenance on {day}, {time} to {time}.` · `The system cannot be used then. Please finish your work before it starts.` · button `OK`
+- **Cancelled:** `Maintenance on {day} is cancelled.` · `You can work as usual.`
+- **15 minutes before:** `Save your work now.` · `Maintenance starts at {time}.` · `{n} min`
+- **Cover:** `Under maintenance` · `Back around` {time} · `It is taking a little longer than expected.` · `This page opens by itself when it is ready. No need to refresh.` · `What you typed is still here. Please keep this page open.` · `Your last press was not accepted. When the system opens, check the list before you press again.`
+- **After:** `The system is open again. Please save your work.`
+- **Tester:** `Tester` · `Tester code` · `Enter` · `Testing during maintenance. Changes are real.` · `Leave testing` · `This code does not work for this maintenance.` · `No answer. Please try again.`
+- **Delivery Planning, only when something waits:** `Came in during maintenance · {n}` · `The system could not save these. Try again, or enter them yourself and press Done.` · `Show` / `Hide` · `Try again` · `Done`
+
 ## Why this exists
 
 Every screen the operations team uses must let a no-experience operator do

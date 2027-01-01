@@ -21,8 +21,11 @@
  *
  * Why not gstatic.com directly: Google Fonts' static URLs are versioned
  * (e.g. /s/notosanssc/v36/...) and rotate without notice — pinning them
- * creates 404s when the version bumps. Fontsource's `@latest` channel is
- * stable.
+ * creates 404s when the version bumps. Fontsource keeps every version.
+ *
+ * Why a FIXED version, never `@latest`: 6.0 (2026-12-25) changed the glyph
+ * widths, and long service codes on the Sales Order PDF ran out of their
+ * column without any change here. Raise it on purpose, with the PDF tests.
  *
  * Why ONLY the chinese-simplified subset (M4.5 fix from M4.4 setup):
  * `@react-pdf/font` does NOT support `unicodeRange` glyph-aware fallback —
@@ -43,7 +46,7 @@ export const NOTO_SANS_SC_FAMILY = "Noto Sans SC";
 // jsdelivr-hosted Fontsource TTF. The chinese-simplified subset of Noto Sans
 // SC contains both basic latin glyphs and CJK ideographs — see file header
 // comment for why we don't combine separate latin + CJK files.
-const FONTSOURCE_BASE = "https://cdn.jsdelivr.net/fontsource/fonts/noto-sans-sc@latest";
+const FONTSOURCE_BASE = "https://cdn.jsdelivr.net/fontsource/fonts/noto-sans-sc@5.3.2";
 const NOTO_SANS_SC_400 = `${FONTSOURCE_BASE}/chinese-simplified-400-normal.ttf`;
 const NOTO_SANS_SC_500 = `${FONTSOURCE_BASE}/chinese-simplified-500-normal.ttf`;
 const NOTO_SANS_SC_600 = `${FONTSOURCE_BASE}/chinese-simplified-600-normal.ttf`;
