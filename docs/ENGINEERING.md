@@ -867,7 +867,7 @@ A customer, supplier or dealer who has a page open sees the same page and can pr
 sent by the service form's own script is not kept; the form's text and its links are.
 
 **Settings.** `SYSTEM_UPGRADE_CODE` in both `wrangler.toml` files (missing = never closes). `SYSTEM_UPGRADE_HOLD_KEYS`,
-an engine Worker secret: `1:` and 32 random bytes in base64. Without it outside items are refused instead of kept, and
+an engine Worker secret: `1:` and 32 random bytes in base64. `deploy-engine.yml` makes it when there is none. Without it outside items are refused instead of kept, and
 the hub shows Carres as not ready. Keep an old key until nothing waits; a new one follows it as `2:...`, after a comma.
 `SYSTEM_UPGRADE_FORCE_OPEN_UNTIL`, emergencies only, on both Workers: a time within 24 hours; Carres is open until then
 whatever the hub says. `GET /api/system-upgrade?detail=1` on each server says what is missing and how much waits.
