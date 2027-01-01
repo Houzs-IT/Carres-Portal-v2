@@ -196,6 +196,8 @@ export default function JumpTo({ pill = false }: {
   const debouncedQuery = useDebouncedValue(query, 150);
   const documentsQ = useJumpSearch(debouncedQuery);
   const documents = documentsQ.data?.documents ?? [];
+  /* A lookup that failed is not a search that found nothing. */
+  const documentsFailed = documentsQ.isError && debouncedQuery.trim().length > 0;
 
   /* Recents are read when the surface OPENS, not on every render: the list must
    * not reshuffle under the operator's cursor while they are looking at it. */
@@ -366,7 +368,15 @@ export default function JumpTo({ pill = false }: {
             aria-label="Jump to results"
             className="mt-3 max-h-80 overflow-y-auto"
           >
-            {rows.length === 0 ? (
+            {documentsFailed && (
+              <div role="alert" className="flex items-center gap-3 px-3 py-2 text-body">
+                <span>Could not load Documents</span>
+                <button type="button" onClick={() => void documentsQ.refetch()} className="text-primary">
+                  Try again
+                </button>
+              </div>
+            )}
+            {rows.length === 0 && documentsFailed ? null : rows.length === 0 ? (
               /* The plain empty state the MASTER names, and nothing else: a
                * search that found nothing has nothing to teach, and this
                * surface has no create action to offer. */

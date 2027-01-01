@@ -93,7 +93,8 @@ function TopBarIconsBody({ inShell }: { inShell: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
   const moduleSettings = moduleSettingsFor(location.pathname);
-  const { data } = useOperationOrders({});
+  const ordersQ = useOperationOrders({});
+  const { data } = ordersQ;
   const orders = useMemo(() => data?.orders ?? [], [data]);
   const tasksQ = useQuery<OpsTasksListResponse>({
     queryKey: TASKS_KEY,
@@ -125,6 +126,14 @@ function TopBarIconsBody({ inShell }: { inShell: boolean }) {
       total: overdue.length + chase.length + escalated.length,
     };
   }, [orders, tasksQ.data]);
+
+  /* A read that failed with nothing to show is said in words: an empty list
+     here would claim "Nothing late". */
+  const alertsFailed = (ordersQ.isError && !data) || (tasksQ.isError && !tasksQ.data);
+  const retryAlerts = () => {
+    void ordersQ.refetch();
+    void tasksQ.refetch();
+  };
 
   const [open, setOpen] = useState<null | "alerts" | "help" | "settings">(null);
   /* 0430 — the Help menu's version check. null = not asked this open. */
@@ -179,10 +188,20 @@ function TopBarIconsBody({ inShell }: { inShell: boolean }) {
           <div className="absolute right-0 top-full mt-1 z-40 w-80 bg-card text-card-foreground border border-base-200 rounded-lg shadow-lg overflow-hidden">
             <div className="px-3 py-2 border-b border-base-100 flex items-center justify-between">
               <span className="text-strong">Alerts</span>
-              <span className="text-meta text-base-400 tabular-nums">
-                {alerts.total} to action
-              </span>
+              {!alertsFailed && (
+                <span className="text-meta text-base-400 tabular-nums">
+                  {alerts.total} to action
+                </span>
+              )}
             </div>
+            {alertsFailed ? (
+              <div role="alert" className="flex flex-col items-start gap-2 px-3 py-3 border-b border-base-100">
+                <span className="text-body">Could not load Alerts</span>
+                <button type="button" onClick={retryAlerts} className="text-body text-primary">
+                  Try again
+                </button>
+              </div>
+            ) : (
             <div className="max-h-[380px] overflow-auto">
               <AlertGroup
                 title="Late"
@@ -209,6 +228,7 @@ function TopBarIconsBody({ inShell }: { inShell: boolean }) {
                 </span>
               </button>
             </div>
+            )}
             <button
               type="button"
               onClick={goOrders}
