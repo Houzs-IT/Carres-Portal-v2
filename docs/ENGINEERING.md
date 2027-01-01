@@ -818,6 +818,76 @@ merge to main  →  build from the MAIN TIP  →  deploy BOTH Pages projects
   clean 0 for everything.
 - `grep -c` on a minified bundle counts LINES, not occurrences. Use `grep -o … | wc -l`.
 
+### Database backup and restore
+
+**What runs.** Every night at 03:40 Malaysia time `.github/workflows/nightly-db-backup.yml` copies
+both production databases, encrypts each copy on the GitHub machine with a public key, stores it
+in a private Cloudflare R2 bucket, then reads it back and compares it (sha256):
+
+| Prefix in the bucket | Database | Schemas | Connection secret |
+|---|---|---|---|
+| `carres-portal/` | the portal project | `public`, `private`, plus `auth` and `supabase_migrations` when the login can read them | `BACKUP_DATABASE_URL` (new) |
+| `carres-engine/` | the SCM engine project | `public`, `scm` | `ENGINE_DATABASE_URL` (existing) |
+
+On the 3rd of each month `.github/workflows/backup-restore-drill.yml` downloads the newest copy of
+each, opens it, restores it into a scratch Postgres of the production major version on the GitHub
+machine, and compares the table count and every table's row count with the manifest written in the
+same snapshot as the dump. The drill is given no database URL.
+
+**A green run means a copy was stored and read back.** While a secret is missing both jobs end
+RED and the first line of the run names what is missing; there is no quiet "skipped" state.
+**Kept:** 30 nights under `<prefix>daily/` and 12 months under `<prefix>monthly/`; the bucket's
+lifecycle rules delete, never the job. **Not covered:** uploaded files (not in the database),
+Supabase's other schemas (`storage`, `realtime`, `vault`, `extensions`, `graphql`, `pgbouncer`:
+Supabase creates them in every project), and whatever was entered after the last backup.
+
+**Status: BUILT, not VERIFIED.** The scripts are proven on a throwaway local Postgres 16
+(`scripts/backup/selftest.sh`: dump, seal, open, restore, compare, and a changed count refused),
+including a database shaped like the portal's (`auth` rows that `public` points at). They have not
+run against production or R2: the secrets are not set. After setup, run the nightly job once by
+hand, then the drill once by hand, and record here what was seen. Whether the portal login can dump
+`auth` is UNMEASURED; if it cannot, the run says so in a warning and stores the rest.
+
+**One-time setup (owner).** One bucket and one key pair serve every Houzs system; if they already
+exist for another system, start at step 3.
+
+1. Key pair, on your own computer. `backup-private.pem` is the only thing that opens a backup:
+   keep a copy offline.
+
+   ```sh
+   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out backup-private.pem
+   openssl pkey -in backup-private.pem -pubout | base64 | tr -d '\n' > backup-public.b64
+   ```
+2. Cloudflare R2: create a private bucket used for nothing else, and an API token with Object
+   Read & Write on that bucket only.
+3. Lifecycle rules on the bucket, by prefix: `carres-portal/daily/` and `carres-engine/daily/`
+   delete after 30 days; `carres-portal/monthly/` and `carres-engine/monthly/` delete after 365
+   days. No rule for all objects: it would delete the monthly copies.
+4. Repository secrets: `BACKUP_DATABASE_URL` (the PORTAL database's Session pooler connection
+   string; the direct one cannot be reached from GitHub), `BACKUP_R2_ACCOUNT_ID`,
+   `BACKUP_R2_ACCESS_KEY_ID`, `BACKUP_R2_SECRET_ACCESS_KEY`, `BACKUP_R2_BUCKET`, `BACKUP_PUBKEY`
+   (the one line in `backup-public.b64`), and for the drill `BACKUP_PRIVKEY` (the content of
+   `backup-private.pem`; whoever can change this repository's workflows could then open a backup,
+   so keep that group small). `ENGINE_DATABASE_URL` is already there.
+
+**Restoring.**
+
+1. Download the night's two files from the bucket (`<name>.tgz.enc`, `<name>.key.enc`), or
+   `scripts/backup/r2.sh newest carres-portal ./download`.
+2. Open them: `BACKUP_PRIVKEY="$(cat backup-private.pem)" bash scripts/backup/seal.sh open
+   download/<name>.tgz.enc download/<name>.key.enc ./opened`. `opened/backup/` holds the dump,
+   `manifest.txt` and `extensions.txt`. It is the real database: keep it on your machine only and
+   delete it afterwards.
+3. Load it into an EMPTY scratch Postgres of the same major version and let the check compare it:
+   `RESTORE_DB_URL=postgresql://postgres:<password>@127.0.0.1:5432/<empty database> bash
+   scripts/backup/restore-check.sh opened/backup`.
+4. Putting it into production is the owner's decision, never a chat's: everything entered after
+   the backup is lost. The dump keeps owners and grants. Into a NEW Supabase project: the `auth`
+   tables already exist there, so load the `auth` rows first
+   (`pg_restore --no-owner --data-only --schema=auth`), then everything else
+   (`pg_restore --no-owner --exclude-schema=auth`). This last step is UNTESTED against a real
+   Supabase project.
+
 ### Cloudflare specifics
 
 ```

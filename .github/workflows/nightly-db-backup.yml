@@ -1,0 +1,127 @@
+name: Nightly database backup (encrypted, to private R2)
+
+# One encrypted copy of each of the two production databases per night, in the PRIVATE
+# Cloudflare R2 bucket that holds every Houzs system's backups and nothing else. Setup and
+# restore: docs/ENGINEERING.md, section 6, "Database backup and restore". The monthly proof
+# that a copy restores: backup-restore-drill.yml.
+#
+#   - The dump is never uploaded as a workflow artifact and never printed.
+#   - It is encrypted to the owner's RSA public key (BACKUP_PUBKEY) on the runner, before
+#     anything leaves it. The R2 credentials alone cannot read a backup.
+#   - Every file is read back from R2 and compared (sha256) before the run may pass.
+#
+# NOT SET UP = A RED RUN. While any secret below is missing, the first step fails and names
+# what is missing. A green run always means both copies were stored and read back. (The first
+# version of this job, in another system, reported success for months while storing nothing.)
+#   BACKUP_DATABASE_URL          the PORTAL database's "Session pooler" connection string
+#   ENGINE_DATABASE_URL          existing: the engine database's connection string (deploy-engine.yml)
+#   BACKUP_R2_ACCOUNT_ID         Cloudflare account id (the R2 endpoint host)
+#   BACKUP_R2_ACCESS_KEY_ID      R2 API token, Object Read & Write, the backup bucket only
+#   BACKUP_R2_SECRET_ACCESS_KEY  its secret
+#   BACKUP_R2_BUCKET             the backup bucket's name
+#   BACKUP_PUBKEY                base64 (one line) of the owner's RSA public key PEM
+#
+# KEPT: 30 nights under <system>/daily/ and 12 months under <system>/monthly/ (the first
+# backup of each month), for carres-portal and carres-engine. R2 lifecycle rules do the
+# deleting, not this job: a CI job that can delete backups is one more way to lose them.
+#
+# SCOPE
+#   carres-portal  public and private (supabase/migrations creates nothing else), plus auth
+#                  (the logins that public rows point at) and supabase_migrations (which
+#                  migrations are applied) when this login can read them; if it cannot, the
+#                  run says so in a warning and stores the rest.
+#   carres-engine  public and scm (engine/backend/scripts/carres-db/migrations).
+#   Left out: Supabase's other schemas (storage, realtime, vault, extensions, graphql,
+#   pgbouncer), which Supabase creates in every project, and uploaded files, which are not in
+#   the database. A schema that is none of these is named in a warning on the run.
+# The IT Hub reads the step name "Check the backup is set up" to tell "not set up" from
+# "failed", so do not rename it. apps/api/src/test/nightly-backup.test.ts pins the rules above.
+
+on:
+  schedule:
+    - cron: '40 19 * * *'   # 03:40 Malaysia (UTC+8)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: backup (${{ matrix.system }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      # One database failing must not stop the other's backup.
+      fail-fast: false
+      matrix:
+        include:
+          - system: carres-portal
+            url_secret: BACKUP_DATABASE_URL
+            schemas: public private
+            optional_schemas: auth supabase_migrations
+          - system: carres-engine
+            url_secret: ENGINE_DATABASE_URL
+            schemas: public scm
+            optional_schemas: ''
+    env:
+      SYSTEM: ${{ matrix.system }}
+      SCHEMAS: ${{ matrix.schemas }}
+      OPTIONAL_SCHEMAS: ${{ matrix.optional_schemas }}
+    steps:
+      - name: Check the backup is set up
+        id: cfg
+        env:
+          DB_URL: ${{ secrets[matrix.url_secret] }}
+          DB_URL_SECRET: ${{ matrix.url_secret }}
+          BACKUP_R2_ACCOUNT_ID: ${{ secrets.BACKUP_R2_ACCOUNT_ID }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          BACKUP_R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+          BACKUP_PUBKEY: ${{ secrets.BACKUP_PUBKEY }}
+        run: |
+          missing=()
+          if [ -z "$DB_URL" ]; then missing+=("$DB_URL_SECRET"); fi
+          for v in BACKUP_R2_ACCOUNT_ID BACKUP_R2_ACCESS_KEY_ID BACKUP_R2_SECRET_ACCESS_KEY BACKUP_R2_BUCKET BACKUP_PUBKEY; do
+            if [ -z "${!v}" ]; then missing+=("$v"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::The backup is not set up, nothing stored: ${missing[*]} missing. See docs/ENGINEERING.md, Database backup and restore."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Check the owner's public key before reading the database
+        env:
+          BACKUP_PUBKEY: ${{ secrets.BACKUP_PUBKEY }}
+        run: bash scripts/backup/seal.sh check
+
+      # Read-only. Installs the pg_dump of the server's own major version first.
+      - name: Dump the database
+        env:
+          DB_URL: ${{ secrets[matrix.url_secret] }}
+          BACKUP_INSTALL_PG_CLIENT: '1'
+        run: |
+          set -euo pipefail
+          bash scripts/backup/dump.sh backup | tee "$RUNNER_TEMP/dump.out"
+          grep '^BACKUP_NAME=' "$RUNNER_TEMP/dump.out" >> "$GITHUB_ENV"
+
+      - name: Encrypt the dump to the owner's key
+        env:
+          BACKUP_PUBKEY: ${{ secrets.BACKUP_PUBKEY }}
+        run: bash scripts/backup/seal.sh seal backup "$BACKUP_NAME" sealed
+
+      - name: Upload the encrypted files to R2, read them back and compare
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT: ${{ secrets.BACKUP_R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          test ! -e backup || { echo "::error::plaintext dump still on disk after sealing; refusing to upload"; exit 1; }
+          bash scripts/backup/r2.sh put sealed "$SYSTEM"
