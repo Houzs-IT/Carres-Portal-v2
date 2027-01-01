@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./supabase", () => ({ adminClient: vi.fn(), userClient: vi.fn() }));
 import type { Bindings } from "../types";
-import { buildHealthReport, countFault, isFault, maskedPath, measureHealth, recordFault, sendClosedReport, sendHealthReport, type HealthFacts } from "./health-hub";
+import { buildHealthReport, countFault, isFault, maskedPath, measureHealth, recordFault, sendHealthReport, type HealthFacts } from "./health-hub";
 import { adminClient } from "./supabase";
 
 const FACTS: HealthFacts = {
@@ -16,7 +16,7 @@ function fakeDb(replies: Record<string, Reply>) {
   const query = (name: string) => {
     const reply = { data: null, count: null, error: null, ...replies[name] };
     const q: Record<string, unknown> = { then: (done: (r: typeof reply) => unknown) => Promise.resolve(reply).then(done) };
-    for (const step of ["select", "gte", "lt", "order", "limit", "insert", "delete"]) q[step] = (...args: unknown[]) => { calls.push(`${name}.${step} ${JSON.stringify(args)}`); return q; };
+    for (const step of ["select", "gte", "lt", "order", "limit", "insert", "delete", "abortSignal"]) q[step] = (...args: unknown[]) => { calls.push(`${name}.${step} ${JSON.stringify(args)}`); return q; };
     return q;
   };
   return { db: { from: query, rpc: query } as never, calls };
@@ -84,6 +84,13 @@ describe("measuring", () => {
     expect(report.checks.map((check) => check.status)).toEqual(["ok", "ok", "off", "off"]);
   });
 
+  it("a database that does not answer is asked nothing more", async () => {
+    const { db, calls } = fakeDb({ ...HEALTHY, app_users: { error: { message: "timeout" } } });
+    const report = await measureHealth(db);
+    expect(report.checks.map((check) => check.status)).toEqual(["critical", "off", "off", "off"]);
+    expect(calls.every((call) => call.startsWith("app_users."))).toBe(true);
+  });
+
   it("one table that cannot be counted means no total, not a smaller one", async () => {
     const report = await measureHealth(fakeDb({ ...HEALTHY, payments: { error: { message: "timeout" } } }).db);
     expect(report.checks.find((check) => check.key === "requests_24h")?.status).toBe("off");
@@ -115,18 +122,6 @@ describe("sending", () => {
     fetchMock.mockResolvedValueOnce(new Response("no", { status: 401 })).mockRejectedValueOnce(new Error("offline"));
     expect(await sendHealthReport(env(SET))).toBe("refused");
     expect(await sendHealthReport(env(SET))).toBe("unreachable");
-  });
-});
-
-describe("while closed for maintenance", () => {
-  it("still tells the hub, without asking the database and with nothing green", async () => {
-    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
-    vi.mocked(adminClient).mockClear();
-    expect(await sendClosedReport(env(SET))).toBe("sent");
-    const sent = JSON.parse((fetchMock.mock.calls.at(-1) as [string, RequestInit])[1].body as string);
-    expect(sent.db).toBeUndefined();
-    expect(sent.checks.map((c: { status: string }) => c.status)).toEqual(["off", "off", "off", "off"]);
-    expect(adminClient).not.toHaveBeenCalled();
   });
 });
 

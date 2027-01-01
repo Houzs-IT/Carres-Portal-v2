@@ -254,7 +254,7 @@ describe("sendHealthReportToHub", () => {
     const fetchSpy = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchSpy);
     const r = await sendHealthReportToHub({ ...ENV_OK, RESEND_API_KEY: "x", ANTHROPIC_API_KEY: "y" } as Env, NOW);
-    expect(r).toEqual({ sent: true, ok: false, checks: 10 });
+    expect(r).toEqual({ sent: true, ok: false, checks: 11 });
     const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://hub.example/api/v1/sys/health");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer hub-key");
@@ -267,6 +267,7 @@ describe("sendHealthReportToHub", () => {
       "ai:critical",
       "db_size:warning",
       "traffic:warning",
+      "crashes:off",
       "db_load:off",
       "services:off",
       "logins:off",

@@ -97,7 +97,7 @@ import { runDealerCommissionCloseCron } from "./cron/dealer-commission-close";
 import { runWorkActivityCron } from "./cron/work-activity";
 import { runVelocityPoll } from "./cron/velocity-poll";
 import { healthDb } from "./lib/health-db";
-import { countFault, sendClosedReport, sendHealthReport } from "./lib/health-hub";
+import { countFault, sendHealthReport } from "./lib/health-hub";
 import type { AppEnv, Bindings } from "./types";
 
 const app = new Hono<AppEnv>();
@@ -279,12 +279,13 @@ async function runTimer(cron: string, env: Bindings): Promise<void> {
      as Houzs. A no-op until the VELOCITY_* secrets are set.
      Follows Houzs backend/src/index.ts:648-654 per Weisiang's ruling (2026-10-22): clear Carres rules, implement Houzs. */
   if (cron === "*/5 * * * *") {
-    await sendHealthReport(env);
+    const report = sendHealthReport(env); // never throws; side by side, so a slow report does not hold up lorry positions
     const r = await runVelocityPoll(env).catch((e) => {
       console.error("[cron velocity]", e instanceof Error ? e.message : e);
       return { skipped: true } as const;
     });
     if (!("skipped" in r)) console.log(`[cron velocity] ${JSON.stringify(r)}`);
+    await report;
     return;
   }
   if (cron === "* 0-12 * * *") {
@@ -315,10 +316,7 @@ export default {
   scheduled: (event: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
     ctx.waitUntil(
       (async () => {
-        if (await timerPaused(event, env, ctx)) {
-          if (event.cron === "*/5 * * * *") await sendClosedReport(env);
-          return;
-        }
+        if (await timerPaused(event, env, ctx)) return;
         if (event.cron === "*/5 * * * *") await runOwedTimers(env, (cron) => runTimer(cron, env)).catch((e) => console.error("skipped timers failed:", e));
         await runTimer(event.cron, env);
       })(),

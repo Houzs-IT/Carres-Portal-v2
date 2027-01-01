@@ -258,6 +258,7 @@ async function limited<T>(db: DB, read: (tx: DB) => Promise<T>): Promise<T> {
   });
 }
 
+// `today` leaves out slow answers and refusals for a missing right: listed, but not a fault of the system.
 async function readErrors(db: DB, nowMs: number): Promise<ErrorRead[]> {
   const since = (days: number) => new Date(nowMs - days * 24 * HOUR_MS).toISOString();
   return [...await db.execute<ErrorRead>(sql`
@@ -267,7 +268,7 @@ async function readErrors(db: DB, nowMs: number): Promise<ErrorRead[]> {
         FROM public.client_errors WHERE last_seen_at >= ${since(7)} GROUP BY dedup_hash
     )
     SELECT left(message, 300) AS message, route, n, people, last_at, count(*) OVER ()::int AS total,
-           count(*) FILTER (WHERE last_at >= ${since(1)} AND message NOT LIKE '[slow %') OVER ()::int AS today
+           count(*) FILTER (WHERE last_at >= ${since(1)} AND message NOT LIKE '[slow %' AND message NOT LIKE '[rbac 403]%') OVER ()::int AS today
       FROM g ORDER BY message LIKE '[slow %', n DESC LIMIT ${ROWS_MAX}`)];
 }
 
@@ -356,6 +357,8 @@ async function readDetails(env: Env, db: DB | null, report: HubHealthReport, job
   const stock = sections.backups.rows[0] as StatusRow;
   return {
     cards: [
+      // The hub files the key "crashes" under its Errors light.
+      cardOf("crashes", "Errors staff met", errors !== null, sections.errors),
       cardOf("db_load", "Database load", load !== null, sections.database),
       cardOf("services", "Services", !!services?.value, sections.services),
       cardOf("logins", "Failed sign-ins", logins !== null, sections.sign_ins),

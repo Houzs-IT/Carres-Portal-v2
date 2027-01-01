@@ -257,7 +257,8 @@ describe("mobile route drift gate", () => {
     // (Driver)", beside Last Mile Delivery in the Logistics group.
     // 44 since 2026-10-22: /hr/punch, Punch In / Out (HC-0125), the Attendance
     // group's one row: the employee's own clock.
-    expect(MOBILE_MENU_GROUPS.flatMap((group) => group.items)).toHaveLength(44);
+    // Carres: 45 since 2027-01-01: /change-history, for IT.
+    expect(MOBILE_MENU_GROUPS.flatMap((group) => group.items)).toHaveLength(45);
     // 6 since 2026-09-10: /roles, the rebuilt Roles & Permissions screen, reached
     // from a Profile row (gated via the Team hub tab).
     // 7 since 2026-09-17: /titles, the phone Titles editor (position_policy),
@@ -266,9 +267,9 @@ describe("mobile route drift gate", () => {
     // the row shows only where IT Support is connected, as on desktop.
     // 9 since 2026-11-23: /meetings, the shared meeting rooms (dropped with IT Support where unconnected).
     expect(PROFILE_ORG_ITEMS).toHaveLength(9);
-    expect(allMobile).toHaveLength(53);
-    expect(new Set(allMobile.map((item) => item.to)).size).toBe(53);
-    expect(new Set(allMobile.map((item) => item.to.split("?")[0])).size).toBe(52);
+    expect(allMobile).toHaveLength(54);
+    expect(new Set(allMobile.map((item) => item.to)).size).toBe(54);
+    expect(new Set(allMobile.map((item) => item.to.split("?")[0])).size).toBe(53);
   });
 
   it("maps every declared mobile row to a real screen, never a placeholder stub", () => {

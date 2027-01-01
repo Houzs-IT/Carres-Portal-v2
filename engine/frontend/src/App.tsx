@@ -695,7 +695,7 @@ const APP_ROUTES = (
             hide the feature from the people the scoping already protects. */}
         <Route path="/assistant" element={<AssistantGuard><Assistant /></AssistantGuard>} />
         {/* System Health moved to the Houzs IT Hub; the old address only says so, to anyone signed in. */}
-        <Route path="/system-health" element={<SystemHealthMoved />} />
+        <Route path="/system-health" element={<SystemHealthMoved onOpenHistory={null} />} />
         <Route
           path="/change-history"
           element={

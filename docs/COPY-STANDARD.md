@@ -5213,7 +5213,7 @@ The owner asked for System Health of every system to move to IT Support. What is
 
 | Place | Exact words |
 |---|---|
-| Menu, module `IT` | `Change History` (takes the place of `System Health`) |
+| Menu, module `IT`; phone app's Menu, group `System` | `Change History` (takes the place of `System Health`; on the phone it is new) |
 | Change History | title `Change History` · `Who changed what in accounts, roles, settings and sales orders. The newest 100 are listed. For the fields changed on one document, open Change Log.` · `24 hours` · `7 days` · `30 days` · `90 days` · `Accounts, roles and finance settings only` · `Refresh` · columns `When` · `Who` · `Action` · `What` · `By action` · `By what was changed` |
 | Change History, nothing or failed | `No changes in the last 24 hours.` (or the chosen time) · `The changes could not be loaded:` and the reason |
 | Old System Health address | `System Health moved to IT Support` · `IT now looks after the health of every system in one place. You need an IT Support account to open it.` · `Who changed what stays in Carres, in Change History.` · `Open IT Support` · `Change History` |
