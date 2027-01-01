@@ -60,6 +60,7 @@ import { useDeliveryRowMarks, type RowMarkColour } from '../../vendor/scm/lib/de
 import { useBandedBoard, useBoardCounts, sumDelivered } from '../../vendor/scm/lib/delivery-board-bands';
 import { BoardLoadStatus, stillLoadingMessage } from '../../vendor/scm/components/BoardLoadStatus';
 import { AutoDoWaitingCard } from '../../carres/AutoDoWaiting'; // Carres
+import { KeptItemsCard } from '../../carres/KeptItems'; // Carres
 import { useDeliveryRowOrder, useSetRowOrder, orderComparator, mergeShownOrder } from '../../vendor/scm/lib/delivery-row-order';
 import { compareByDeliverySlot } from '../../vendor/scm/lib/delivery-date-group';
 import { useConfirm } from '../../vendor/scm/components/ConfirmDialog';
@@ -585,6 +586,7 @@ export const DeliveryPlanning = () => {
       />
 
       <BoardLoadStatus updatedAt={bands.updatedAt} bands={bands} onRefresh={boardRefresh.refreshNow} />
+      <KeptItemsCard />{/* Carres: what came in during a maintenance and could not be put in */}
       <AutoDoWaitingCard />{/* Carres: why a Delivery Order has not opened by itself */}
       <JobDetailPanel target={jobPanel} onClose={() => setJobPanel(null)} />
       <DeliveryPlanningBoard

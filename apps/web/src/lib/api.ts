@@ -3,7 +3,7 @@ import { useAuth } from "./auth";
 import { useStaffSession } from "./staff";
 import { resolveApiBase } from "./api-base";
 
-const baseUrl = resolveApiBase(import.meta.env);
+export const baseUrl = resolveApiBase(import.meta.env);
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public body: unknown) {

@@ -8,6 +8,8 @@
 //   /api/carres-supplier/*   the engine Worker, over a service binding: the supplier API, which checks its own
 //                            session (../supplier/routes.ts)
 //   /api/track/company       the engine Worker: the company's public name, which the sign-in page shows
+//   /api/system-upgrade      the engine Worker: whether Carres is under maintenance. Every page asks it, and without the
+//                            answer a page covered for maintenance would never open again by itself
 //   any other /api/*         404. The staff API is not offered at this address at all
 //   a file (/assets/…)       the engine site, as it is
 //   a page under /supplier   the site's one page; the app draws the supplier pages for that path
@@ -66,7 +68,7 @@ const isFile = (path: string): boolean => /\.[a-z0-9]{1,12}$/i.test(path.split("
 export function plan(method: string, pathname: string, home: string = SUPPLIER_HOME): Plan {
   const path = pathname;
   if (isSupplierApi(path)) return { kind: "api" };
-  if (path === "/api/track/company") return method === "GET" || method === "HEAD" ? { kind: "api" } : { kind: "refuse", status: 405 };
+  if (path === "/api/track/company" || path === "/api/system-upgrade") return method === "GET" || method === "HEAD" ? { kind: "api" } : { kind: "refuse", status: 405 };
   // Everything else under /api is the staff engine. It does not exist here.
   if (path === "/api" || path.startsWith("/api/")) return { kind: "refuse", status: 404 };
   if (method !== "GET" && method !== "HEAD") return { kind: "refuse", status: 405 };

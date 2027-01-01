@@ -29,6 +29,7 @@ import { queryClient } from "./lib/queryClient";
 import { tokenStore } from "./api/client";
 import { CARRES_EMBEDDED, consumeCarresSignIn, followCarresMenu, reportCarresLocation } from "./carres/embed";
 import { reportCarresReady } from "./carres/ready";
+import { startSystemUpgrade } from "./carres/systemUpgrade/start";
 import { restoreNativeSession } from "./lib/nativeSession";
 import { registerNativePush } from "./lib/nativePush";
 import { readAuthToken } from "./lib/authToken";
@@ -69,6 +70,8 @@ consumeCarresSignIn();
 followCarresMenu();
 reportCarresLocation();
 reportCarresReady();
+// Carres: the maintenance line and cover, before this page asks the server anything.
+startSystemUpgrade();
 
 // The public surfaces (survey, customer/supplier portal, password reset)
 // are split out of the staff bundle — staff never download them, and the
