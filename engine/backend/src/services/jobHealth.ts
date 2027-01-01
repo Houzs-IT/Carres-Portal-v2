@@ -9,8 +9,8 @@ const DAY = 24 * 60;
 export const AUTOCOUNT_PULL_JOBS = ["so-pull", "do-mirror", "po-docs-pull", "po-pull", "ac-snapshot-so", "ac-snapshot-po"];
 
 /** How often each job named in scheduled() (index.ts) is expected to start, in
- *  minutes. Jobs gated to one hour of a sub-daily slot (scan-so-warm,
- *  push-reminders, fair-reconcile) count as daily, or they would read as missed
+ *  minutes. Jobs gated to one hour of a sub-daily slot (push-reminders,
+ *  fair-reconcile) count as daily, or they would read as missed
  *  every night. AutoCount pulls only run while the sync kill switch is off. */
 export const JOB_CADENCE_MIN: Record<string, number> = {
   keepwarm: 5,
@@ -40,7 +40,6 @@ export const JOB_CADENCE_MIN: Record<string, number> = {
   "threepl-bills": 30,
   "job-alerts": 60,
   "meetings-directory": 60,
-  "scan-so-warm": DAY,
   "push-reminders": DAY,
   "fair-reconcile": DAY,
   "fair-claim": DAY,

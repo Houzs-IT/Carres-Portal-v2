@@ -97,7 +97,7 @@ id = "f11f807086f14251bd6fcdad0193129a"
 # src/index.ts scheduled(); AutoCount jobs stay off (AUTOCOUNT_SYNC_DISABLED = "true", scm.autocount_writeback off),
 # and jobs that need an outside service (Velocity, Connect, the IT hub, Venture Portal, Anthropic) do nothing
 # until that service's secret or setting exists.
-#   */5    keep-warm, email outbox, stock allocation sweep, amendment backstop
+#   */5    email outbox, stock allocation sweep, amendment backstop
 #   */15   MRP snapshot, procurement overview
 #   */30   Service Case alerts, notice escalation, lead-time activations, 3PL bills, slip reaper, job alerts
 #   0 2    daily batch: SLA, Service Case digest, project reminders, client-error digest, retention sweeps

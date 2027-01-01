@@ -2,7 +2,7 @@
 // aiUsageHub.ts — daily AI cost summary sent to the Houzs IT Hub.
 //
 // The hub reads Anthropic's real cost per workspace; it cannot see which feature
-// or company spent it. This sends what only this system knows: the last 7 UTC
+// or company spent it. This sends what only this system knows: the last 40 UTC
 // days of ai_usage_events, priced with costUsd, per day x company x feature. The
 // hub uses the amounts only as SHARES of the real cost, so prices that drift from
 // Anthropic's do not change any total there. Days are UTC to line up with
@@ -20,7 +20,7 @@ import { getDb } from "../db/client";
 import { costUsd, type TokenCounts } from "./aiUsage";
 import { hubTarget } from "./itHub";
 
-const DAYS = 7;
+const DAYS = 40;
 const HUB_TIMEOUT_MS = 20_000;
 
 /** One grouped row of ai_usage_events (UTC day, company, feature, model). */
