@@ -209,6 +209,8 @@ export interface AssrTapInput {
   requestedDate: string | null;
   reason: string | null;
   note: string | null;
+  /** Carres: when the answer came, for one kept during maintenance (src/carres/upgrade/); null = now. */
+  arrivedAt: string | null;
 }
 
 export class AssrTapFailed extends Error {
@@ -225,7 +227,7 @@ export async function recordAssrChatTap(
   sb: AnySchemaClient,
   input: AssrTapInput,
 ): Promise<{ docNo: string; id: string | null; duplicate: boolean } | null> {
-  const { companyId, assrNo, leg, callbackId, event, phone, requestedDate, reason, note } = input;
+  const { companyId, assrNo, leg, callbackId, event, phone, requestedDate, reason, note, arrivedAt } = input;
   const row = await env.DB.prepare(
     `SELECT ${CASE_COLS} FROM assr_cases WHERE assr_no = ?${companyId != null ? ' AND company_id = ?' : ''} LIMIT 1`,
   ).bind(...(companyId != null ? [assrNo, companyId] : [assrNo])).first<CaseRow>();
@@ -270,6 +272,7 @@ export async function recordAssrChatTap(
     error: null,
     source: 'chat-callback',
     created_by: null,
+    ...(arrivedAt ? { created_at: arrivedAt } : {}),
   }).select('id').limit(1);
   if (insErr) throw new AssrTapFailed(insErr.message);
   return { docNo, id: (inserted?.[0] as { id: string } | undefined)?.id ?? null, duplicate: false };

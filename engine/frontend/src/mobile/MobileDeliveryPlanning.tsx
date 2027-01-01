@@ -1,3 +1,4 @@
+import { KeptItemsCard } from "../carres/KeptItems"; // Carres
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { withSavedCrew } from "../vendor/scm/lib/saved-crew";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -661,6 +662,7 @@ export function MobileDeliveryPlanning({
           paddingBottom: 120,
         }}
       >
+        <KeptItemsCard />{/* Carres: what came in during a maintenance and could not be put in */}
         <div
           style={{
             fontSize: 10.5,

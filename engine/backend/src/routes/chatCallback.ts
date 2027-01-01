@@ -64,6 +64,7 @@ import { getSupabaseService, isSupabaseConfigured } from "../db/supabase";
 import { CHAT_EVENTS, DOC_REF_RE, parseCallbackRefs, type ChatEvent } from "../lib/chat-request-patch";
 import { blastPhone } from "../scm/routes/delivery-messages";
 import { ChatTapLogFailed, recordChatTap, type ChatTapResult } from "../lib/chat-callback-record";
+import { arrivedAt } from "../carres/upgrade/kept"; // Carres
 import { AssrTapFailed, isAssrLeg, recordAssrChatTap } from "../scm/lib/assr-arrangement-message";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -245,7 +246,7 @@ app.post("/", async (c) => {
     }
     try {
       const tap = await recordAssrChatTap(c.env, sb, {
-        companyId: company.id, assrNo: ref, leg: body.leg, callbackId, event, phone, requestedDate, reason, note,
+        companyId: company.id, assrNo: ref, leg: body.leg, callbackId, event, phone, requestedDate, reason, note, arrivedAt: arrivedAt(c.req.raw),
       });
       if (!tap) return c.json({ error: "unknown_ref", reason: `no ${CHAT_KEY_COMPANIES[0]} service case ${ref}` }, 404);
       return c.json({ ok: true, ...(tap.duplicate ? { duplicate: true } : { event, recorded: true }), id: tap.id, ref: tap.docNo, applied: false });
@@ -310,6 +311,7 @@ app.post("/", async (c) => {
         requestedDate,
         reason,
         property,
+        arrivedAt: arrivedAt(c.req.raw),
         note: requestedAddress ? `${note ?? ""}${note ? " | " : ""}address: ${requestedAddress}` : note,
       }));
     } catch (e) {

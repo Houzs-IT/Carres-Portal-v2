@@ -818,6 +818,59 @@ merge to main  →  build from the MAIN TIP  →  deploy BOTH Pages projects
   clean 0 for everything.
 - `grep -c` on a minified bundle counts LINES, not occurrences. Use `grep -o … | wc -l`.
 
+### Maintenance switch — one switch in the IT Hub for the portal, the POS and the engine
+
+The group's IT Hub (support.houzscentury.com, Maintenance) has one switch per system; Carres is `CARRES`, one switch
+for both servers and every site. **Off by default.** In normal use nothing changes: each server remembers the hub's
+answer for 15 seconds and asks again behind the request, so a page never waits for it. A save waits (1.5 seconds at
+most) only when the last answer is older than 90 seconds. When the hub cannot be reached the last answer counts, from
+memory or from the one copy both servers keep in the engine's `carres-scm` bucket (`system-upgrade/CARRES/`); with
+neither, Carres is open.
+
+What people see: a line days ahead (office pages only, never on the POS, a supplier's page or a customer's link), a
+strip 15 minutes before, then one page over every screen, with what was typed still under it. 90 seconds later both
+servers refuse everything with 503 and `code: "SYSTEM_UPGRADE"`. When the switch goes off the pages open by
+themselves. A tester with the hub's code gets through, and signs in as usual.
+
+| Part | Where |
+|---|---|
+| Portal API | `apps/api/src/system-upgrade/`, called from the default export of `src/index.ts` |
+| Engine Worker | `engine/backend/src/carres/upgrade/`, called from the default export of `src/index.ts` |
+| Screens | `apps/web/src/systemUpgrade/` and `engine/frontend/src/carres/systemUpgrade/`, started in each `main.tsx` |
+
+The copies of one file stay equal (`apps/web/src/systemUpgrade/copies.test.ts`). In the portal's frame the engine draws
+nothing of its own: it waits behind the portal's page, says there when a request was refused, and gets the tester code
+from it. Each side listens only to the other's own address.
+
+**Always open:** `/health`, `/health/db`, `/health/api-door`, `/api/system-upgrade`, the two servers' own signed calls
+(`/api/carres-sso`, `/engine/staff-accounts`, `/engine/supplier-finance`), and the release's unsigned
+`/api/carres-supplier/auth/me` (401 as always).
+
+**What still comes in:**
+
+| From | While closed | After the opening |
+|---|---|---|
+| Customer answers `/api/chat-callback`, service forms `/api/assr-form-intake`, delivery sheet `/api/delivery-sheet/updates` and `/po-dates` | Kept encrypted in the bucket with the time they came, when they carry the right key | Put in through their own route, in order. What that route refuses is listed on Delivery Planning (computer and phone), to try again or settle |
+| Stripe | Refused with 503 | Stripe sends it again by itself. Keeping it would break its signature, which is good for 5 minutes |
+| Mail Center (`engine/mail-sync/sync.mjs`) | Refused | Looks back 3 days at every run; a longer maintenance would leave a gap |
+| Timers | Skipped | The ones that run once a day are written down and run once after the opening |
+
+A customer, supplier or dealer who has a page open sees the same page and can press again after the opening. A photo
+sent by the service form's own script is not kept; the form's text and its links are.
+
+**Settings.** `SYSTEM_UPGRADE_CODE` in both `wrangler.toml` files (missing = never closes). `SYSTEM_UPGRADE_HOLD_KEYS`,
+an engine Worker secret: `1:` and 32 random bytes in base64. Without it outside items are refused instead of kept, and
+the hub shows Carres as not ready. Keep an old key until nothing waits; a new one follows it as `2:...`, after a comma.
+`SYSTEM_UPGRADE_FORCE_OPEN_UNTIL`, emergencies only, on both Workers: a time within 24 hours; Carres is open until then
+whatever the hub says. `GET /api/system-upgrade?detail=1` on each server says what is missing and how much waits.
+
+```
+node -e 'process.stdout.write("1:"+require("crypto").randomBytes(32).toString("base64"))' | npx wrangler secret put SYSTEM_UPGRADE_HOLD_KEYS
+```
+
+A new route needs nothing. A new outside sender that does not send again after a 503 is added to `DOORS` in
+`engine/backend/src/carres/upgrade/kept.ts`; a new timer that runs once a day, to `onceADay` or `timerPaused`.
+
 ### Cloudflare specifics
 
 ```
