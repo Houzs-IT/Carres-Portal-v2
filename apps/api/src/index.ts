@@ -97,6 +97,7 @@ import { runDealerCommissionCloseCron } from "./cron/dealer-commission-close";
 import { runWorkActivityCron } from "./cron/work-activity";
 import { runVelocityPoll } from "./cron/velocity-poll";
 import { healthDb } from "./lib/health-db";
+import { countFault, sendClosedReport, sendHealthReport } from "./lib/health-hub";
 import type { AppEnv, Bindings } from "./types";
 
 const app = new Hono<AppEnv>();
@@ -278,6 +279,7 @@ async function runTimer(cron: string, env: Bindings): Promise<void> {
      as Houzs. A no-op until the VELOCITY_* secrets are set.
      Follows Houzs backend/src/index.ts:648-654 per Weisiang's ruling (2026-10-22): clear Carres rules, implement Houzs. */
   if (cron === "*/5 * * * *") {
+    await sendHealthReport(env);
     const r = await runVelocityPoll(env).catch((e) => {
       console.error("[cron velocity]", e instanceof Error ? e.message : e);
       return { skipped: true } as const;
@@ -301,13 +303,22 @@ async function runTimer(cron: string, env: Bindings): Promise<void> {
 }
 
 export default {
-  /* The maintenance switch is the outermost door (src/system-upgrade/). */
-  fetch: (async (request, env, ctx) =>
-    (await upgradeDoor(request, (env ?? {}) as Bindings, ctx as ExecutionContext | undefined, allowedOrigin)) ?? app.fetch(request, env, ctx)) as typeof app.fetch,
+  /* The maintenance switch is the outermost door (src/system-upgrade/). Failed requests are counted for the IT
+     Hub's Errors signal (lib/health-hub.ts); a refusal for maintenance is a 503 and is not counted. */
+  fetch: (async (request, env, ctx) => {
+    const closed = await upgradeDoor(request, (env ?? {}) as Bindings, ctx as ExecutionContext | undefined, allowedOrigin);
+    if (closed) return closed;
+    const answer = await app.fetch(request, env, ctx);
+    countFault(env as Bindings, request, answer.status, ctx as ExecutionContext | undefined);
+    return answer;
+  }) as typeof app.fetch,
   scheduled: (event: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
     ctx.waitUntil(
       (async () => {
-        if (await timerPaused(event, env, ctx)) return;
+        if (await timerPaused(event, env, ctx)) {
+          if (event.cron === "*/5 * * * *") await sendClosedReport(env);
+          return;
+        }
         if (event.cron === "*/5 * * * *") await runOwedTimers(env, (cron) => runTimer(cron, env)).catch((e) => console.error("skipped timers failed:", e));
         await runTimer(event.cron, env);
       })(),

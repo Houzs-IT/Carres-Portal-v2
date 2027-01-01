@@ -40,6 +40,9 @@ export type Bindings = {
   SYSTEM_UPGRADE_FORCE_OPEN_UNTIL?: string;
   /** The engine's file store (bucket carres-scm), used here only for the saved switch and the timers it skipped. */
   POD_BUCKET?: R2Bucket;
+  // The Houzs IT Hub this API reports its health to (lib/health-hub.ts). Worker secrets; either unset => nothing is sent.
+  IT_HUB_URL?: string;
+  IT_HUB_API_KEY?: string;
   /** NOT a Worker secret and never configured: middleware/api-door.ts puts it on ONE request's copy of `env`
    *  when the API door is open for that caller on that route, and `userClient` sends it to the database. */
   CARRES_API_SECRET?: string;
