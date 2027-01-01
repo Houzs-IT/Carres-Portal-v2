@@ -53,7 +53,7 @@ export const requestLog: MiddlewareHandler<{ Bindings: Env }> = async (c, next) 
     }
   }
   const path = new URL(c.req.url).pathname;
-  if (path === "/health") return; // skip keep-alive noise
+  if (path === "/health" || path === "/health/db") return; // skip keep-alive noise
   const uid = c.get("user")?.id ?? "-";
   console.log(`[req] ${c.req.method} ${path} ${c.res.status} ${ms}ms id=${id} user=${uid}`);
 

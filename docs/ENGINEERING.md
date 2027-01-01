@@ -769,6 +769,10 @@ row while the same files published to `carres-portal`, so the Worker never deplo
 three times, and after each refusal the project is asked what it serves, because a publish can land
 although wrangler reports an error. The proof step is unchanged: every surface must still report the SHA.
 
+**Database check:** `GET /health/db` on the API and on the supply chain engine is public and asks the database one
+real question (the engine both over Hyperdrive and over Supabase REST). It answers only `{ok, db_ms}`: 200, or 503
+when it fails or gives no answer in 8 seconds. The IT Hub reads it.
+
 **Explicit merge gate:** verify successful CI for the exact current PR head before invoking merge.
 `gh pr merge --auto` does not guarantee waiting when required checks are not enforced; measured
 2026-10-04 on #1872. The post-merge production gate remains required and is not a substitute for
