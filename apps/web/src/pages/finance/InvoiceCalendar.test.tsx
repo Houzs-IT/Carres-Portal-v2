@@ -1,3 +1,4 @@
+import "@/test/today2026";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { InvoiceRegisterRow } from "@carres/shared/payment-invoice-register";
