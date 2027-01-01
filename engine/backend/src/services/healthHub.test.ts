@@ -36,6 +36,7 @@ const job = (over: Partial<JobRow>): JobRow => ({
   last_start: "2026-11-08T09:58:00.000Z",
   last_status: "ok",
   last_error: null,
+  last_good_at: null,
   duration_ms: 100,
   runs_24h: 288,
   failures_24h: 0,
@@ -253,7 +254,7 @@ describe("sendHealthReportToHub", () => {
     const fetchSpy = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchSpy);
     const r = await sendHealthReportToHub({ ...ENV_OK, RESEND_API_KEY: "x", ANTHROPIC_API_KEY: "y" } as Env, NOW);
-    expect(r).toEqual({ sent: true, ok: false, checks: 6 });
+    expect(r).toEqual({ sent: true, ok: false, checks: 10 });
     const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://hub.example/api/v1/sys/health");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer hub-key");
@@ -266,6 +267,10 @@ describe("sendHealthReportToHub", () => {
       "ai:critical",
       "db_size:warning",
       "traffic:warning",
+      "db_load:off",
+      "services:off",
+      "logins:off",
+      "stock_check:off",
     ]);
     expect(JSON.stringify(body)).not.toContain("no database in tests");
   });
@@ -287,6 +292,13 @@ describe("sendHealthReportToHub", () => {
     const { checks } = JSON.parse(String(init.body)) as { checks: Array<{ key: string; value: string }> };
     expect(checks.find((c) => c.key === "db_size")?.value).toBe("1.50 GB");
     expect(checks.find((c) => c.key === "traffic")?.value).toBe("5");
+  });
+
+  it("sends the lists after the report, and a hub that refuses them changes nothing", async () => {
+    const fetchSpy = vi.fn(async (url: string) => new Response("{}", { status: url.endsWith("/details") ? 404 : 200 }));
+    vi.stubGlobal("fetch", fetchSpy);
+    await expect(sendHealthReportToHub(ENV_OK, NOW)).resolves.toMatchObject({ sent: true });
+    expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual(["https://hub.example/api/v1/sys/health", "https://hub.example/api/v1/sys/health/details"]);
   });
 
   it("throws when the hub refuses, so the job run records the failure", async () => {

@@ -16,6 +16,8 @@ export interface JobRow {
   last_start: string | null;
   last_status: "running" | "ok" | "error" | null;
   last_error: string | null;
+  /** Newest run that went well in the last 7 days. */
+  last_good_at: string | null;
   duration_ms: number | null;
   runs_24h: number;
   failures_24h: number;
@@ -41,6 +43,7 @@ export async function readJobs(
     failures_24h: number;
     median_ms: number | null;
     samples_7d: number;
+    last_good_at: string | null;
   }>(sql`
     WITH last AS (
       SELECT DISTINCT ON (job) job, started_at, status, error, duration_ms
@@ -49,13 +52,14 @@ export async function readJobs(
       SELECT job, count(*)::int AS runs_24h, count(*) FILTER (WHERE status = 'error')::int AS failures_24h
         FROM public.job_runs WHERE started_at > now() - interval '24 hours' GROUP BY job
     ), d7 AS (
-      SELECT job, percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_ms)::float8 AS median_ms, count(*)::int AS samples_7d
+      SELECT job, percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_ms)::float8 AS median_ms, count(duration_ms)::int AS samples_7d,
+             max(started_at) FILTER (WHERE status = 'ok') AS last_good_at
         FROM public.job_runs
-       WHERE started_at > now() - interval '7 days' AND duration_ms IS NOT NULL GROUP BY job
+       WHERE started_at > now() - interval '7 days' GROUP BY job
     )
     SELECT l.job, l.started_at, l.status, left(l.error, 300) AS error, l.duration_ms,
            coalesce(d24.runs_24h, 0) AS runs_24h, coalesce(d24.failures_24h, 0) AS failures_24h,
-           d7.median_ms, coalesce(d7.samples_7d, 0) AS samples_7d
+           d7.median_ms, coalesce(d7.samples_7d, 0) AS samples_7d, d7.last_good_at
       FROM last l LEFT JOIN d24 USING (job) LEFT JOIN d7 USING (job)`);
 
   const byJob = new Map(rows.map((r) => [r.job, r]));
@@ -81,6 +85,7 @@ export async function readJobs(
       last_start: lastStart,
       last_status: r?.status ?? null,
       last_error: r?.error ?? null,
+      last_good_at: iso(r?.last_good_at),
       duration_ms: r?.duration_ms ?? null,
       runs_24h: r?.runs_24h ?? 0,
       failures_24h: r?.failures_24h ?? 0,
