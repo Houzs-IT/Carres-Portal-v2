@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { and, count, desc, gt, isNotNull, max, sql } from "drizzle-orm";
 import type { Env } from "../types";
-import { getDb } from "../db/client";
+import { getDb, type DB } from "../db/client";
 import { auth_failed_logins as t } from "../db/schema";
 import { loginsVerdict } from "../services/failedLogins";
 
@@ -14,7 +14,7 @@ const in24h = sql`${t.created_at} > now() - interval '24 hours'`;
 
 app.get("/logins", async (c) => {
   try {
-    return c.json({ ok: true, ...(await failedLoginsSummary(c.env)) });
+    return c.json({ ok: true, ...(await failedLoginsSummary(getDb(c.env))) });
   } catch (e) {
     // Same as the other health routes: a DB failure reads as ok:false, not a 500.
     console.error("[health/logins]", e);
@@ -22,8 +22,7 @@ app.get("/logins", async (c) => {
   }
 });
 
-async function failedLoginsSummary(env: Env) {
-  const db = getDb(env);
+export async function failedLoginsSummary(db: Pick<DB, "select">) {
   const [totals, topEmails, topIps] = await Promise.all([
     db
       .select({

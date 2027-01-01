@@ -72,9 +72,9 @@ async function measure<T extends object>(read: () => Promise<T>): Promise<Metric
   }
 }
 
-async function readRow<T extends Record<string, unknown>>(db: DB, query: SQL): Promise<T> {
+async function readRow<T extends Record<string, unknown>>(db: DB, timeout: string, query: SQL): Promise<T> {
   return db.transaction(async (tx) => {
-    await tx.execute(sql`SET LOCAL statement_timeout = '5s'`);
+    await tx.execute(sql`SET LOCAL statement_timeout = ${sql.raw(`'${timeout}'`)}`);
     const rows = await tx.execute<T>(query);
     return rows[0] as T;
   });
@@ -82,9 +82,10 @@ async function readRow<T extends Record<string, unknown>>(db: DB, query: SQL): P
 
 type LongTxSession = { seconds: number; state: string | null; waitEventType: string | null; query: string | null };
 
-async function longTransactions(db: DB) {
+async function longTransactions(db: DB, timeout: string) {
   const row = await readRow<{ hidden: number; count: number; top: string }>(
     db,
+    timeout,
     sql`WITH s AS (
           SELECT state, wait_event_type, query, xact_start
           FROM pg_stat_activity WHERE ${CLIENT_SESSIONS}
@@ -116,9 +117,10 @@ async function longTransactions(db: DB) {
 // pg_locks rather than pg_stat_activity.wait_event_type = 'Lock': the same
 // set of sessions, but pg_locks is readable without pg_read_all_stats and
 // carries waitstart, which pg_stat_activity has no column for.
-async function lockWaits(db: DB) {
+async function lockWaits(db: DB, timeout: string) {
   const row = await readRow<{ count: number; longestWaitSeconds: number | null }>(
     db,
+    timeout,
     sql`SELECT count(DISTINCT pid)::int AS count,
                max(EXTRACT(EPOCH FROM now() - waitstart))::float8 AS "longestWaitSeconds"
         FROM pg_locks WHERE NOT granted AND pid <> pg_backend_pid()`,
@@ -132,9 +134,10 @@ async function lockWaits(db: DB) {
   };
 }
 
-async function connections(db: DB) {
+async function connections(db: DB, timeout: string) {
   const row = await readRow<{ used: number; hidden: number; maxConnections: number }>(
     db,
+    timeout,
     sql`SELECT count(*)::int AS used,
                count(*) FILTER (WHERE query = ${HIDDEN_QUERY})::int AS hidden,
                (SELECT setting::int FROM pg_settings WHERE name = 'max_connections') AS "maxConnections"
@@ -153,18 +156,21 @@ async function connections(db: DB) {
   };
 }
 
-async function databaseSize(db: DB) {
-  const row = await readRow<{ bytes: number; largest: string }>(
-    db,
-    sql`SELECT pg_database_size(current_database())::float8 AS bytes,
-          (SELECT coalesce(json_agg(t), '[]'::json)::text FROM (
+const LARGEST_TABLES = sql`(SELECT coalesce(json_agg(t), '[]'::json)::text FROM (
             SELECT n.nspname || '.' || c.relname AS name, pg_total_relation_size(c.oid)::float8 AS bytes
             FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE c.relkind IN ('r', 'm')
               AND n.nspname NOT IN ('pg_catalog', 'information_schema')
               AND n.nspname NOT LIKE 'pg_toast%'
             ORDER BY bytes DESC LIMIT 5
-          ) t) AS largest`,
+          ) t)`;
+
+async function databaseSize(db: DB, withTables: boolean, timeout: string) {
+  const row = await readRow<{ bytes: number; largest: string }>(
+    db,
+    timeout,
+    sql`SELECT pg_database_size(current_database())::float8 AS bytes,
+          ${withTables ? LARGEST_TABLES : sql`'[]'`} AS largest`,
   );
   return {
     value: row.bytes,
@@ -176,9 +182,10 @@ async function databaseSize(db: DB) {
   };
 }
 
-async function tempFiles(db: DB) {
+async function tempFiles(db: DB, timeout: string) {
   const row = await readRow<{ tempFiles: number; tempBytes: number; statsReset: string | null }>(
     db,
+    timeout,
     sql`SELECT temp_files::float8 AS "tempFiles", temp_bytes::float8 AS "tempBytes",
                to_char(stats_reset AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "statsReset"
         FROM pg_stat_database WHERE datname = current_database()`,
@@ -193,6 +200,19 @@ async function tempFiles(db: DB) {
   };
 }
 
+export type DatabaseLoad = Awaited<ReturnType<typeof readDatabaseLoad>>;
+
+/** Sequential on purpose: the client holds one connection (db/pg.ts, max 1). `withTables`: the largest
+ *  tables are measured too, which looks at every table, so the IT Hub report asks for it once a night. */
+export async function readDatabaseLoad(db: DB, withTables: boolean, timeout: "2s" | "5s") {
+  const longTx = await measure(() => longTransactions(db, timeout));
+  const locks = await measure(() => lockWaits(db, timeout));
+  const conns = await measure(() => connections(db, timeout));
+  const size = await measure(() => databaseSize(db, withTables, timeout));
+  const temp = await measure(() => tempFiles(db, timeout));
+  return { longTransactions: longTx, lockWaits: locks, connections: conns, databaseSize: size, tempFiles: temp };
+}
+
 const app = new Hono<{ Bindings: Env }>();
 
 app.get("/database", async (c) => {
@@ -202,12 +222,8 @@ app.get("/database", async (c) => {
   } catch (err) {
     return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 503);
   }
-  // Sequential on purpose: the client holds one connection (db/pg.ts, max 1).
-  const longTx = await measure(() => longTransactions(db));
-  const locks = await measure(() => lockWaits(db));
-  const conns = await measure(() => connections(db));
-  const size = await measure(() => databaseSize(db));
-  const temp = await measure(() => tempFiles(db));
+  const load = await readDatabaseLoad(db, true, "5s");
+  const { longTransactions: longTx, connections: conns } = load;
 
   const hidden = Math.max(longTx.ok ? longTx.hiddenSessions : 0, conns.ok ? conns.hiddenSessions : 0);
   return c.json({
@@ -220,11 +236,7 @@ app.get("/database", async (c) => {
           "They are still counted as connections, and lock waits are read from a table everyone can see, " +
           "but a long-running transaction in one of those sessions cannot be detected, so that count may be low."
         : null,
-    longTransactions: longTx,
-    lockWaits: locks,
-    connections: conns,
-    databaseSize: size,
-    tempFiles: temp,
+    ...load,
   });
 });
 
