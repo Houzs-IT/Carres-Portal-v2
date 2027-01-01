@@ -6,6 +6,8 @@ import { api } from '../api/client';
 import { KeptItemsCard } from './KeptItems';
 
 vi.mock('../hooks/useDialog', () => ({ useDialog: () => ({ confirm: async () => true }) }));
+let access = 'edit';
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ can: () => false, user: { page_access: { 'scm.transportation.drivers': access } } }) }));
 vi.mock('../hooks/useToast', () => ({ useToast: () => ({ success: () => {}, error: () => {} }) }));
 
 const item = { id: '2027-01-08T14:20:00.000Z-made-up', at: '2027-01-08T14:20:00.000Z', door: 'customer-answer', why: 'No sales order was found.', lines: [{ label: 'ref', value: 'ZZTEST-1' }] };
@@ -13,13 +15,19 @@ const show = (rows: unknown[]) => {
   vi.spyOn(api, 'get').mockResolvedValue({ rows });
   return render(<QueryClientProvider client={new QueryClient()}><KeptItemsCard /></QueryClientProvider>);
 };
-beforeEach(() => vi.restoreAllMocks());
+beforeEach(() => { vi.restoreAllMocks(); access = 'edit'; });
 afterEach(cleanup);
 
 test('shows nothing in normal use', async () => {
   const { container } = show([]);
   await waitFor(() => expect(api.get).toHaveBeenCalled());
   expect(container.innerHTML).toBe('');
+});
+
+test('someone who may not change Delivery Planning never asks', () => {
+  access = 'view';
+  show([item]);
+  expect(api.get).not.toHaveBeenCalled();
 });
 
 test('says what came, when and why, and settles it', async () => {

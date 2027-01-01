@@ -19,11 +19,12 @@ type Secret = "CHAT_CALLBACK_KEY" | "FORM_INTAKE_KEY" | "SHEET_SYNC_KEY";
 
 /** The addresses other systems send to and may not send to again. One not set up here (no key) is never kept. */
 const DOORS = [
-  { door: "customer-answer", path: "/api/chat-callback", header: "X-Chat-Key", secret: "CHAT_CALLBACK_KEY" },
-  { door: "service-form", path: "/api/assr-form-intake", header: "X-Intake-Key", secret: "FORM_INTAKE_KEY" },
-  { door: "delivery-sheet", path: "/api/delivery-sheet/updates", header: "X-Intake-Key", secret: "SHEET_SYNC_KEY" },
-  { door: "supplier-dates", path: "/api/delivery-sheet/po-dates", header: "X-Intake-Key", secret: "SHEET_SYNC_KEY" },
-] as const satisfies ReadonlyArray<{ door: string; path: string; header: string; secret: Secret }>;
+  { door: "customer-answer", path: "/api/chat-callback", header: "X-Chat-Key", secrets: ["CHAT_CALLBACK_KEY"] },
+  { door: "service-form", path: "/api/assr-form-intake", header: "X-Intake-Key", secrets: ["FORM_INTAKE_KEY"] },
+  { door: "delivery-sheet", path: "/api/delivery-sheet/updates", header: "X-Intake-Key", secrets: ["SHEET_SYNC_KEY"] },
+  { door: "supplier-dates", path: "/api/delivery-sheet/po-dates", header: "X-Intake-Key", secrets: ["SHEET_SYNC_KEY"] },
+  { door: "service-dates", path: "/api/assr-form-intake/delivery-dates", header: "X-Intake-Key", secrets: ["SHEET_SYNC_KEY", "FORM_INTAKE_KEY"] },
+] as const satisfies ReadonlyArray<{ door: string; path: string; header: string; secrets: readonly Secret[] }>;
 type Door = (typeof DOORS)[number];
 type Meta = { k: string; at: string; door: string; tries?: string; why?: string };
 export type ItemForStaff = { id: string; at: string; door: string; why: string; body: unknown };
@@ -32,8 +33,8 @@ export type ItemForStaff = { id: string; at: string; door: string; why: string; 
 export function outsideDoor(request: Request, path: string, env: Env): Door | null {
   if (request.method !== "POST") return null;
   const door = DOORS.find((d) => d.path === path.replace(/\/$/, ""));
-  const secret = door && env[door.secret];
-  return door && secret && timingSafeEqualStr(request.headers.get(door.header) ?? "", secret) ? door : null;
+  const said = door ? request.headers.get(door.header) ?? "" : "";
+  return door?.secrets.some((name) => { const secret = env[name]; return !!secret && timingSafeEqualStr(said, secret); }) ? door : null;
 }
 
 const arrivals = new WeakMap<Request, string>();
@@ -194,7 +195,7 @@ export async function putBackItems(env: Env, send: (request: Request) => Promise
       const door = DOORS.find((d) => d.door === meta.door);
       let result: Result = { again: false, why: "The kept item could not be read." };
       if (body !== null && door) {
-        const request = new Request(`https://kept.invalid${door.path}`, { method: "POST", headers: { "content-type": "application/json", [door.header]: env[door.secret] ?? "" }, body });
+        const request = new Request(`https://kept.invalid${door.path}`, { method: "POST", headers: { "content-type": "application/json", [door.header]: door.secrets.map((name) => env[name]).find(Boolean) ?? "" }, body });
         arrivals.set(request, meta.at);
         try {
           const answer = await send(request);

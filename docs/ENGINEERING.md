@@ -840,7 +840,9 @@ themselves. A tester with the hub's code gets through, and signs in as usual.
 
 The copies of one file stay equal (`apps/web/src/systemUpgrade/copies.test.ts`). In the portal's frame the engine draws
 nothing of its own: it waits behind the portal's page, says there when a request was refused, and gets the tester code
-from it. Each side listens only to the other's own address.
+from it. Each side listens only to the other's own address. The supplier and 3PL addresses
+(`engine/backend/src/carres/supplier-site/worker.ts`) pass `/api/system-upgrade` on to the engine: without it their pages
+would not hear that the system is open again.
 
 **Always open:** `/health`, `/health/db`, `/health/api-door`, `/api/system-upgrade`, the two servers' own signed calls
 (`/api/carres-sso`, `/engine/staff-accounts`, `/engine/supplier-finance`), and the release's unsigned
@@ -850,9 +852,11 @@ from it. Each side listens only to the other's own address.
 
 | From | While closed | After the opening |
 |---|---|---|
-| Customer answers `/api/chat-callback`, service forms `/api/assr-form-intake`, delivery sheet `/api/delivery-sheet/updates` and `/po-dates` | Kept encrypted in the bucket with the time they came, when they carry the right key | Put in through their own route, in order. What that route refuses is listed on Delivery Planning (computer and phone), to try again or settle |
+| Customer answers `/api/chat-callback`, service forms `/api/assr-form-intake`, visit dates `/api/assr-form-intake/delivery-dates`, delivery sheet `/api/delivery-sheet/updates` and `/po-dates` | Kept encrypted in the bucket with the time they came, when they carry the right key | Put in through their own route, in order. What that route refuses is listed on Delivery Planning (computer and phone), to try again or settle |
 | Stripe | Refused with 503 | Stripe sends it again by itself. Keeping it would break its signature, which is good for 5 minutes |
 | Mail Center (`engine/mail-sync/sync.mjs`) | Refused | Looks back 3 days at every run; a longer maintenance would leave a gap |
+| 2990 mirrors `/api/sync/*`, the AI connector `/api/mcp` | Refused | Not kept. No Carres sender of the first is known; the AI connector's user asks again |
+| Lorry positions | Not fetched | Go on with the next position; the time in between stays empty |
 | Timers | Skipped | The ones that run once a day are written down and run once after the opening |
 
 A customer, supplier or dealer who has a page open sees the same page and can press again after the opening. A photo

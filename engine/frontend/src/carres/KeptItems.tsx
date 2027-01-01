@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/Button';
 import { useDialog } from '../hooks/useDialog';
 import { useToast } from '../hooks/useToast';
+import { ACCESS_RANK } from '../types';
 import { spoken } from './systemUpgrade/words';
 
 type KeptItem = { id: string; at: string; door: string; why: string; lines: { label: string; value: string }[] };
@@ -15,6 +17,7 @@ const FROM: Record<string, string> = {
   'service-form': 'A service request form',
   'delivery-sheet': 'Dates from the delivery sheet',
   'supplier-dates': "A supplier's date",
+  'service-dates': 'Visit dates for service cases',
 };
 
 const cameIn = (at: string) => { const { day, time } = spoken(Date.parse(at)); return `${day}, ${time}`; };
@@ -22,7 +25,10 @@ const cameIn = (at: string) => { const { day, time } = spoken(Date.parse(at)); r
 const KEY = ['carres', 'kept-items'];
 
 export function KeptItemsCard() {
-  const { data } = useQuery({ queryKey: KEY, queryFn: () => api.get<{ rows: KeptItem[] }>('/api/carres/kept-items').then((r) => r.rows), refetchInterval: 5 * 60_000 });
+  // Who may not settle a line (a driver, for one) never asks: the server would refuse every time.
+  const { user, can } = useAuth();
+  const mayEdit = can('*') || ACCESS_RANK[user?.page_access?.['scm.transportation.drivers'] ?? 'none'] >= ACCESS_RANK.edit;
+  const { data } = useQuery({ queryKey: KEY, enabled: mayEdit, queryFn: () => api.get<{ rows: KeptItem[] }>('/api/carres/kept-items').then((r) => r.rows), refetchInterval: 5 * 60_000 });
   return data?.length ? <KeptItems rows={data} /> : null;
 }
 

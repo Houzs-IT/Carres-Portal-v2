@@ -163,6 +163,17 @@ describe("what other systems send", () => {
     expect(keys("items/held/")).toEqual([]);
   });
 
+  test("the visit dates of service cases are kept with either key their route takes", async () => {
+    const dates = (key: string): RequestInit => ({ method: "POST", headers: { "X-Intake-Key": key }, body: JSON.stringify({ updates: [{ assr_no: "ZZTEST-1", job: "PICKUP", date: "2030-03-02" }] }) });
+    const only = { FORM_INTAKE_KEY: "made-up-form-key" };
+    expect((await call("/api/assr-form-intake/delivery-dates", dates("wrong"), only)).status).toBe(503);
+    expect(await (await call("/api/assr-form-intake/delivery-dates", dates("made-up-form-key"), only)).json()).toEqual({ ok: true, held: true });
+    await reopen();
+    const sent: string[] = [];
+    expect(await putBackItems(env(only), async (r) => { sent.push(`${new URL(r.url).pathname} ${r.headers.get("X-Intake-Key")}`); return Response.json({ ok: true, results: [] }); }, 50)).toMatchObject({ done: 1 });
+    expect(sent).toEqual(["/api/assr-form-intake/delivery-dates made-up-form-key"]);
+  });
+
   test("with a wrong key, or for a door not set up here, is refused and not kept", async () => {
     expect((await call("/api/chat-callback", tap("ZZTEST-1", "wrong"))).status).toBe(503);
     expect((await call("/api/assr-form-intake", { method: "POST", headers: { "X-Intake-Key": "x" }, body: "{}" })).status).toBe(503);
