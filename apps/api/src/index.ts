@@ -95,6 +95,7 @@ import { runContactByCron, runFollowUpMaintenanceCron } from "./cron/contact-by"
 import { runDealerCommissionCloseCron } from "./cron/dealer-commission-close";
 import { runWorkActivityCron } from "./cron/work-activity";
 import { runVelocityPoll } from "./cron/velocity-poll";
+import { countFault, sendHealthReport } from "./lib/health-hub";
 import type { AppEnv, Bindings } from "./types";
 
 const app = new Hono<AppEnv>();
@@ -265,7 +266,12 @@ app.route("/api", api);
 // Cloudflare entry — HTTP via Hono + a daily Contact-by cron (migration 0197).
 // The cron schedule is declared in wrangler.toml ("0 1 * * *" = 09:00 MYT).
 export default {
-  fetch: app.fetch,
+  // Failed requests are counted for the IT Hub's Errors signal (lib/health-hub.ts).
+  fetch: async (request: Request, env?: Bindings | object, ctx?: ExecutionContext): Promise<Response> => {
+    const answer = await app.fetch(request, env, ctx);
+    countFault(env as Bindings, request, answer.status, ctx);
+    return answer;
+  },
   scheduled: (_event: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
     ctx.waitUntil(
       (async () => {
@@ -275,6 +281,7 @@ export default {
            as Houzs. A no-op until the VELOCITY_* secrets are set.
            Follows Houzs backend/src/index.ts:648-654 per Weisiang's ruling (2026-10-22): clear Carres rules, implement Houzs. */
         if (_event.cron === "*/5 * * * *") {
+          await sendHealthReport(env);
           const r = await runVelocityPoll(env).catch((e) => {
             console.error("[cron velocity]", e instanceof Error ? e.message : e);
             return { skipped: true } as const;
