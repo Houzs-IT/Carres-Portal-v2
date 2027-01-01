@@ -183,7 +183,7 @@ export function backupsSection(stock: Kept<StockCheck> | null, nowMs: number): D
     name: "Stock check",
     status: !fresh ? "not_measured" : total ? "warning" : "ok",
     note: !fresh ? "No good check in the last 2 nights"
-      : total ? `${count(total, "document")} that should have moved stock did not: ${kinds.map(([k, n]) => `${k} ${n}`).join(", ")}. Open Inventory in Carres and check them`
+      : total ? `${count(total, "document")} that should have moved stock did not: ${kinds.map(([k, n]) => `${k} ${n}`).join(", ")}. IT can list which ones at /api/scm/inventory/reconcile, company by company`
       : "Every document that should move stock did",
     last_at: stock?.at ?? null,
   };
