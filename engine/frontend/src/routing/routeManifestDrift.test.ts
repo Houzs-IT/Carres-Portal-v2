@@ -135,7 +135,8 @@ describe("executable route contract", () => {
     // Carres: 196 = Houzs's 195 plus /scm/supplier-pickups (15 Nov 2026), the Carres side of the Supplier
     // Platform's pickup requests. On a Houzs resync keep this at Houzs's number plus one.
     // 197 since 2026-11-23: /meetings — the meeting rooms every company shares.
-    expect(STAFF_ROUTE_PATTERNS).toHaveLength(197);
+    // Carres: 198 since 2027-01-01: /change-history, the history that was on System Health.
+    expect(STAFF_ROUTE_PATTERNS).toHaveLength(198);
     expect(new Set(STAFF_ROUTE_PATTERNS).size).toBe(STAFF_ROUTE_PATTERNS.length);
     expect([...STAFF_ROUTE_PATTERNS].sort()).toEqual([...appPages].sort());
   });
@@ -206,7 +207,8 @@ describe("executable route contract", () => {
     // Carres: 207 = Houzs's 206 plus /scm/supplier-pickups; see the staff-route count above. The suppliers' own
     // pages (/supplier/*) are a surface of their own and are pinned in carres/supplier/supplierSurface.test.tsx.
     // 208 since 2026-11-23 — /meetings; see the staff-route count above.
-    expect(ROUTE_CONTRACT).toHaveLength(208);
+    // 209 since 2027-01-01: /change-history; see the staff-route count above.
+    expect(ROUTE_CONTRACT).toHaveLength(209);
   });
 
   it("keeps every desktop nav destination on a live staff route", () => {

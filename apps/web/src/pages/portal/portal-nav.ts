@@ -51,7 +51,6 @@ import {
   CalendarDays,
   ListChecks,
   AlertCircle,
-  Activity,
   Sparkles,
   Server,
   Bot,
@@ -113,7 +112,7 @@ export type PortalSection =
   | "Supply Chain"
   /* SYSTEM (Houzs Sidebar.tsx section "system"; owner 11 Nov 2026): the Team module; Houzs's two plain
    * Operations rows Mail Center and Announcements ("Operations Rows", kept in SYSTEM where the owner put Mail
-   * Center); Houzs's IT group (System Health, AI Usage); then Houzs's plain System rows ("System"). */
+   * Center); Houzs's IT group (Change History, AI Usage); then Houzs's plain System rows ("System"). */
   | "Team"
   | "Operations Rows"
   | "IT"
@@ -512,7 +511,7 @@ export const PORTAL_NAV: PortalNavGroup[] = [
       { key: "team-roles", label: "Roles & Permissions", icon: ShieldCheck, path: "/operation/sc/team-roles", section: "Team", roles: SYSTEM_ROLES },
       { key: "mail-center", label: "Mail Center", icon: Mail, path: "/operation/sc/mail-center", section: "Operations Rows", roles: SYSTEM_ROLES },
       { key: "announcements", label: "Announcements", icon: Megaphone, path: "/operation/sc/announcements", section: "Operations Rows", roles: SYSTEM_ROLES },
-      { key: "system-health", label: "System Health", icon: Activity, path: "/operation/sc/system-health", section: "IT", roles: SYSTEM_ROLES },
+      { key: "change-history", label: "Change History", icon: History, path: "/operation/sc/change-history", section: "IT", roles: SYSTEM_ROLES },
       { key: "ai-usage", label: "AI Usage", icon: Sparkles, path: "/operation/sc/ai-usage", section: "IT", roles: SYSTEM_ROLES },
       { key: "change-log", label: "Change Log", icon: History, path: "/operation/sc/change-log", section: "System", roles: SYSTEM_ROLES },
       { key: "assistant", label: "Assistant", icon: Bot, path: "/operation/sc/assistant", section: "System", roles: SYSTEM_ROLES },
@@ -565,7 +564,7 @@ export const ENGINE_PAGES: Readonly<Record<string, string>> = {
   "team-departments": "/team?tab=departments2", "team-mailboxes": "/team?tab=mail2", "team-roles": "/team?tab=permissions",
   "mail-center": "/mail-center", "it-support": "/it-support", meetings: "/meetings",
   // The rest of Houzs's System rows the engine keeps (navOnly.ts KEEP), and Announcements.
-  announcements: "/announcements", "system-health": "/system-health", "ai-usage": "/ai-usage",
+  announcements: "/announcements", "change-history": "/change-history", "ai-usage": "/ai-usage",
   "change-log": "/change-log", assistant: "/assistant", "agent-console": "/agents", ocr: "/ocr",
   // Houzs Finance (Sidebar.tsx:736-873).
   "fin-todo": "/scm/finance", "fin-money-today": "/scm/daily-bank?view=board", "fin-receipts": "/scm/receipts",
@@ -586,6 +585,8 @@ export const ENGINE_PAGES: Readonly<Record<string, string>> = {
   "fin-todo-rules": "/scm/finance/rules",
   // Houzs's own Settings: the menu's Settings gear opens it (owner, 11 Nov 2026). No menu row of its own.
   settings: "/settings",
+  // No menu row: System Health moved to IT Support, and its old address still says so.
+  "system-health": "/system-health",
 };
 
 /** Engine pages a row stands for beyond its own page: Houzs's one Reports entry is lit on every report (its

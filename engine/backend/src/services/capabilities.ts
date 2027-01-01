@@ -288,7 +288,7 @@ const PREDICATES = {
    *  guard + Sidebar hideForPositions); both now read this answer instead. */
   "org.assistant.use": (u: CapabilityCaller): boolean => canUseAssistant(asAuthUser(u)),
 
-  /** May this caller open the IT pages (System Health, AI usage). GATE:
+  /** May this caller open the IT pages (Change History, AI usage). GATE:
    *  itAccess.canViewItPages, the same check middleware/auth.requireItPages runs. */
   "it.pages.view": (u: CapabilityCaller): boolean => canViewItPages(granted(u)),
 } as const satisfies Record<string, (u: CapabilityCaller) => boolean>;

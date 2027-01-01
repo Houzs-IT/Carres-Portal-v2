@@ -895,16 +895,16 @@ describe("PortalSidebar — the Sales Order module", () => {
     ]);
   });
 
-  it("the IT module opens on System Health and AI Usage and lights the page; a page under OCR lights OCR", () => {
-    renderAt("/operation/sc/system-health");
+  it("the IT module opens on Change History and AI Usage and lights the page; a page under OCR lights OCR", () => {
+    renderAt("/operation/sc/change-history");
     expect(module_("it")).toHaveAttribute("aria-expanded", "true");
     expect(within(screen.getByTestId("nav-children-it")).getAllByTestId(/^nav-child-/).map((el) => el.dataset.testid)).toEqual([
-      "nav-child-system-health",
+      "nav-child-change-history",
       "nav-child-ai-usage",
     ]);
-    expect(child("system-health")).toHaveAttribute("aria-current", "page");
-    expect(child("system-health")).toHaveAttribute("href", "/operation/sc/system-health");
-    expect(screen.getByTestId("houzs-icon-system-health")).toBeInTheDocument();
+    expect(child("change-history")).toHaveAttribute("aria-current", "page");
+    expect(child("change-history")).toHaveAttribute("href", "/operation/sc/change-history");
+    expect(screen.getByTestId("houzs-icon-change-history")).toBeInTheDocument();
   });
 
   it("each new System row is a plain link to its own address, lit where it stands (and under ?at=)", () => {

@@ -8,6 +8,9 @@ import type { Env } from "../types";
 // company whose Anthropic workspace this system's key belongs to. Unset address,
 // company or key => null, and the caller sends nothing.
 
+/** The Carres tab of System health in the hub, for links in our own messages. */
+export const HUB_HEALTH_URL = "https://support.houzscentury.com/health?tab=CARRES";
+
 const COMPANY_CODE = /^[A-Z0-9]{2,12}$/;
 
 export function hubTarget(env: Env): { base: string; key: string } | null {

@@ -770,7 +770,7 @@ export default {
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
     // Cutover: cron services write via env.DB too — point it at Postgres.
     env = withPgDb(env);
-    // Each job's run lands in public.job_runs for System Health (services/jobRuns.ts).
+    // Each job's run lands in public.job_runs (services/jobRuns.ts), read by the report to the IT Hub.
     const track = jobTracker(env);
     if (event.cron === "*/5 * * * *") {
       // Keep-warm: a trivial DB ping every 5 min keeps the Hyperdrive pool
@@ -802,7 +802,7 @@ export default {
           .catch((e) => console.error("[cron mail-message-ids]", e))
       );
       // Health report to the IT Hub: live DB, email backlog, jobs, AI failures,
-      // measured as the System Health page measures them (services/healthHub.ts).
+      // and the lists behind it (services/healthHub.ts, healthDetails.ts).
       // No hub address or key: nothing is sent. A refusal is only logged.
       // The staff list for the meeting-room hub, once an hour (services/meetingsDirectory.ts).
       if (new Date(event.scheduledTime).getUTCMinutes() < 5) {
@@ -1220,7 +1220,7 @@ export default {
           .catch((e) => console.error("[cron slip-reaper]", e))
       );
       // Background-job failure alerts (owner-approved 2026-11-10): hourly, on the
-      // :00 pass of this slot. Classifies every job as System Health does and
+      // :00 pass of this slot. Classifies every job as the IT Hub report does and
       // tells the IT-page holders once per incident (services/jobFailureAlerts.ts).
       if (new Date(event.scheduledTime).getUTCMinutes() < 30) {
         ctx.waitUntil(
@@ -1374,7 +1374,7 @@ export default {
           console.log("[cron ar-aging-refresh] refreshed scm.mv_ar_aging");
         }).catch((e) => console.error("[cron ar-aging-refresh]", e)),
       );
-      // job_runs retention: the System Health run log keeps 14 days.
+      // job_runs retention: the run log keeps 14 days.
       ctx.waitUntil(
         track("job-runs-retention", () => purgeOldJobRuns(env))
           .then((n) => {
@@ -1382,7 +1382,7 @@ export default {
           })
           .catch((e) => console.error("[cron job-runs-retention]", e)),
       );
-      // Failed sign-ins (System Health): kept 90 days.
+      // Failed sign-ins: kept 90 days.
       ctx.waitUntil(
         track("failed-logins-retention", () => pruneFailedLogins(env))
           .then((n) => {

@@ -8,7 +8,7 @@
 // a problem without anyone opening ours.
 //
 // Nothing here is measured twice: jobs, queues and the AI verdict come from the
-// same functions the System Health page uses (healthMeasures.ts, jobHealth.ts,
+// same functions the alerts use (healthMeasures.ts, jobHealth.ts,
 // serviceHealth.ts), so the hub and the page always say the same thing.
 //
 // Payload and endpoint mirror the sister systems exactly (Hookka
@@ -350,7 +350,7 @@ async function measureHealthForHub(env: Env, nowMs: number) {
 
 /** The 5-minute cron job. Not set up => { sent: false }, nothing measured, nothing
  *  thrown. A hub that refuses throws, so job_runs records the failure and the
- *  System Health page shows it. */
+ *  hub and our own job alert show it. */
 export async function sendHealthReportToHub(env: Env, nowMs: number): Promise<{ sent: false } | { sent: true; ok: boolean; checks: number }> {
   const target = hubTarget(env);
   if (!target) return { sent: false };

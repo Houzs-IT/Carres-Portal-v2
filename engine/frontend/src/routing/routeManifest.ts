@@ -23,6 +23,7 @@ export const STAFF_ROUTE_PATTERNS = [
   "/agents",
   "/assistant",
   "/system-health",
+  "/change-history",
   "/ai-usage",
   "/pos-admin",
   "/autocount-sync",

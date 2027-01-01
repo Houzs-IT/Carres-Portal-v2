@@ -70,7 +70,7 @@ export function jobsSection(jobs: JobRow[] | null, readAt: string): DetailSectio
     note: [
       j.reason,
       j.last_status === "error" ? hidePersonal(j.last_error) : "",
-      j.runs_24h ? `${count(j.runs_24h, "run")} in 24 hours${j.duration_ms === null ? "" : `, the last took ${(j.duration_ms / 1000).toFixed(1)} s`}` : "",
+      j.runs_24h ? `${count(j.runs_24h, "run")} in 24 hours${j.failures_24h ? `, ${j.failures_24h} failed` : ""}${j.duration_ms === null ? "" : `, the last took ${(j.duration_ms / 1000).toFixed(1)} s`}` : "",
     ].filter(Boolean).join(". "),
     last_at: j.last_start,
     last_good_at: j.last_good_at,

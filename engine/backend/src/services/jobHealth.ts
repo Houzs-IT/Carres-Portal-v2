@@ -1,4 +1,4 @@
-// Verdicts for the System Health "Background jobs" and "Queues" panels.
+// Verdicts for background jobs and waiting queues, as reported to the IT Hub.
 // Pure functions, so the thresholds are tested without a database.
 
 export type Verdict = "ok" | "warning" | "critical";

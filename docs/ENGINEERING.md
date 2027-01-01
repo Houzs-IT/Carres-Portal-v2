@@ -123,7 +123,7 @@ listed in the pull request that removed them (branch `chore/remove-partner-pages
 
 **System rows, Settings and IT (owner, 11 Nov 2026; completed 12 Nov 2026).** The menu's SYSTEM group is Houzs's
 Team (Directory · Org Chart · Departments · Mailboxes · Roles & Permissions; its row opens `/team?tab=hub`), Mail
-Center, Announcements, the IT module (System Health · AI Usage; its row only opens and shuts, as Houzs's IT group
+Center, Announcements, the IT module (Change History · AI Usage; its row only opens and shuts, as Houzs's IT group
 has no page), Change Log, Assistant, Agent Console (`/agents`), IT Support and OCR, each an engine row in Houzs's
 order, words and icons. Every top-level entry in the engine's `navOnly.ts` KEEP list now has a portal place
 (`portal-nav.system.test.ts` reads KEEP and fails on a missing one); Houzs's own gates (`it.pages.view`, `*`,

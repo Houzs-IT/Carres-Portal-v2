@@ -49,18 +49,24 @@ describe("alert dedupe", () => {
     expect(body).not.toContain("sekret");
     expect(body).toContain("Last run failed.");
   });
+
+  it("tells the whole problem to someone who cannot open the IT Hub", () => {
+    const body = jobAlertBody({ ...job("so-pull", "critical"), last_start: "2027-01-01T02:00:00.000Z", last_good_at: null, runs_24h: 288, failures_24h: 12 });
+    expect(body).toContain("Last run: 2027-01-01 10:00 Malaysia time. Last good run: not in the last 7 days. Failed 12 of 288 runs in 24 hours.");
+    expect(body).toContain("https://support.houzscentury.com/health?tab=CARRES");
+  });
 });
 
 describe("job classification reuse", () => {
   /** A fake DB whose job_runs read returns these rows: what readJobs (the
-   *  System Health panel's own read) sees. */
+   *  IT Hub report's own read) sees. */
   const fakeDb = (rows: Array<Record<string, unknown>>) => ({ execute: async () => rows }) as unknown as DB;
   const run = (job: string, startedMinAgo: number, status: string) => ({
     job, started_at: new Date(NOW - startedMinAgo * 60_000).toISOString(), status, error: status === "error" ? "boom" : null,
     duration_ms: 100, runs_24h: 10, failures_24h: status === "error" ? 1 : 0, median_ms: 100, samples_7d: 50,
   });
 
-  it("alerts exactly the jobs System Health marks critical: failed, missed and never-finished", async () => {
+  it("alerts exactly the jobs the IT Hub report marks critical: failed, missed and never-finished", async () => {
     const healthy = Object.keys(JOB_CADENCE_MIN).map((j) => run(j, 1, "ok"));
     const rows = healthy
       .filter((r) => !["so-pull", "mrp-snapshot", "stock-close", "keepwarm"].includes(r.job))

@@ -270,7 +270,7 @@ export function reportClientError(err: unknown, context?: string): void {
    crash, or a rejection nobody caught. It is blind to the two failures staff
    actually describe — "it's slow" and "it failed to load" — because the app
    HANDLES those: a slow request still resolves, and a failed one is turned
-   into a toast. So System Health could only ever show crashes.
+   into a toast. So the error list (IT Support, System health) could only ever show crashes.
 
    These feed the SAME batched pipeline, which means they inherit its caps.
    That is the whole reason the messages below are built the way they are.
@@ -354,7 +354,7 @@ export function reportServerFailure(method: string, path: string, status: number
 /** 403 kept SEPARATE from the 5xx bucket on purpose. One 403 is a correct
  *  denial and not a fault; a PATTERN of them is a misconfigured permission or
  *  scope, which is invisible today because the app turns it into a toast and
- *  moves on. Labelling it lets System Health answer "is this RBAC, or is the
+ *  moves on. Labelling it lets that list answer "is this RBAC, or is the
  *  server broken" instead of leaving both looking like "it doesn't work". */
 export function reportAccessDenied(method: string, path: string): void {
   reportRequest("rbac 403", method, path);

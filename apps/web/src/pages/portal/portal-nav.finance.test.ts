@@ -87,7 +87,7 @@ describe("Payment Requests for HR staff", () => {
     expect(keys("hr", GRANT).filter((k) => k !== "payment-requests")).toEqual(keys("hr"));
     expect(keys("hr")).toEqual([
       "team-directory", "team-org-chart", "team-departments", "team-mailboxes", "team-roles",
-      "mail-center", "announcements", "system-health", "ai-usage",
+      "mail-center", "announcements", "change-history", "ai-usage",
       "change-log", "assistant", "agent-console", "meetings", "it-support", "ocr",
     ]);
   });

@@ -40,7 +40,7 @@ const ROUTE_CHUNKS: Record<string, () => Promise<unknown>> = {
   "/mail-center": () => import("../pages/MailCenter/Inbox"),
   "/announcements": () => import("../pages/Announcements"),
   "/team": () => import("../pages/Team"),
-  "/system-health": () => import("../pages/SystemHealth"),
+  "/change-history": () => import("../pages/ChangeHistory"),
   "/ai-usage": () => import("../pages/AiUsage"),
   "/ocr": () => import("../pages/OcrDashboard"),
   "/agents": () => import("../pages/Agents"),

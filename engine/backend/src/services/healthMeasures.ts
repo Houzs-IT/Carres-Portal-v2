@@ -3,9 +3,9 @@ import type { DB } from "../db/client";
 import { AUTOCOUNT_PULL_JOBS, JOB_CADENCE_MIN, classifyJob, classifyQueue, type Verdict } from "./jobHealth";
 import { isAutoCountSyncDisabled } from "./autocount";
 
-// The measurements behind the System Health "Background jobs" and "Waiting
-// queues" panels (routes/systemHealthJobs.ts), shared with the 5-minute report
-// to the IT Hub (services/healthHub.ts) so the two can never disagree. Every
+// Background jobs and waiting queues, for the 5-minute report to the IT Hub
+// (services/healthHub.ts), the job alerts (services/jobFailureAlerts.ts) and
+// GET /api/admin/health/jobs and /queues, so they can never disagree. Every
 // read is a system-wide count with no row data.
 
 const iso = (v: unknown) => (v == null ? null : new Date(v as string).toISOString());
@@ -219,7 +219,7 @@ export const DB_DISK_MAX_GB = 8;
 export const DB_SIZE_WARNING_GB = 6;
 export const GB = 1024 ** 3;
 
-/** Carres: one verdict for the System Health page and the hub report. */
+/** Carres: the verdict on the database size in the hub report. */
 export const dbSizeVerdict = (bytes: number): Verdict => (bytes >= DB_SIZE_WARNING_GB * GB ? "warning" : "ok");
 
 /** Carres: size of the engine's own database, in bytes. */

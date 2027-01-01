@@ -5189,10 +5189,21 @@ which the NO RELATIVE DATE WORDS rule permits; a printed date is still `fmtDate`
 | Warehouse | `Loading List` · `Warehouses` · `Racks & Bins` · `Inventory` · `Adjustments` · `Transfers` · `Stock Take` |
 | Service Cases | `Quality Overview` · `Service Cases` · `Service Maintenance` · `My Cases` |
 | Projects | `Project Overview` · `Project List` · `Calendar` · `Project Maintenance` |
-| System (after Supply Chain; owner 11 Nov 2026; completed 12 Nov 2026) | caps `System` · module `Team`: `Directory` · `Org Chart` · `Departments` · `Mailboxes` · `Roles & Permissions` · rows `Mail Center` · `Announcements` · module `IT`: `System Health` · `AI Usage` · rows `Change Log` · `Assistant` · `Agent Console` · `IT Support` · `OCR` |
+| System (after Supply Chain; owner 11 Nov 2026; completed 12 Nov 2026) | caps `System` · module `Team`: `Directory` · `Org Chart` · `Departments` · `Mailboxes` · `Roles & Permissions` · rows `Mail Center` · `Announcements` · module `IT`: `Change History` · `AI Usage` · rows `Change Log` · `Assistant` · `Agent Console` · `IT Support` · `OCR` |
 | Menu bottom | `Settings` (opens Houzs Settings). No `Report a problem to IT` row (owner 14 Nov 2026): IT Support is in the SYSTEM group. |
 | Finance modules | `Money in` · `Money out` · `Bank & cards` · `Books` · `Reports` |
 | Finance rows renamed | `Outstanding` · `Other Debtors` · `AP Invoices` · `Supplier Maintenance` · `Merchant Recon` · `Journal Entries` · `P&L` · `Merchant charges` · `Forecast P&L` · `Opening Balance` |
+
+## Change History and the moved System Health page · PROPOSED 1 Jan 2027, awaits the owner's review
+
+The owner asked for System Health of every system to move to IT Support. What is left in Carres:
+
+| Place | Exact words |
+|---|---|
+| Menu, module `IT` | `Change History` (takes the place of `System Health`) |
+| Change History | title `Change History` · `Who changed what in accounts, roles, settings and sales orders. The newest 100 are listed. For the fields changed on one document, open Change Log.` · `24 hours` · `7 days` · `30 days` · `90 days` · `Accounts, roles and finance settings only` · `Refresh` · columns `When` · `Who` · `Action` · `What` · `By action` · `By what was changed` |
+| Change History, nothing or failed | `No changes in the last 24 hours.` (or the chosen time) · `The changes could not be loaded:` and the reason |
+| Old System Health address | `System Health moved to IT Support` · `IT now looks after the health of every system in one place. You need an IT Support account to open it.` · `Who changed what stays in Carres, in Change History.` · `Open IT Support` · `Change History` |
 
 ## Supplier Platform words — owner's redesign 17 Nov 2026 · BUILT · DEPLOYED 17 Nov 2026 (#2347) · AWAITS THE OWNER'S REVIEW
 

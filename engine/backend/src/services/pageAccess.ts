@@ -718,7 +718,9 @@ export const PAGES: PageDef[] = [
     backfill: (p) => (isOwner(p) ? "full" : "none"),
   },
 
-  // ── System Health (infra health + org-wide audit trail) ─────
+  // ── System Health ─────
+  // The page moved to the Houzs IT Hub. The key stays because saved position
+  // rights carry it; no door reads it (the IT pages ask for `it.view`).
   // High-privilege admin page (was Owner-only). Now configurable per position
   // so an IT/ops position can be granted it; default stays Owner-only via the
   // backfill (no role row → only `*` resolves to full).

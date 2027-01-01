@@ -1,5 +1,6 @@
 import type { Env } from "../types";
-import { sendEmail, publicUrl } from "./email";
+import { sendEmail } from "./email";
+import { HUB_HEALTH_URL } from "./itHub";
 import { getBranding } from "./branding";
 
 // ---------------------------------------------------------------------------
@@ -43,6 +44,12 @@ interface DigestRow {
   last_seen_at: string;
 }
 
+/** "2027-01-01T02:03:04Z" as Malaysia time. */
+function lastSeen(iso: string): string {
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? "-" : new Date(ms + 8 * 3_600_000).toISOString().slice(0, 16).replace("T", " ");
+}
+
 function escapeHtml(s: string): string {
   return String(s ?? "")
     .replace(/&/g, "&amp;")
@@ -65,6 +72,7 @@ export function clientErrorDigestHtml(p: {
         `<td style="padding:6px 10px;border-bottom:1px solid #eee;color:#555;font-family:monospace;font-size:12px">${escapeHtml(r.route || "-")}</td>` +
         `<td style="padding:6px 10px;border-bottom:1px solid #eee;color:#222;text-align:right;font-weight:600">${r.n}</td>` +
         `<td style="padding:6px 10px;border-bottom:1px solid #eee;color:#222;text-align:right">${r.affected_users}</td>` +
+        `<td style="padding:6px 10px;border-bottom:1px solid #eee;color:#555;font-size:12px">${escapeHtml(lastSeen(r.last_seen_at))}</td>` +
         `</tr>`,
     )
     .join("");
@@ -79,6 +87,7 @@ export function clientErrorDigestHtml(p: {
             <th style="padding:6px 10px;border-bottom:2px solid #ddd">Route</th>
             <th style="padding:6px 10px;border-bottom:2px solid #ddd;text-align:right">Count</th>
             <th style="padding:6px 10px;border-bottom:2px solid #ddd;text-align:right">Users</th>
+            <th style="padding:6px 10px;border-bottom:2px solid #ddd">Last seen</th>
           </tr>
         </thead>
         <tbody>${tr}</tbody>
@@ -86,12 +95,13 @@ export function clientErrorDigestHtml(p: {
       <p style="margin:24px 0">
         <a href="${escapeHtml(p.link)}"
            style="display:inline-block;padding:12px 22px;background:#a16a2e;color:#fff;border-radius:6px;text-decoration:none;font-weight:600">
-          Open System Health
+          Open the error list in IT Support
         </a>
       </p>
       <p style="color:#777;font-size:12px">
-        Automated daily digest from the self-hosted client error reporter. Stacks
-        and per-user detail are in the client_errors table / System Health page.
+        Sent once a day when staff met an error in Carres. IT Support needs an account;
+        this email already lists the ${p.rows.length} most frequent errors. The technical detail is in the
+        client_errors table.
       </p>
     </div>`;
 }
@@ -166,7 +176,7 @@ export async function runClientErrorDigest(
     rows,
     totalErrors: errors,
     totalOccurrences: occurrences,
-    link: publicUrl(env, "/system-health"),
+    link: HUB_HEALTH_URL,
   });
 
   const result = await sendEmail(env, {

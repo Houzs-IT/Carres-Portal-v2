@@ -17,7 +17,7 @@ import {
 
 /**
  * Every Houzs menu entry the engine keeps has a portal row (owner: the menu is the same as Houzs's, except the
- * modules the owner removed). Before 12 Nov 2026 Announcements, the IT group (System Health, AI Usage), Change Log,
+ * modules the owner removed). Before 12 Nov 2026 Announcements, the IT group (Change History, AI Usage), Change Log,
  * Assistant, Agent Console and OCR were served and allowed by the engine but had no row, so nobody could reach them.
  */
 
@@ -34,7 +34,7 @@ function engineKeep(): string[] {
 
 const NEW_ROWS: Array<[key: string, label: string, page: string]> = [
   ["announcements", "Announcements", "/announcements"],
-  ["system-health", "System Health", "/system-health"],
+  ["change-history", "Change History", "/change-history"],
   ["ai-usage", "AI Usage", "/ai-usage"],
   ["change-log", "Change Log", "/change-log"],
   ["assistant", "Assistant", "/assistant"],
@@ -78,13 +78,18 @@ describe("the Houzs System rows the engine keeps", () => {
     expect(engineRowFor("/ocrx")).toBeNull();
   });
 
-  it("the IT module carries System Health and AI Usage, as Houzs's IT group does, and only opens and shuts", () => {
+  it("the IT module carries Change History and AI Usage, as Houzs's IT group does, and only opens and shuts", () => {
     const it_ = PORTAL_MODULES.find((m) => m.section === "IT");
     expect(it_?.label).toBe("IT");
     expect(it_?.handleOnly).toBe(true);
     const system = menuGroups(OPERATIONS, "principal").find((g) => g.label === "System")!;
     const itBlock = system.blocks.find((b) => b.kind === "module" && b.module.section === "IT");
-    expect(itBlock && itBlock.kind === "module" && itBlock.pages.map((p) => p.key)).toEqual(["system-health", "ai-usage"]);
+    expect(itBlock && itBlock.kind === "module" && itBlock.pages.map((p) => p.key)).toEqual(["change-history", "ai-usage"]);
+  });
+
+  it("System Health has no row, and its old address still opens the engine page that says where it went", () => {
+    expect(OPERATIONS.items.some((i) => i.key === "system-health")).toBe(false);
+    expect(engineFor("/operation/sc/system-health")).toBe("/system-health");
   });
 
   it("the roles that open the System rows open the new rows; Houzs's own gates stay inside the engine", () => {
