@@ -95,6 +95,7 @@ import { runContactByCron, runFollowUpMaintenanceCron } from "./cron/contact-by"
 import { runDealerCommissionCloseCron } from "./cron/dealer-commission-close";
 import { runWorkActivityCron } from "./cron/work-activity";
 import { runVelocityPoll } from "./cron/velocity-poll";
+import { healthDb } from "./lib/health-db";
 import type { AppEnv, Bindings } from "./types";
 
 const app = new Hono<AppEnv>();
@@ -125,6 +126,8 @@ app.onError((err, c) => {
 });
 
 app.get("/health", (c) => c.json({ ok: true, commit: c.env.DEPLOY_SHA ?? "local" }));
+// Does the database answer a read right now? (lib/health-db.ts) The IT Hub asks this.
+app.get("/health/db", healthDb);
 // Does the API's own header reach the database and match? (lib/api-door.ts) A deploy reads this before a policy
 // is made to depend on the header. It says nothing about any account.
 app.get("/health/api-door", async (c) => {
