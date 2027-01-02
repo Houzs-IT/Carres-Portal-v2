@@ -69,6 +69,10 @@ UI MASTER's17Oct narrow-panel contract; module facts, task wording and permissio
 
 **APPROVED TARGET; APPLICATION ADOPTION NOT VERIFIED.** For the new date-bearing format, join the governed prefix directly to the date and use one hyphen before the serial: `DO261024-0001`, `PO260928-0004`, `GRN261008-0001`; PR/RO/DR/CO/TR follow the same separator shape. The supplied CR example is format evidence, not a new universal prefix. Preserve each family's approved identity, business partition, allocation/privacy and revision rules. A supplied serial example does not change random versus sequential allocation. Historical sheet references such as `PO/2607-035`, supplier-owned references, Unit IDs, issued documents and saved record identities remain unchanged. Do not renumber or silently normalise old documents; preserve original links and search resolution. Date-bearing new shapes use the governed original document date; examples do not permit guessing a missing date. UI MASTER owns presentation, while each module's numbering law owns allocation. Resolve any new allocator/date-granularity policy explicitly before build; no production data change is authorised here.
 
+## A list too long to load — every page
+
+When the portal API refuses a read because it holds more records than it can load (`apps/api/src/lib/complete-reads.ts`): `There are too many records to load here. Tell IT.` It never shows a shorter list instead, and never names a database table.
+
 ## Why this exists
 
 Every screen the operations team uses must let a no-experience operator do

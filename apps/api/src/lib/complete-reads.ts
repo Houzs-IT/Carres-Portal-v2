@@ -15,6 +15,11 @@ import { TABLE_KEYS } from "./table-keys";
 export const REST_PAGE = 1000;
 /** Past this many rows a read is refused: an error, never a shorter list. */
 export const MOST_ROWS = 200_000;
+/** Past this much text too. The Worker has 128 MB and a list takes several times its text once it is read: 18 MB was
+ *  measured at 82 to 124 MB (Node, 128 MB heap, 2 Jan 2027), and 40 MB of narrow rows ended the process. */
+export const MOST_TEXT = 12_000_000;
+/** What staff read when a list is refused. The table and the reason go to the log. */
+export const TOO_LONG = "There are too many records to load here. Tell IT.";
 const AT_ONCE = 4;
 
 type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -44,8 +49,8 @@ async function rowsIn(res: Response): Promise<{ rows: number; total: string } | 
   return { rows: from === undefined ? 0 : Number(to) - Number(from) + 1, total: total ?? "*" };
 }
 
-function refused(message: string): Response {
-  console.error(`[complete-reads] ${message}`);
+function refused(reason: string, message = TOO_LONG): Response {
+  console.error(`[complete-reads] ${reason}`);
   return new Response(JSON.stringify({ code: "READ_INCOMPLETE", message, details: null, hint: null }), {
     status: 500, headers: { "content-type": "application/json" },
   });
@@ -113,7 +118,8 @@ export function completeReads(send: Fetch, keys: Readonly<Record<string, string>
     });
     const bodies: string[] = [];
     let rows = 0;
-    if (ordered) { bodies.push(await first.text()); rows = got.rows; } else drop(first);
+    let text = 0;
+    if (ordered) { bodies.push(await first.text()); rows = got.rows; text = bodies[0]!.length; } else drop(first);
     for (let done = false; !done;) {
       if (rows >= MOST_ROWS) return refused(`${table}: more than ${MOST_ROWS} rows to read at once`);
       const offsets: number[] = [];
@@ -125,8 +131,14 @@ export function completeReads(send: Fetch, keys: Readonly<Record<string, string>
         if (res.status === 416 && rows > 0) { drop(res); done = true; continue; }
         if (!res.ok) { for (const other of answers) if (other !== res) drop(other); return res; }
         const n = await rowsIn(res);
-        if (!n) return refused(`${table}: a page was not a list`);
-        bodies.push(await res.text());
+        if (!n) return refused(`${table}: a page was not a list`, "This list could not be loaded. Try again.");
+        const body = await res.text();
+        text += body.length;
+        if (text > MOST_TEXT) {
+          for (const other of answers) if (!other.bodyUsed) drop(other);
+          return refused(`${table}: more than ${MOST_TEXT} characters to read at once`);
+        }
+        bodies.push(body);
         rows += n.rows;
         done = n.rows < REST_PAGE || rows >= wanted;
       }

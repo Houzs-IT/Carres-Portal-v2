@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 import { server } from "../test/server";
 import type { Bindings } from "../types";
-import { completeReads, MOST_ROWS } from "./complete-reads";
+import { completeReads, MOST_TEXT, TOO_LONG } from "./complete-reads";
 import { adminClient, userClient } from "./supabase";
 import { TABLE_KEYS } from "./table-keys";
 // @ts-expect-error a plain script, it has no types
@@ -85,9 +85,21 @@ describe("a read past 1,000 rows", () => {
       return new Response(full, { headers: { "content-range": `${from}-${from + 999}/*` } });
     };
     const res = await completeReads(send)(`${SUPABASE}/rest/v1/orders?select=id`);
-    expect([res.status, ((await res.json()) as { message: string }).message]).toEqual([
-      500, `public.orders: more than ${MOST_ROWS} rows to read at once`,
-    ]);
+    // Staff read this sentence on the screen, so it names no table.
+    expect([res.status, ((await res.json()) as { message: string }).message]).toEqual([500, TOO_LONG]);
+  });
+
+  test("wide rows are refused before they fill the Worker's memory", async () => {
+    const wide = JSON.stringify(Array.from({ length: 1000 }, () => "x".repeat(1_997)));
+    let sent = 0;
+    const send = async (input: RequestInfo | URL) => {
+      sent += wide.length;
+      const from = Number(new URL(String(input)).searchParams.get("offset") ?? 0);
+      return new Response(wide, { headers: { "content-range": `${from}-${from + 999}/*` } });
+    };
+    const res = await completeReads(send)(`${SUPABASE}/rest/v1/orders?select=*`);
+    expect([res.status, ((await res.json()) as { message: string }).message]).toEqual([500, TOO_LONG]);
+    expect(sent).toBeLessThan(MOST_TEXT * 2);
   });
 
   test("a short list, and the newest N, is one request as before", async () => {
@@ -114,7 +126,7 @@ describe("a database function that answers with rows", () => {
     answer(thousand, "0-999/*");
     const { data, error } = await userClient(env, "jwt").rpc("f");
     expect(data).toBeNull();
-    expect(error?.code).toBe("READ_INCOMPLETE");
+    expect([error?.code, error?.message]).toEqual(["READ_INCOMPLETE", TOO_LONG]);
   });
 
   test("one document that holds a long list is one answer, and a short answer stays as it is", async () => {
