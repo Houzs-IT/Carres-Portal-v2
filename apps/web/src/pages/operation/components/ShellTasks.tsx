@@ -16,6 +16,7 @@
 import { useEffect, useRef } from "react";
 import { ContextualPanelSurface, rememberPanelOpener } from "@/components/kit/Drawer";
 import { create } from "zustand";
+import { useToday } from "@/lib/use-today";
 import MIcon from "@/components/carres/MIcon";
 import NewTask from "../tasks/NewTask";
 import TasksArea from "../tasks/TasksArea";
@@ -125,9 +126,9 @@ export default function ShellTasks() {
     if (lastRequest.current !== tasksRequest && pageHosts === 0) setOpen(true);
     lastRequest.current = tasksRequest;
   }, [tasksRequest, pageHosts, setOpen]);
+  const today = useToday();
   if (pageHosts > 0) return null;
-  const now = new Date();
-  const weekday = now.toLocaleDateString("en-GB", { weekday: "long" });
+  const weekday = new Date(`${today}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
   const panel = (
     <aside
       aria-label="Tasks"

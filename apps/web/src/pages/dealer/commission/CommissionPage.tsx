@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import DataTable, { type Column } from "@/components/kit/DataTable";
 import { apiFetch } from "@/lib/api";
 import { fmtDate, fmtMonth } from "@/lib/fmt-date";
+import { useOnNewDay } from "@/lib/use-today";
 import { rm } from "@/lib/format-currency";
 import {
   customerWord,
@@ -67,6 +68,8 @@ export default function CommissionPage({ onClose }: { onClose: () => void }) {
     queryKey: ["dealer", "commission-statement"],
     queryFn: () => apiFetch<DcStatementSource>("/api/dealer-commission/statement"),
   });
+  /* The statement's own day comes from the server: read it again when the day turns. */
+  useOnNewDay(() => void query.refetch());
   const src = query.data;
   const statement = useMemo(() => (src ? dealerStatement(src) : null), [src]);
   const [picked, setPicked] = useState<string | null>(null);

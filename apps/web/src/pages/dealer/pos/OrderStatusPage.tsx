@@ -19,6 +19,7 @@ import { isShowroom, type Order } from "@carres/shared";
 import { useAuth } from "@/lib/auth";
 import { useOrders, useOutlets, usePrincipalDealers, useSalespersons } from "@/lib/queries";
 import { useStaffSession } from "@/lib/staff";
+import { useMonthOnScreen } from "@/lib/use-today";
 import { laneOf, type Lane } from "./order-edit-scope";
 import {
   BoardFilterDropdown,
@@ -26,11 +27,11 @@ import {
   OrderCard,
   SummaryCard,
   checkConditions,
+  inMonth,
   monthLabel,
   orderOutletOf,
   paidPct,
   rmGroup,
-  sameMonth,
   sumRevenue,
   type Revenue,
 } from "./order-board-ui";
@@ -169,7 +170,7 @@ export default function OrderStatusPage({
   const [outletFilter, setOutletFilter] = useState<string>("all"); // outlet id | 'all'
   const [salesFilter, setSalesFilter] = useState<string>("all"); // salesperson id | 'all'
   const [period, setPeriod] = useState<"month" | "range">("month");
-  const [monthAnchor, setMonthAnchor] = useState(() => new Date());
+  const [month, stepMonth] = useMonthOnScreen();
   const [storesOpen, setStoresOpen] = useState(false);
   const [outletsOpen, setOutletsOpen] = useState(false);
   const [peopleOpen, setPeopleOpen] = useState(false);
@@ -242,7 +243,7 @@ export default function OrderStatusPage({
     return rows;
   }, [staffRows, networkMode, scopeStoreId, dealerId, outletFilter]);
 
-  const inPeriod = (o: Order) => (period === "range" ? true : sameMonth(o.placedAt, monthAnchor));
+  const inPeriod = (o: Order) => (period === "range" ? true : inMonth(o.placedAt, month));
   // Network scope: the AutoCount archive stays off the all-stores board (it
   // would drown the Proceed lane — BdOrdersBoard rule); a picked store shows
   // everything, exactly like that store's own board.
@@ -251,7 +252,7 @@ export default function OrderStatusPage({
     if (storeFilter === "all") return orders.filter((o) => o.sourceSystem !== "autocount");
     return orders.filter((o) => o.dealerId === storeFilter);
   }, [orders, networkMode, storeFilter]);
-  const periodOrders = useMemo(() => storeOrders.filter(inPeriod), [storeOrders, period, monthAnchor]);
+  const periodOrders = useMemo(() => storeOrders.filter(inPeriod), [storeOrders, period, month]);
   const outletOrders = useMemo(
     () =>
       outletFilter === "all"
@@ -299,13 +300,7 @@ export default function OrderStatusPage({
     [scoped],
   );
 
-  const monthName = monthLabel(monthAnchor);
-  const stepMonth = (delta: number) =>
-    setMonthAnchor((a) => {
-      const x = new Date(a);
-      x.setMonth(x.getMonth() + delta);
-      return x;
-    });
+  const monthName = monthLabel(month);
 
   return createPortal(
     <div

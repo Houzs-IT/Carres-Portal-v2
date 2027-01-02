@@ -35,7 +35,8 @@ import {
 } from "@carres/shared";
 import Button from "@/components/kit/Button";
 import Icon from "@/components/kit/Icon";
-import { appTodayIso, fmtDateShort } from "@/lib/fmt-date";
+import { fmtDateShort } from "@/lib/fmt-date";
+import { useToday } from "@/lib/use-today";
 import { useLoanOffers } from "@/lib/queries";
 import { moneyOfOrder } from "../sales-order-facts";
 import { useCustomerCard } from "./CustomerCard";
@@ -70,12 +71,12 @@ export function useMissionRoute(orderId: string) {
   const loansQ = useLoanOffers(orderId);
   const o = lm.o;
   const card = lm.card;
+  const today = useToday();
   const route = useMemo(() => {
     if (!card || !o || !lm.model) return null;
     /* Purchasing still loading → wait; Purchasing failed → the route prints
        without it (PO · GRN `Unavailable`), never a wiped line. */
     if (!supplier && !factsQ.isError) return null;
-    const today = appTodayIso();
     /* Payment's own clock (Law D): the stored Collection timing for this
        order; the deadline is a FACT on the Delivery calendar. */
     const holidays = lm.deliveryDays.holidays;
@@ -112,7 +113,7 @@ export function useMissionRoute(orderId: string) {
       },
       spell,
     });
-  }, [card, o, lm.model, lm.facts, lm.deliveryDays, lm.collectionTiming, supplier, factsQ.isError, loansQ.data]);
+  }, [card, o, today, lm.model, lm.facts, lm.deliveryDays, lm.collectionTiming, supplier, factsQ.isError, loansQ.data]);
   return { route, lm, supplier, customer, factsQ, loading: lm.scope.loading || factsQ.isLoading, failed: lm.scope.failed };
 }
 

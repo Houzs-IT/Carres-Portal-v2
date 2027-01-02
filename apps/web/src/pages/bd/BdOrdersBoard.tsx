@@ -14,16 +14,17 @@ import {
 } from "lucide-react";
 import type { Order } from "@carres/shared";
 import { useBdDealers, useOrders, useOutlets, useSalespersons } from "@/lib/queries";
+import { useMonthOnScreen } from "@/lib/use-today";
 import { laneOf } from "@/pages/dealer/pos/order-edit-scope";
 import {
   BoardFilterDropdown,
   LANES,
   OrderCard,
   SummaryCard,
+  inMonth,
   monthLabel,
   orderOutletOf,
   rmGroup,
-  sameMonth,
   sumRevenue,
 } from "@/pages/dealer/pos/order-board-ui";
 import PosOrderDetail from "@/pages/dealer/pos/PosOrderDetail";
@@ -64,7 +65,7 @@ export default function BdOrdersBoard({ onClose }: { onClose: () => void }) {
   const [outletFilter, setOutletFilter] = useState<string>("all"); // outlet id | 'all'
   const [salesFilter, setSalesFilter] = useState<string>("all"); // salesperson id | 'all'
   const [period, setPeriod] = useState<"month" | "range">("month");
-  const [monthAnchor, setMonthAnchor] = useState(() => new Date());
+  const [month, stepMonth] = useMonthOnScreen();
   const [dealersOpen, setDealersOpen] = useState(false);
   const [outletsOpen, setOutletsOpen] = useState(false);
   const [peopleOpen, setPeopleOpen] = useState(false);
@@ -139,19 +140,19 @@ export default function BdOrdersBoard({ onClose }: { onClose: () => void }) {
   const boardLoading = ordersQ.isLoading || dealersQ.isLoading;
   const boardFailed = (ordersQ.isError && !ordersQ.data) || (dealersQ.isError && !dealersQ.data);
 
-  const inPeriod = (o: Order) => (period === "range" ? true : sameMonth(o.placedAt, monthAnchor));
+  const inPeriod = (o: Order) => (period === "range" ? true : inMonth(o.placedAt, month));
   // Network scope: AutoCount-archive imports stay off the all-dealers board
   // (184 legacy rows would drown the Proceed lane); a picked dealer shows
   // everything, exactly like that store's own board.
   const networkOrders = useMemo(
     () => orders.filter((o) => inPeriod(o) && o.sourceSystem !== "autocount"),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [orders, period, monthAnchor],
+    [orders, period, month],
   );
   const dealerOrders = useMemo(
     () => (dealerFilter === "all" ? [] : orders.filter((o) => inPeriod(o) && o.dealerId === dealerFilter)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [orders, dealerFilter, period, monthAnchor],
+    [orders, dealerFilter, period, month],
   );
 
   const periodOrders = dealerFilter === "all" ? networkOrders : dealerOrders;
@@ -190,13 +191,7 @@ export default function BdOrdersBoard({ onClose }: { onClose: () => void }) {
     [scoped],
   );
 
-  const monthName = monthLabel(monthAnchor);
-  const stepMonth = (delta: number) =>
-    setMonthAnchor((a) => {
-      const x = new Date(a);
-      x.setMonth(x.getMonth() + delta);
-      return x;
-    });
+  const monthName = monthLabel(month);
 
   function pickDealer(id: string) {
     setDealerFilter(id);

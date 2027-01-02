@@ -6,8 +6,8 @@ import { useStaffSession } from "@/lib/staff";
 /* ⭐ THE BOARD IS SCOPED TO THE CURRENT MONTH, SO THE CLOCK IS PART OF THE
    FIXTURE — OWNER FIX 2026-09-01 (YH).
 
-   `OrderStatusPage` anchors on `new Date()` and keeps only the orders whose
-   `placedAt` falls in that month (`monthAnchor` + `sameMonth`). A fixture
+   `OrderStatusPage` opens on this month and keeps only the orders whose
+   `placedAt` falls in that month (`useMonthOnScreen` + `inMonth`). A fixture
    stamped "yesterday" therefore leaves the board on the 1st of ANY month, and
    every card assertion below fails at once on a suite nobody touched: green
    on 31 Aug 2026, red on 1 Sep. CI reads UTC, so the same roll-over would have

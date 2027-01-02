@@ -19,7 +19,8 @@ import { SUPPLIER_CARD_COPY as S, supplierCardModel, type SupplierRow } from "@c
 import { useOfficeDays } from "@/lib/deadline-queries";
 import Button from "@/components/kit/Button";
 import Icon from "@/components/kit/Icon";
-import { appTodayIso, fmtDateShort } from "@/lib/fmt-date";
+import { fmtDateShort } from "@/lib/fmt-date";
+import { useToday } from "@/lib/use-today";
 import { useLogisticsCardFacts, useOperationSuppliers, useSupplierCardFacts } from "@/lib/queries";
 import { useDeliveryScopeCard } from "../delivery-scope-card";
 import { buildSupplierChase, buildSupplierReminder } from "@/lib/wa-templates";
@@ -56,12 +57,13 @@ export function useSupplierCard(orderId: string) {
   const stockSite = (logisticsQ.data?.routes ?? []).find((r) => r.readyUnits > 0)?.place ?? null;
   /* The day-before check is PO Duty's Office work: the stored Office calendar. */
   const officeDays = useOfficeDays();
+  const today = useToday();
   const model = useMemo(
     () =>
       factsQ.data
-        ? supplierCardModel({ todayIso: appTodayIso(), holidays: officeDays.holidays, offDays: officeDays.offDays, pos: factsQ.data.purchaseOrders, goods, stockSite, spell })
+        ? supplierCardModel({ todayIso: today, holidays: officeDays.holidays, offDays: officeDays.offDays, pos: factsQ.data.purchaseOrders, goods, stockSite, spell })
         : null,
-    [factsQ.data, goods, stockSite, officeDays],
+    [factsQ.data, goods, stockSite, officeDays, today],
   );
   return { factsQ, model };
 }
