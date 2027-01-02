@@ -231,6 +231,8 @@ staffRouter.post("/auto-assign", async (c) => {
     .filter(mayOwn);
   if (availIds.length === 0) return c.json({ assigned: 0, reason: "no_staff" });
 
+  // `.limit(1000)` is on purpose: this read always stopped there. Read to the
+  // end, the first press would give an owner to every old open order past it.
   // 3) OPEN orders (mirrors the list's controlTabOf: delivered stage/status =
   //    closed) + their current owner AND how they got it.
   const { data: orders, error: ordErr } = await sb
@@ -238,7 +240,8 @@ staffRouter.post("/auto-assign", async (c) => {
     .select(
       "id, status, operation_stage, ops_order_control(assigned_staff, assigned_by)",
     )
-    .neq("status", "cancelled");
+    .neq("status", "cancelled")
+    .limit(1000);
   if (ordErr) return fail(c, ordErr);
   type Ovl = { assigned_staff?: string | null; assigned_by?: string | null };
   const ovlOf = (o: { ops_order_control?: Ovl[] | Ovl | null }): Ovl | null => {

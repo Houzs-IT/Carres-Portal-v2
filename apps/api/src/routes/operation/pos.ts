@@ -905,11 +905,8 @@ operationPosRouter.get("/report", requireOperation, async (c) => {
     .select(
       "id, supplier_id, status, placed_at, suppliers(name), purchase_order_lines(sku, qty, received_qty)",
     )
-    .order("placed_at", { ascending: false })
-    // A ceiling, not a page: the report has no pagination and none is wanted,
-    // so this is the point at which the figures would need a server-side
-    // aggregate instead of a flatten. 21 purchase orders live (2026-08-04).
-    .limit(1000);
+    // Every purchase order: the figures are sums, so none may be left out.
+    .order("placed_at", { ascending: false });
   if (error) {
     const m = mapPgError(error);
     return c.json(m.body, m.status);

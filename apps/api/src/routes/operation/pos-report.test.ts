@@ -70,7 +70,6 @@ function mockDb(opts: { pos?: unknown[]; skus?: unknown[]; posError?: unknown } 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = {
       select: vi.fn().mockReturnThis(),
-      order: vi.fn().mockReturnThis(),
       in: vi.fn(() =>
         Promise.resolve({
           data:
@@ -82,7 +81,7 @@ function mockDb(opts: { pos?: unknown[]; skus?: unknown[]; posError?: unknown } 
           error: null,
         }),
       ),
-      limit: vi.fn(() =>
+      order: vi.fn(() =>
         Promise.resolve(
           opts.posError
             ? { data: null, error: opts.posError }
