@@ -33,7 +33,9 @@ function makeSb(opts: {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const orders: any = {
     select: vi.fn(() => orders),
-    eq: vi.fn(() => Promise.resolve({ data: opts.orders, error: null })),
+    eq: vi.fn(() => orders),
+    // The route stops at 1,000 on purpose, so a first upload cannot reach old orders.
+    limit: vi.fn((n: number) => Promise.resolve({ data: opts.orders.slice(0, n), error: null })),
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const orderLines: any = {

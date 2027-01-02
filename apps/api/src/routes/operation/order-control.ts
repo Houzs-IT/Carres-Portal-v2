@@ -395,10 +395,13 @@ orderControlRouter.post("/append-missing-lines", async (c) => {
 
   // The append universe: AutoCount orders + ALL their lines (PO-less lines
   // included — they count as divergence in the clean check).
+  // `.limit(1000)` is on purpose: this read always stopped there. Read to the
+  // end, one upload could add lines to old orders it never reached before.
   const { data: orderData, error: ordErr } = await sb
     .from("orders")
     .select("id, so, source_ref")
-    .eq("source_system", "autocount");
+    .eq("source_system", "autocount")
+    .limit(1000);
   if (ordErr) return fail(c, ordErr);
   const orderIds = new Set((orderData ?? []).map((o) => o.id as string));
   const { data: lineData, error: lineErr } = await sb

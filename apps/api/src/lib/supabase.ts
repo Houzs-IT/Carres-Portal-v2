@@ -1,5 +1,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Bindings } from "../types";
+import { completeReads } from "./complete-reads";
+
+// Every read through both clients is whole or an error (complete-reads.ts).
+const wholeReads = completeReads((input, init) => fetch(input, init));
 
 /** The header that tells the database a request came through this API (lib/api-door.ts; migration 0778). */
 export const CARRES_API_HEADER = "x-carres-api";
@@ -10,7 +14,7 @@ export function userClient(env: Bindings, jwt: string): SupabaseClient {
   const headers: Record<string, string> = { Authorization: `Bearer ${jwt}` };
   if (env.CARRES_API_SECRET) headers[CARRES_API_HEADER] = env.CARRES_API_SECRET;
   return createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
-    global: { headers },
+    global: { headers, fetch: wholeReads },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }
@@ -20,6 +24,7 @@ export function userClient(env: Bindings, jwt: string): SupabaseClient {
 // browser without explicit per-row RLS-equivalent checks.
 export function adminClient(env: Bindings): SupabaseClient {
   return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    global: { fetch: wholeReads },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }
