@@ -9,7 +9,7 @@ import {
   Store,
 } from "lucide-react";
 import type { Order } from "@carres/shared";
-import { laneOf, type Lane } from "./order-edit-scope";
+import { laneOf, todayMYISO, type Lane } from "./order-edit-scope";
 
 /**
  * Shared My-orders board pieces (extracted verbatim from OrderStatusPage on
@@ -68,12 +68,13 @@ export function checkConditions(o: Order) {
   return { customerInfoOk, addressOk, paidOk, dateOk, allOk: customerInfoOk && addressOk && paidOk && dateOk };
 }
 
-export function sameMonth(iso: string, anchor: Date): boolean {
-  const x = new Date(iso);
-  return x.getMonth() === anchor.getMonth() && x.getFullYear() === anchor.getFullYear();
+/** Was it placed in this month (`YYYY-MM`), by the Malaysian calendar? */
+export function inMonth(iso: string, month: string): boolean {
+  const at = new Date(iso).getTime();
+  return !Number.isNaN(at) && todayMYISO(at).slice(0, 7) === month;
 }
-export function monthLabel(anchor: Date): string {
-  return anchor.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+export function monthLabel(month: string): string {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 }
 export function fmtDate(iso: string | null): string {
   if (!iso) return "";

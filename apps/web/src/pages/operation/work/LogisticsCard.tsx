@@ -42,7 +42,8 @@ import {
 import Button from "@/components/kit/Button";
 import Icon from "@/components/kit/Icon";
 import { apiFetch } from "@/lib/api";
-import { appTodayIso, fmtDate, fmtDateShort } from "@/lib/fmt-date";
+import { fmtDate, fmtDateShort } from "@/lib/fmt-date";
+import { useToday } from "@/lib/use-today";
 import { displayCustomerName } from "@/lib/customer-name";
 import { useDeliveryLinkActs, useDeliveryPartners, useLogisticsCardFacts } from "@/lib/queries";
 import { useDeliveryDays, useDeliveryLeads, useOrderCollectionTiming } from "@/lib/deadline-queries";
@@ -150,7 +151,7 @@ export function useLogisticsModel(orderId: string, leg = 0) {
   const factsQ = useLogisticsCardFacts(orderId, leg);
   const card = scope.card;
   const facts = factsQ.data ?? null;
-  const today = appTodayIso();
+  const today = useToday();
   const partnerName = card?.logisticsPartnerName ?? facts?.partner?.name ?? null;
   const o = card?.scope.o ?? null;
   const linkUrl = facts?.link ? `${window.location.origin}/delivery-link/${facts.link.token}` : null;
@@ -237,7 +238,7 @@ export function useLogisticsModel(orderId: string, leg = 0) {
  *  the Delivery door that records the answer. Null until the order and its
  *  partner are known. */
 export function useLogisticsMessage(orderId: string, leg = 0) {
-  const { card, facts, partnerName, o, linkUrl } = useLogisticsModel(orderId, leg);
+  const { card, facts, today, partnerName, o, linkUrl } = useLogisticsModel(orderId, leg);
   const partnersQ = useDeliveryPartners();
   const nameOf = useGoodsName();
   if (!card || !o || !partnerName) return null;
@@ -262,7 +263,7 @@ export function useLogisticsMessage(orderId: string, leg = 0) {
     region: (o.customer_address_city ?? "").trim() || null,
     lines: (o.order_lines ?? []).map((l) => ({ sku: nameOf(l.sku), qty: l.qty })),
     deadline: requested ?? "TBD",
-    overdue: Boolean(card.scope.customerDeliveryIso && card.scope.customerDeliveryIso < appTodayIso()),
+    overdue: Boolean(card.scope.customerDeliveryIso && card.scope.customerDeliveryIso < today),
   };
   return {
     party: partnerName,

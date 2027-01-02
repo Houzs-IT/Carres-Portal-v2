@@ -10,7 +10,7 @@
 import { useMemo } from "react";
 import { deliveryQueueLeads, type DeliveryArrangementRow } from "@carres/shared";
 import { useDeliveryDays } from "../../lib/deadline-queries";
-import { appTodayIso } from "@/lib/fmt-date";
+import { useToday } from "@/lib/use-today";
 import {
   useCatalog,
   useDeliveryArrangements,
@@ -36,7 +36,7 @@ export function useDeliveryScopeCard(orderId: string | null, leg = 0, knownOrder
   const arrangementsQ = useDeliveryArrangements();
   const settingsQ = usePurchasingSettings();
   const catalogQ = useCatalog();
-  const today = appTodayIso();
+  const today = useToday();
   const deliveryHolidays = useDeliveryDays().holidays;
 
   const card = useMemo(() => {

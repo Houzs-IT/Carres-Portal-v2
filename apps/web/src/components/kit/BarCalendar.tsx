@@ -16,7 +16,8 @@
  * Each bar is a button named by its label and detail.
  */
 import { useMemo, useState } from "react";
-import { appTodayIso, fmtDate, fmtDateShort, fmtMonth } from "@/lib/fmt-date";
+import { fmtDate, fmtDateShort, fmtMonth } from "@/lib/fmt-date";
+import { useToday } from "@/lib/use-today";
 import Button from "./Button";
 import Tabs from "./Tabs";
 import { SELECT_PILL_CLASS, STATUS_PILL_CLASS } from "./tokens";
@@ -57,7 +58,7 @@ export default function BarCalendar({
   label: string;
   testId?: string;
 }) {
-  const today = appTodayIso();
+  const today = useToday();
   const [mode, setMode] = useState<BarCalendarMode>("month");
   const [weekStart, setWeekStart] = useState(() => mondayOf(today));
   const weeks = useMemo(

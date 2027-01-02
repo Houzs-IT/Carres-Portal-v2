@@ -30,7 +30,7 @@ import {
 } from "@carres/shared";
 import Button from "@/components/kit/Button";
 import Icon from "@/components/kit/Icon";
-import { appTodayIso, fmtDate, fmtDateShort } from "@/lib/fmt-date";
+import { fmtDate, fmtDateShort } from "@/lib/fmt-date";
 import { displayCustomerName } from "@/lib/customer-name";
 import { useDeliveryArrangements, useOperationStaff, useOperationWork } from "@/lib/queries";
 import { useLogisticsModel } from "./LogisticsCard";
@@ -83,7 +83,7 @@ export function useCustomerCard(orderId: string, leg = 0) {
     if (!card || !o || !lm.model) return null;
     const answer = lm.facts?.answer ?? null;
     return customerCardModel({
-      todayIso: appTodayIso(),
+      todayIso: lm.today,
       companyName: lm.partnerName,
       requestedIso: card.scope.customerDeliveryIso ?? null,
       scheduledIso: card.confirmedDate,
@@ -95,7 +95,7 @@ export function useCustomerCard(orderId: string, leg = 0) {
       settled: card.settled,
       spell,
     });
-  }, [card, o, lm.model, lm.facts, lm.partnerName, contacts, delayNoticeRequired]);
+  }, [card, o, lm.model, lm.facts, lm.partnerName, lm.today, contacts, delayNoticeRequired]);
   return { lm, model, loading: lm.scope.loading || arrangementsQ.isLoading, failed: lm.scope.failed || arrangementsQ.isError };
 }
 
